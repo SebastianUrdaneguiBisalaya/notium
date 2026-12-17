@@ -7,6 +7,8 @@ edition = "2024"
 license = "PolyForm-Noncommercial-1.0.0"
 
 [workspace.dependencies]
+percent-encoding = "=2.3.2"
+pulldown-cmark = { version = "=0.13.4", default-features = false }
 serde = { version = "=1.0.230", features = ["derive"] }
 similar = "=3.2.0"
 specta = { version = "=2.0.0-rc.29", features = ["derive", "function"] }

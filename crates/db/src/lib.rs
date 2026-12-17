@@ -1,6 +1,7 @@
 //! Local Turso storage for Notium documents and their revision history.
 
 pub mod documents;
+pub mod links;
 mod migrations;
 pub mod workspaces;
 

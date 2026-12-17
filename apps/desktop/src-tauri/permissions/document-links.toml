@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "read-document-links"
+description = "Allows reading local document links, backlinks, and workspace graph data."
+commands.allow = ["get_document_links", "get_workspace_graph"]

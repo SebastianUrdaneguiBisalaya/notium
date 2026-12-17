@@ -9,7 +9,7 @@ use turso::{Connection, Row, params, transaction::TransactionBehavior};
 use uuid::Uuid;
 
 use crate::{
-    Database, connect,
+    Database, connect, links,
     workspaces::{LibraryView, location_is_active, workspace_exists},
 };
 
@@ -127,6 +127,7 @@ pub async fn create(
         )
         .await?;
     insert_revision(&transaction, &id, 1, title, markdown).await?;
+    links::rebuild(&transaction, workspace_id).await?;
     let document = read_active(&transaction, workspace_id, &id).await?;
     transaction.commit().await?;
     Ok(document)
@@ -203,12 +204,19 @@ pub async fn save(
         transaction.commit().await?;
         return Ok(current);
     }
-    let document = append_revision(&transaction, &current.summary, title, markdown).await?;
+    let document = append_revision(
+        &transaction,
+        &current.summary,
+        title,
+        markdown,
+        RevisionKind::Edit,
+    )
+    .await?;
     transaction.commit().await?;
     Ok(document)
 }
 
-/// Moves an active document within its workspace without changing its revision.
+/// Moves an active document and records revisions for rewritten links.
 ///
 /// # Errors
 ///
@@ -225,6 +233,7 @@ pub async fn move_to(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
     require_active_location(&transaction, workspace_id, folder_id).await?;
+    let before = links::Snapshot::load(&transaction, workspace_id).await?;
     let changed = transaction
         .execute(
             "UPDATE documents SET folder_id = ?3 WHERE workspace_id = ?1 AND id = ?2
@@ -233,6 +242,7 @@ pub async fn move_to(
         )
         .await?;
     require_document_update(changed)?;
+    links::reconcile_locations(&transaction, workspace_id, &before).await?;
     transaction.commit().await?;
     Ok(())
 }
@@ -244,8 +254,11 @@ pub async fn move_to(
 /// Returns an error if the document is missing or hidden by its location,
 /// or storage fails.
 pub async fn delete(database: &Database, workspace_id: &str, document_id: &str) -> Result<()> {
-    let changed = connect(database)
-        .await?
+    let mut connection = connect(database).await?;
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await?;
+    let changed = transaction
         .execute(
             "UPDATE documents SET deleted_at = COALESCE(deleted_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
              WHERE workspace_id = ?1 AND id = ?2 AND (
@@ -255,7 +268,10 @@ pub async fn delete(database: &Database, workspace_id: &str, document_id: &str) 
             params![workspace_id, document_id],
         )
         .await?;
-    require_document_update(changed)
+    require_document_update(changed)?;
+    links::rebuild(&transaction, workspace_id).await?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 /// Restores a document to its existing location without changing its revision.
@@ -288,6 +304,7 @@ pub async fn restore(database: &Database, workspace_id: &str, document_id: &str)
             params![workspace_id, document_id],
         )
         .await?;
+    links::rebuild(&transaction, workspace_id).await?;
     transaction.commit().await?;
     Ok(())
 }
@@ -330,24 +347,59 @@ async fn insert_revision(
     Ok(())
 }
 
+enum RevisionKind {
+    Edit,
+    Restore,
+}
+
 async fn append_revision(
     transaction: &turso::transaction::Transaction<'_>,
     current: &DocumentSummary,
     title: &str,
     markdown: &str,
+    kind: RevisionKind,
 ) -> Result<Document> {
-    let revision = current
-        .revision
+    let title_changed = current.title != title;
+    let rewritten = if title_changed {
+        links::rewrite_title(
+            transaction,
+            &current.workspace_id,
+            &current.id,
+            title,
+            matches!(kind, RevisionKind::Edit).then_some(markdown),
+        )
+        .await?
+    } else {
+        None
+    };
+    let markdown = rewritten.as_deref().unwrap_or(markdown);
+    write_revision(transaction, &current.id, current.revision, title, markdown).await?;
+    if title_changed {
+        links::rebuild(transaction, &current.workspace_id).await?;
+    } else {
+        links::refresh_source(transaction, &current.workspace_id, &current.id, markdown).await?;
+    }
+    read_active(transaction, &current.workspace_id, &current.id).await
+}
+
+pub(crate) async fn write_revision(
+    transaction: &turso::transaction::Transaction<'_>,
+    document_id: &str,
+    current_revision: i32,
+    title: &str,
+    markdown: &str,
+) -> Result<()> {
+    let revision = current_revision
         .checked_add(1)
         .ok_or(DocumentError::RevisionLimitReached)?;
     transaction
         .execute(
             "UPDATE documents SET current_revision = ?2 WHERE id = ?1",
-            params![current.id.as_str(), revision],
+            params![document_id, revision],
         )
         .await?;
-    insert_revision(transaction, &current.id, revision, title, markdown).await?;
-    read_active(transaction, &current.workspace_id, &current.id).await
+    insert_revision(transaction, document_id, revision, title, markdown).await?;
+    Ok(())
 }
 
 fn require_current_revision(current: i32, expected: i32) -> Result<()> {

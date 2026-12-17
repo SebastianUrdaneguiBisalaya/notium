@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+percent-encoding.workspace = true
+pulldown-cmark.workspace = true
 serde.workspace = true
 similar.workspace = true
 specta.workspace = true

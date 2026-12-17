@@ -10,6 +10,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initialize.sql"),
     include_str!("../migrations/0002_workspaces_and_folders.sql"),
     include_str!("../migrations/0003_documents_and_revisions.sql"),
+    include_str!("../migrations/0004_document_links.sql"),
 ];
 
 pub(crate) async fn apply(connection: &mut Connection) -> Result<()> {
@@ -45,6 +46,10 @@ async fn apply_pending(transaction: &Transaction<'_>, migrations: &[&str]) -> Re
 
     for (next_version, sql) in (1..=latest_version).zip(migrations).skip(version as usize) {
         transaction.execute_batch(sql).await?;
+        // Populate the derived index before marking the link schema as installed.
+        if next_version == 4 {
+            crate::links::backfill(transaction).await?;
+        }
         transaction
             .execute(
                 "INSERT INTO schema_migrations (version) VALUES (?1)",
@@ -131,6 +136,40 @@ mod tests {
                 apply_migrations(&mut connection, &migrations).await?;
                 assert_eq!(current_version(&connection).await?, 2);
                 assert!(apply_migrations(&mut connection, baseline).await.is_err());
+                Ok(())
+            })
+    }
+
+    #[test]
+    fn upgrading_to_the_link_schema_indexes_existing_markdown()
+    -> std::result::Result<(), Box<dyn Error>> {
+        let directory = tempfile::tempdir()?;
+        tokio::runtime::Builder::new_current_thread()
+            .build()?
+            .block_on(async {
+                let path = directory.path().join("notium.db");
+                let database = open_local(path.to_str().ok_or("non-UTF-8 test path")?).await?;
+                let mut connection = database.connect()?;
+                apply_migrations(&mut connection, &MIGRATIONS[..3]).await?;
+                connection
+                    .execute_batch(
+                        "INSERT INTO workspaces (id, name) VALUES ('w', 'Workspace');
+                         INSERT INTO documents (id, workspace_id, current_revision)
+                            VALUES ('source', 'w', 1), ('target', 'w', 1);
+                         INSERT INTO document_revisions (document_id, revision, title, markdown)
+                            VALUES ('source', 1, 'Source', '[[Target]]'),
+                                   ('target', 1, 'Target', '');",
+                    )
+                    .await?;
+                drop(connection);
+                drop(database);
+
+                let database = initialize(directory.path()).await?;
+                let graph = crate::links::workspace_graph(&database, "w").await?;
+                assert_eq!(graph.nodes.len(), 2);
+                assert_eq!(graph.edges.len(), 1);
+                assert_eq!(graph.edges[0].source_id, "source");
+                assert_eq!(graph.edges[0].target_id, "target");
                 Ok(())
             })
     }
