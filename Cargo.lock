@@ -2518,9 +2518,13 @@ dependencies = [
 name = "notium-db"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "specta",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "turso",
+ "uuid",
 ]
 
 [[package]]

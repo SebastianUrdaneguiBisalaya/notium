@@ -7,6 +7,7 @@ edition = "2024"
 license = "PolyForm-Noncommercial-1.0.0"
 
 [workspace.dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
 specta = { version = "=2.0.0-rc.29", features = ["derive", "function"] }
 specta-typescript = "=0.0.16"
 tauri = "=2.13.1"
@@ -14,8 +15,10 @@ tauri-build = "=2.8.1"
 tauri-plugin-updater = "=2.14.1"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 tempfile = "=3.27.0"
+thiserror = "=2.0.21"
 tokio = "=1.54.2"
 turso = { version = "=0.8.4", default-features = false }
+uuid = { version = "=1.29.3", features = ["v4"] }
 
 [profile.release]
 lto = true

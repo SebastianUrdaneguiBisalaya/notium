@@ -1,10 +1,12 @@
 //! Local Turso storage for Notium documents and their revision history.
 
 mod migrations;
+pub mod workspaces;
 
 use std::{fs, io, path::Path};
 
-use turso::{Builder, Database};
+use turso::Builder;
+pub use turso::Database;
 
 /// Creates the application data directory and opens its migrated database.
 ///

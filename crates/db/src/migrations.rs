@@ -6,7 +6,10 @@ use turso::{
 };
 
 // Append new migrations in version order. The first migration creates the ledger.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_initialize.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/0001_initialize.sql"),
+    include_str!("../migrations/0002_workspaces_and_folders.sql"),
+];
 
 pub(crate) async fn apply(connection: &mut Connection) -> Result<()> {
     connection.busy_timeout(Duration::from_secs(5))?;
