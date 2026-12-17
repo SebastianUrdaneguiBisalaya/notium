@@ -9,6 +9,7 @@ use turso::{
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0001_initialize.sql"),
     include_str!("../migrations/0002_workspaces_and_folders.sql"),
+    include_str!("../migrations/0003_documents_and_revisions.sql"),
 ];
 
 pub(crate) async fn apply(connection: &mut Connection) -> Result<()> {

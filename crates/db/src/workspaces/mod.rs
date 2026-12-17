@@ -2,14 +2,12 @@
 
 pub mod folders;
 
-use std::time::Duration;
-
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use turso::{Connection, params};
 use uuid::Uuid;
 
-use crate::Database;
+use crate::{Database, connect, exists};
 
 /// Selects the active collection or its explicitly deleted items.
 #[derive(Clone, Copy, Debug, Deserialize, Type)]
@@ -180,9 +178,39 @@ fn validate_name(name: &str) -> Result<&str> {
     Ok(name)
 }
 
-async fn connect(database: &Database) -> Result<Connection> {
-    let connection = database.connect()?;
-    connection.busy_timeout(Duration::from_secs(5))?;
-    connection.execute("PRAGMA foreign_keys = ON", ()).await?;
-    Ok(connection)
+pub(crate) async fn workspace_exists(
+    connection: &Connection,
+    workspace_id: &str,
+) -> turso::Result<bool> {
+    exists(
+        connection,
+        "SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = ?1)",
+        [workspace_id],
+    )
+    .await
+}
+
+pub(crate) async fn location_is_active(
+    connection: &Connection,
+    workspace_id: &str,
+    folder_id: Option<&str>,
+) -> turso::Result<bool> {
+    match folder_id {
+        Some(folder_id) => {
+            exists(
+                connection,
+                "SELECT EXISTS(SELECT 1 FROM active_folders WHERE workspace_id = ?1 AND id = ?2)",
+                params![workspace_id, folder_id],
+            )
+            .await
+        }
+        None => {
+            exists(
+                connection,
+                "SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = ?1 AND deleted_at IS NULL)",
+                [workspace_id],
+            )
+            .await
+        }
+    }
 }

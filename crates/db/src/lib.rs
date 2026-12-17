@@ -1,12 +1,13 @@
 //! Local Turso storage for Notium documents and their revision history.
 
+pub mod documents;
 mod migrations;
 pub mod workspaces;
 
-use std::{fs, io, path::Path};
+use std::{fs, io, path::Path, time::Duration};
 
-use turso::Builder;
 pub use turso::Database;
+use turso::{Builder, Connection, IntoParams};
 
 /// Creates the application data directory and opens its migrated database.
 ///
@@ -36,4 +37,20 @@ pub async fn initialize(app_data_dir: &Path) -> io::Result<Database> {
 /// Returns the Turso error if the database cannot be opened.
 pub async fn open_local(path: &str) -> turso::Result<Database> {
     Builder::new_local(path).build().await
+}
+
+async fn connect(database: &Database) -> turso::Result<Connection> {
+    let connection = database.connect()?;
+    connection.busy_timeout(Duration::from_secs(5))?;
+    connection.execute("PRAGMA foreign_keys = ON", ()).await?;
+    Ok(connection)
+}
+
+async fn exists(
+    connection: &Connection,
+    sql: &str,
+    parameters: impl IntoParams,
+) -> turso::Result<bool> {
+    let row = connection.prepare(sql).await?.query_row(parameters).await?;
+    Ok(row.get::<i64>(0)? != 0)
 }

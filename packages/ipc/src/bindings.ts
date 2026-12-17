@@ -17,6 +17,13 @@ export const commands = {
 	moveFolder: (workspaceId: string, folderId: string, parentId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_folder", { workspaceId, folderId, parentId }, options),
 	deleteFolder: (workspaceId: string, folderId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_folder", { workspaceId, folderId }, options),
 	restoreFolder: (workspaceId: string, folderId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_folder", { workspaceId, folderId }, options),
+	createDocument: (workspaceId: string, folderId: string | null, title: string, markdown: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("create_document", { workspaceId, folderId, title, markdown }, options),
+	listDocuments: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<DocumentSummary_Serialize[]>("list_documents", { workspaceId, view }, options),
+	getDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("get_document", { workspaceId, documentId }, options),
+	saveDocument: (workspaceId: string, documentId: string, expectedRevision: number, title: string, markdown: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("save_document", { workspaceId, documentId, expectedRevision, title, markdown }, options),
+	moveDocument: (workspaceId: string, documentId: string, folderId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_document", { workspaceId, documentId, folderId }, options),
+	deleteDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_document", { workspaceId, documentId }, options),
+	restoreDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_document", { workspaceId, documentId }, options),
 };
 
 /** Built-in Tauri events */
@@ -56,6 +63,81 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  The current document metadata and full Markdown content. */
+export type Document = Document_Serialize | Document_Deserialize;
+
+/**  A failure from a document operation. */
+export type DocumentError =
+/**  The title is empty after trimming. */
+{ code: "invalidTitle" } |
+/**  The requested workspace does not exist. */
+{ code: "workspaceNotFound" } |
+/**  The document is missing or unavailable for the operation. */
+{ code: "documentNotFound" } |
+/**  The workspace root or target folder is unavailable. */
+{ code: "locationUnavailable" } |
+/**  The document was revised since the caller loaded it. */
+{ code: "revisionConflict"; detail: number } |
+/**  The revision number can no longer be incremented. */
+{ code: "revisionLimitReached" } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  The current metadata for a document in the library or trash. */
+export type DocumentSummary = DocumentSummary_Serialize | DocumentSummary_Deserialize;
+
+/**  The current metadata for a document in the library or trash. */
+export type DocumentSummary_Deserialize = {
+	/**  Stable document identifier. */
+	id: string,
+	/**  The workspace that owns the document. */
+	workspaceId: string,
+	/**  The containing folder, or no folder at the workspace root. */
+	folderId?: string | null,
+	/**  Title recorded in the current revision. */
+	title: string,
+	/**  The current revision number, starting at one. */
+	revision: number,
+	/**  UTC timestamp of the current revision. */
+	savedAt: string,
+	/**  UTC timestamp of an explicit deletion, if any. */
+	deletedAt?: string | null,
+};
+
+/**  The current metadata for a document in the library or trash. */
+export type DocumentSummary_Serialize = {
+	/**  Stable document identifier. */
+	id: string,
+	/**  The workspace that owns the document. */
+	workspaceId: string,
+	/**  The containing folder, or no folder at the workspace root. */
+	folderId: string | null,
+	/**  Title recorded in the current revision. */
+	title: string,
+	/**  The current revision number, starting at one. */
+	revision: number,
+	/**  UTC timestamp of the current revision. */
+	savedAt: string,
+	/**  UTC timestamp of an explicit deletion, if any. */
+	deletedAt: string | null,
+};
+
+/**  The current document metadata and full Markdown content. */
+export type Document_Deserialize = {
+	/**  Metadata for the current revision and location. */
+	summary: DocumentSummary_Deserialize,
+	/**  Exact Markdown stored in the current revision. */
+	markdown: string,
+};
+
+/**  The current document metadata and full Markdown content. */
+export type Document_Serialize = {
+	/**  Metadata for the current revision and location. */
+	summary: DocumentSummary_Serialize,
+	/**  Exact Markdown stored in the current revision. */
+	markdown: string,
+};
+
 /**  A folder and its location within a workspace. */
 export type Folder = Folder_Serialize | Folder_Deserialize;
 
