@@ -1,5 +1,12 @@
 //! Application operations that coordinate the backend domains.
 
+/// Local attachment storage, access, and recovery.
+pub mod attachments {
+    pub use notium_attachments::{
+        Attachment, AttachmentError, AttachmentFile, AttachmentStore, REFERENCE_PREFIX, attach,
+        delete, list, open, recover, reference, restore,
+    };
+}
 pub mod documents;
 /// Queries for document links and the workspace graph.
 pub mod links {

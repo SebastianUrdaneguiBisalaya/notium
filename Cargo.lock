@@ -2525,9 +2525,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "notium-attachments"
+version = "0.1.0"
+dependencies = [
+ "notium-db",
+ "notium-workspaces",
+ "serde",
+ "specta",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "turso",
+ "uuid",
+]
+
+[[package]]
 name = "notium-core"
 version = "0.1.0"
 dependencies = [
+ "notium-attachments",
  "notium-db",
  "notium-documents",
  "notium-links",

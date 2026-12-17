@@ -1,6 +1,7 @@
 //! Document mutations coordinated with link indexing.
 
 pub mod history;
+pub mod import;
 pub mod saving;
 
 pub use notium_documents::{Document, DocumentError, DocumentSummary, get, list};
