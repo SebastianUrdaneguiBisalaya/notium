@@ -1,5 +1,6 @@
 //! Workspace-local links, backlinks, and graph data derived from Markdown.
 
+mod export;
 mod parse;
 mod paths;
 
@@ -13,6 +14,7 @@ use notium_db::{Database, connect, exists};
 use notium_documents::{DocumentError, write_revision};
 use notium_workspaces::workspace_exists;
 
+pub use export::{ExportTarget, Exporter, attachment_references};
 use parse::parse;
 pub use paths::Snapshot;
 use paths::{Resolution, Resolver};

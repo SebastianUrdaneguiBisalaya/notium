@@ -273,7 +273,7 @@ fn encoded_path(parts: &[String], escape: &'static AsciiSet) -> String {
         .join("/")
 }
 
-fn split_destination(destination: &str) -> (&str, &str) {
+pub(super) fn split_destination(destination: &str) -> (&str, &str) {
     let destination = destination.trim();
     destination.split_at(destination.find(['#', '?']).unwrap_or(destination.len()))
 }

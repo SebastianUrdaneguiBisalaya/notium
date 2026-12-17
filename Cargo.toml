@@ -11,10 +11,12 @@ notium-attachments = { path = "crates/attachments" }
 notium-core = { path = "crates/core" }
 notium-db = { path = "crates/db" }
 notium-documents = { path = "crates/documents" }
+notium-export = { path = "crates/export" }
 notium-links = { path = "crates/links" }
 notium-workspaces = { path = "crates/workspaces" }
 percent-encoding = "=2.3.2"
 pulldown-cmark = { version = "=0.13.4", default-features = false }
+sanitize-filename = "=0.6.0"
 serde = { version = "=1.0.230", features = ["derive"] }
 similar = "=3.2.0"
 specta = { version = "=2.0.0-rc.29", features = ["derive", "function"] }

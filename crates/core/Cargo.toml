@@ -8,6 +8,7 @@ license.workspace = true
 notium-attachments.workspace = true
 notium-db.workspace = true
 notium-documents.workspace = true
+notium-export.workspace = true
 notium-links.workspace = true
 notium-workspaces.workspace = true
 serde.workspace = true

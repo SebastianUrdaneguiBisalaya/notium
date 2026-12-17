@@ -38,6 +38,8 @@ export const commands = {
 	deleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_attachment", { workspaceId, attachmentId }, options),
 	restoreAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_attachment", { workspaceId, attachmentId }, options),
 	importMarkdown: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("import_markdown", { workspaceId, folderId, sourcePath }, options),
+	exportDocument: (workspaceId: string, documentId: string, destination: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_document", { workspaceId, documentId, destination }, options),
+	exportWorkspace: (workspaceId: string, destination: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_workspace", { workspaceId, destination }, options),
 };
 
 /** Built-in Tauri events */
@@ -295,6 +297,31 @@ export type Document_Serialize = {
 	summary: DocumentSummary_Serialize,
 	/**  Exact Markdown stored in the current revision. */
 	markdown: string,
+};
+
+/**  A failure from an export operation. */
+export type ExportError =
+/**  The workspace is missing or unavailable. */
+{ code: "workspaceNotFound" } |
+/**  The note is missing or unavailable. */
+{ code: "documentNotFound" } |
+/**  Something already exists at the destination path. */
+{ code: "destinationExists" } |
+/**  The destination's parent directory is unavailable. */
+{ code: "destinationUnavailable"; detail: string } |
+/**  Files could not be written or copied. */
+{ code: "storage"; detail: string } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  The result of a completed export. */
+export type ExportSummary = {
+	/**  Absolute path of the created export directory. */
+	directory: string,
+	/**  Number of exported notes. */
+	notes: number,
+	/**  Number of copied attachments. */
+	attachments: number,
 };
 
 /**  A folder and its location within a workspace. */
