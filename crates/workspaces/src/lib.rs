@@ -4,10 +4,10 @@ pub mod folders;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use turso::{Connection, params, transaction::TransactionBehavior};
+use turso::{Connection, params, transaction::Transaction};
 use uuid::Uuid;
 
-use crate::{Database, connect, exists, links};
+use notium_db::{Database, connect, exists};
 
 /// Selects the active collection or its explicitly deleted items.
 #[derive(Clone, Copy, Debug, Deserialize, Type)]
@@ -135,11 +135,7 @@ pub async fn rename(database: &Database, workspace_id: &str, name: &str) -> Resu
 /// # Errors
 ///
 /// Returns an error if the workspace is missing or storage fails.
-pub async fn delete(database: &Database, workspace_id: &str) -> Result<()> {
-    let mut connection = connect(database).await?;
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .await?;
+pub async fn delete(transaction: &Transaction<'_>, workspace_id: &str) -> Result<()> {
     let changed = transaction
         .execute(
             "UPDATE workspaces SET deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP)
@@ -148,8 +144,6 @@ pub async fn delete(database: &Database, workspace_id: &str) -> Result<()> {
         )
         .await?;
     require_workspace_update(changed)?;
-    links::rebuild(&transaction, workspace_id).await?;
-    transaction.commit().await?;
     Ok(())
 }
 
@@ -158,11 +152,7 @@ pub async fn delete(database: &Database, workspace_id: &str) -> Result<()> {
 /// # Errors
 ///
 /// Returns an error if the workspace is missing or storage fails.
-pub async fn restore(database: &Database, workspace_id: &str) -> Result<()> {
-    let mut connection = connect(database).await?;
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .await?;
+pub async fn restore(transaction: &Transaction<'_>, workspace_id: &str) -> Result<()> {
     let changed = transaction
         .execute(
             "UPDATE workspaces SET deleted_at = NULL WHERE id = ?1",
@@ -170,8 +160,6 @@ pub async fn restore(database: &Database, workspace_id: &str) -> Result<()> {
         )
         .await?;
     require_workspace_update(changed)?;
-    links::rebuild(&transaction, workspace_id).await?;
-    transaction.commit().await?;
     Ok(())
 }
 
@@ -190,10 +178,12 @@ fn validate_name(name: &str) -> Result<&str> {
     Ok(name)
 }
 
-pub(crate) async fn workspace_exists(
-    connection: &Connection,
-    workspace_id: &str,
-) -> turso::Result<bool> {
+/// Checks whether a workspace exists, including its trash state.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn workspace_exists(connection: &Connection, workspace_id: &str) -> turso::Result<bool> {
     exists(
         connection,
         "SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = ?1)",
@@ -202,7 +192,12 @@ pub(crate) async fn workspace_exists(
     .await
 }
 
-pub(crate) async fn location_is_active(
+/// Checks whether a workspace root or folder accepts active documents.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn location_is_active(
     connection: &Connection,
     workspace_id: &str,
     folder_id: Option<&str>,

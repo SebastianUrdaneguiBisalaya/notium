@@ -5,14 +5,11 @@ use std::time::Duration;
 use serde::Serialize;
 use similar::{ChangeTag, TextDiff};
 use specta::Type;
-use turso::{Connection, Row, params, transaction::TransactionBehavior};
+use turso::{Connection, Row, params};
 
-use crate::{Database, connect, exists};
+use notium_db::{Database, connect, exists};
 
-use super::{
-    Document, DocumentError, Result, RevisionKind, append_revision, read_active,
-    require_current_revision,
-};
+use super::{DocumentError, Result};
 
 /// Metadata for one saved revision.
 #[derive(Debug, Serialize, Type)]
@@ -149,38 +146,6 @@ pub async fn compare(
     })
 }
 
-/// Appends a copy of a historical revision and makes it current.
-///
-/// # Errors
-///
-/// Returns an error if the document is inactive, the expected revision is
-/// stale, the source revision is missing, or storage fails.
-pub async fn restore(
-    database: &Database,
-    workspace_id: &str,
-    document_id: &str,
-    source_revision: i32,
-    expected_revision: i32,
-) -> Result<Document> {
-    let mut connection = connect(database).await?;
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .await?;
-    let current = read_active(&transaction, workspace_id, document_id).await?;
-    require_current_revision(current.summary.revision, expected_revision)?;
-    let source = read_revision(&transaction, document_id, source_revision).await?;
-    let restored = append_revision(
-        &transaction,
-        &current.summary,
-        &source.summary.title,
-        &source.markdown,
-        RevisionKind::Restore,
-    )
-    .await?;
-    transaction.commit().await?;
-    Ok(restored)
-}
-
 async fn require_document(
     connection: &Connection,
     workspace_id: &str,
@@ -198,7 +163,12 @@ async fn require_document(
     Ok(())
 }
 
-async fn read_revision(
+/// Reads a revision for a document whose ownership the caller has validated.
+///
+/// # Errors
+///
+/// Returns an error if the revision does not exist or storage fails.
+pub async fn read_revision(
     connection: &Connection,
     document_id: &str,
     revision: i32,

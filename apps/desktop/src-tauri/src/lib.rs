@@ -5,7 +5,7 @@ mod history_commands;
 mod link_commands;
 mod workspace_commands;
 
-use notium_db::documents::saving::SaveQueue;
+use notium_core::documents::saving::SaveQueue;
 use tauri::Manager;
 
 /// Builds the IPC registry shared by the app and the TypeScript exporter.
@@ -57,7 +57,7 @@ pub fn run() -> tauri::Result<()> {
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir()?;
-            let database = tauri::async_runtime::block_on(notium_db::initialize(&app_data_dir))?;
+            let database = tauri::async_runtime::block_on(notium_core::initialize(&app_data_dir))?;
             app.manage(SaveQueue::new(database.clone()));
             app.manage(database);
             ipc.mount_events(app)?;

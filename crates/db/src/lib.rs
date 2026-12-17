@@ -1,22 +1,25 @@
-//! Local Turso storage for Notium documents and their revision history.
+//! Local Turso connections and transactional schema migrations.
 
-pub mod documents;
-pub mod links;
 mod migrations;
-pub mod workspaces;
 
 use std::{fs, io, path::Path, time::Duration};
 
 pub use turso::Database;
-use turso::{Builder, Connection, IntoParams};
+use turso::{Builder, Connection, IntoParams, transaction::Transaction};
 
 /// Creates the application data directory and opens its migrated database.
+///
+/// The callback runs after each pending SQL migration, within the transaction
+/// that applies it and records its version.
 ///
 /// # Errors
 ///
 /// Returns an error if the directory cannot be created, the database path is
 /// not valid UTF-8, or Turso cannot open or migrate the database.
-pub async fn initialize(app_data_dir: &Path) -> io::Result<Database> {
+pub async fn initialize(
+    app_data_dir: &Path,
+    after_migration: impl AsyncFn(i64, &Transaction<'_>) -> turso::Result<()>,
+) -> io::Result<Database> {
     let path = app_data_dir.join("notium.db");
     let database_path = path
         .to_str()
@@ -25,7 +28,7 @@ pub async fn initialize(app_data_dir: &Path) -> io::Result<Database> {
 
     let database = open_local(database_path).await.map_err(io::Error::other)?;
     let mut connection = database.connect().map_err(io::Error::other)?;
-    migrations::apply(&mut connection)
+    migrations::apply(&mut connection, after_migration)
         .await
         .map_err(io::Error::other)?;
     Ok(database)
@@ -40,14 +43,24 @@ pub async fn open_local(path: &str) -> turso::Result<Database> {
     Builder::new_local(path).build().await
 }
 
-async fn connect(database: &Database) -> turso::Result<Connection> {
+/// Opens a connection with Notium's foreign-key and lock settings.
+///
+/// # Errors
+///
+/// Returns an error if Turso cannot open or configure the connection.
+pub async fn connect(database: &Database) -> turso::Result<Connection> {
     let connection = database.connect()?;
     connection.busy_timeout(Duration::from_secs(5))?;
     connection.execute("PRAGMA foreign_keys = ON", ()).await?;
     Ok(connection)
 }
 
-async fn exists(
+/// Evaluates a parameterized query whose first column is an SQL boolean.
+///
+/// # Errors
+///
+/// Returns an error if the query fails or its result cannot be read.
+pub async fn exists(
     connection: &Connection,
     sql: &str,
     parameters: impl IntoParams,

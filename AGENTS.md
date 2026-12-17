@@ -21,6 +21,7 @@
 
 ## Rust
 
+- Keep Turso connection and migration infrastructure in `crates/db`, workspace and folder logic in `crates/workspaces`, document and revision logic in `crates/documents`, and link resolution and indexing in `crates/links`. Coordinate transactions that span these domains in `crates/core`. Tauri calls the core API. Domain crates may use lower-level crates and must never depend on `notium-core`.
 - Plan ownership and lifetimes around the borrow checker. Borrow values when ownership can stay with the caller and avoid unnecessary clones.
 - Keep code idiomatic and direct. Use crate APIs for I/O and keep Tauri commands thin.
 - Keep capabilities scoped to the windows and commands that need them.

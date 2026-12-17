@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use notium_db::{
+use notium_core::{
     documents::{self, DocumentError, history},
     initialize,
     links::{self, LinkStatus},

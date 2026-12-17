@@ -1,4 +1,4 @@
-use notium_db::{
+use notium_core::{
     Database,
     documents::DocumentError,
     links::{self, DocumentLinks, WorkspaceGraph},

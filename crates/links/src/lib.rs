@@ -9,15 +9,12 @@ use serde::Serialize;
 use specta::Type;
 use turso::{Connection, Row, params, transaction::Transaction};
 
-use crate::{
-    Database, connect,
-    documents::{DocumentError, write_revision},
-    exists,
-    workspaces::workspace_exists,
-};
+use notium_db::{Database, connect, exists};
+use notium_documents::{DocumentError, write_revision};
+use notium_workspaces::workspace_exists;
 
 use parse::parse;
-pub(crate) use paths::Snapshot;
+pub use paths::Snapshot;
 use paths::{Resolution, Resolver};
 
 /// How an internal destination resolves in the active workspace.
@@ -214,7 +211,12 @@ fn link_from_row(row: &Row) -> turso::Result<DocumentLink> {
     })
 }
 
-pub(crate) async fn backfill(transaction: &Transaction<'_>) -> turso::Result<()> {
+/// Indexes existing workspaces inside the migration transaction.
+///
+/// # Errors
+///
+/// Returns an error if reading or indexing any workspace fails.
+pub async fn backfill(transaction: &Transaction<'_>) -> turso::Result<()> {
     let mut workspaces = Vec::new();
     {
         let mut rows = transaction.query("SELECT id FROM workspaces", ()).await?;
@@ -228,10 +230,12 @@ pub(crate) async fn backfill(transaction: &Transaction<'_>) -> turso::Result<()>
     Ok(())
 }
 
-pub(crate) async fn rebuild(
-    transaction: &Transaction<'_>,
-    workspace_id: &str,
-) -> turso::Result<()> {
+/// Rebuilds the active link index for one workspace.
+///
+/// # Errors
+///
+/// Returns an error if reading or indexing the workspace fails.
+pub async fn rebuild(transaction: &Transaction<'_>, workspace_id: &str) -> turso::Result<()> {
     let snapshot = Snapshot::load(transaction, workspace_id).await?;
     let resolver = Resolver::new(&snapshot);
     let sources = markdown_sources(transaction, workspace_id, true).await?;
@@ -247,7 +251,12 @@ pub(crate) async fn rebuild(
     Ok(())
 }
 
-pub(crate) async fn refresh_source(
+/// Replaces one active note's index entries after its Markdown changes.
+///
+/// # Errors
+///
+/// Returns an error if reading the workspace or indexing the note fails.
+pub async fn refresh_source(
     transaction: &Transaction<'_>,
     workspace_id: &str,
     source: &str,
@@ -304,7 +313,14 @@ async fn index_source(
     Ok(())
 }
 
-pub(crate) async fn rewrite_title(
+/// Preserves links to a note before applying its new title in this transaction.
+///
+/// If edited Markdown is supplied, returns its rewritten form when needed.
+///
+/// # Errors
+///
+/// Returns an error if the surrounding workspace or affected revisions cannot be updated.
+pub async fn rewrite_title(
     transaction: &Transaction<'_>,
     workspace_id: &str,
     source: &str,
@@ -325,7 +341,12 @@ pub(crate) async fn rewrite_title(
     }))
 }
 
-pub(crate) async fn reconcile_locations(
+/// Preserves references after a move and rebuilds the workspace index.
+///
+/// # Errors
+///
+/// Returns an error if restoring references or rebuilding the index fails.
+pub async fn reconcile_locations(
     transaction: &Transaction<'_>,
     workspace_id: &str,
     before: &Snapshot,

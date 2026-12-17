@@ -1,4 +1,4 @@
-use notium_db::{
+use notium_core::{
     Database,
     documents::{self, Document, DocumentError, DocumentSummary},
     workspaces::LibraryView,

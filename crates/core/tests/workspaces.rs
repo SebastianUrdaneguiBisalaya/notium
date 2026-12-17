@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use notium_db::{
+use notium_core::{
     initialize,
     workspaces::{self, LibraryView, WorkspaceError, folders},
 };

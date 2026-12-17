@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use notium_db::{
+use notium_core::{
     documents::{
         self, DocumentError,
         history::{self, MarkdownChange},
@@ -203,7 +203,7 @@ fn a_zero_window_saves_immediately_using_regular_revision_rules() -> Result<(), 
 }
 
 fn queue_for(
-    database: &notium_db::Database,
+    database: &notium_core::Database,
     workspace_id: String,
     document_id: String,
 ) -> (SaveQueue, SaveTarget) {

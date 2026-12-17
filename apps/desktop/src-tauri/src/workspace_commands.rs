@@ -1,4 +1,4 @@
-use notium_db::{
+use notium_core::{
     Database,
     workspaces::{self, LibraryView, Workspace, WorkspaceError, folders, folders::Folder},
 };
