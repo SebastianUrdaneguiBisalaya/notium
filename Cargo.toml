@@ -7,6 +7,7 @@ edition = "2024"
 license = "PolyForm-Noncommercial-1.0.0"
 
 [workspace.dependencies]
+notium-attachments = { path = "crates/attachments" }
 notium-core = { path = "crates/core" }
 notium-db = { path = "crates/db" }
 notium-documents = { path = "crates/documents" }

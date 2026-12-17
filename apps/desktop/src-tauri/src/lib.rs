@@ -1,15 +1,17 @@
 //! Tauri application wiring and the shared IPC registry.
 
+mod attachment_commands;
 mod document_commands;
 mod history_commands;
 mod link_commands;
 mod workspace_commands;
 
-use notium_core::documents::saving::SaveQueue;
+use notium_core::{attachments::AttachmentStore, documents::saving::SaveQueue};
 use tauri::Manager;
 
 /// Builds the IPC registry shared by the app and the TypeScript exporter.
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
+    use attachment_commands::*;
     use document_commands::*;
     use history_commands::*;
     use link_commands::*;
@@ -42,6 +44,12 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         restore_document_revision,
         get_document_links,
         get_workspace_graph,
+        attach_file,
+        list_attachments,
+        open_attachment,
+        delete_attachment,
+        restore_attachment,
+        import_markdown,
     ])
 }
 
@@ -58,6 +66,9 @@ pub fn run() -> tauri::Result<()> {
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir()?;
             let database = tauri::async_runtime::block_on(notium_core::initialize(&app_data_dir))?;
+            let store = AttachmentStore::new(&app_data_dir)?;
+            tauri::async_runtime::block_on(notium_core::attachments::recover(&database, &store))?;
+            app.manage(store);
             app.manage(SaveQueue::new(database.clone()));
             app.manage(database);
             ipc.mount_events(app)?;

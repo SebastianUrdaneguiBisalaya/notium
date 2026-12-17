@@ -79,6 +79,12 @@ pub enum DocumentError {
     /// The revision number can no longer be incremented.
     #[error("Document revision limit reached")]
     RevisionLimitReached,
+    /// The file to import is not a UTF-8 Markdown file with a `.md` extension.
+    #[error("Only UTF-8 Markdown files with a .md extension can be imported")]
+    UnsupportedImport,
+    /// The file to import cannot be read.
+    #[error("Source file is unavailable: {0}")]
+    SourceUnavailable(String),
     /// A queued save ended before it could report a result.
     #[error("Queued document save was interrupted")]
     SaveInterrupted,

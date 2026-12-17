@@ -32,6 +32,12 @@ export const commands = {
 	restoreDocumentRevision: (workspaceId: string, documentId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("restore_document_revision", { workspaceId, documentId, sourceRevision, expectedRevision }, options),
 	getDocumentLinks: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<DocumentLinks_Serialize>("get_document_links", { workspaceId, documentId }, options),
 	getWorkspaceGraph: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceGraph_Serialize>("get_workspace_graph", { workspaceId }, options),
+	attachFile: (workspaceId: string, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize>("attach_file", { workspaceId, sourcePath }, options),
+	listAttachments: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize[]>("list_attachments", { workspaceId, view }, options),
+	openAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentFile_Serialize>("open_attachment", { workspaceId, attachmentId }, options),
+	deleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_attachment", { workspaceId, attachmentId }, options),
+	restoreAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_attachment", { workspaceId, attachmentId }, options),
+	importMarkdown: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("import_markdown", { workspaceId, folderId, sourcePath }, options),
 };
 
 /** Built-in Tauri events */
@@ -71,6 +77,73 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  Metadata for a stored attachment. */
+export type Attachment = Attachment_Serialize | Attachment_Deserialize;
+
+/**  A failure from an attachment operation. */
+export type AttachmentError =
+/**  The workspace is missing or unavailable for the operation. */
+{ code: "workspaceNotFound" } |
+/**  The attachment is missing or unavailable for the operation. */
+{ code: "attachmentNotFound" } |
+/**  The source is not a readable file. */
+{ code: "sourceUnavailable"; detail: string } |
+/**  The attachment bytes could not be written or read locally. */
+{ code: "storage"; detail: string } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  Attachment metadata with the location of its local bytes. */
+export type AttachmentFile = AttachmentFile_Serialize | AttachmentFile_Deserialize;
+
+/**  Attachment metadata with the location of its local bytes. */
+export type AttachmentFile_Deserialize = {
+	/**  Metadata of the attachment. */
+	attachment: Attachment_Deserialize,
+	/**  Absolute path of the stored bytes. */
+	path: string,
+};
+
+/**  Attachment metadata with the location of its local bytes. */
+export type AttachmentFile_Serialize = {
+	/**  Metadata of the attachment. */
+	attachment: Attachment_Serialize,
+	/**  Absolute path of the stored bytes. */
+	path: string,
+};
+
+/**  Metadata for a stored attachment. */
+export type Attachment_Deserialize = {
+	/**  Stable attachment identifier. */
+	id: string,
+	/**  The workspace that owns the attachment. */
+	workspaceId: string,
+	/**  Original file name of the attached file. */
+	fileName: string,
+	/**  Size of the stored bytes. */
+	sizeBytes: number,
+	/**  UTC timestamp when the attachment was stored. */
+	createdAt: string,
+	/**  UTC timestamp of an explicit deletion, if any. */
+	deletedAt?: string | null,
+};
+
+/**  Metadata for a stored attachment. */
+export type Attachment_Serialize = {
+	/**  Stable attachment identifier. */
+	id: string,
+	/**  The workspace that owns the attachment. */
+	workspaceId: string,
+	/**  Original file name of the attached file. */
+	fileName: string,
+	/**  Size of the stored bytes. */
+	sizeBytes: number,
+	/**  UTC timestamp when the attachment was stored. */
+	createdAt: string,
+	/**  UTC timestamp of an explicit deletion, if any. */
+	deletedAt: string | null,
+};
+
 /**  The current document metadata and full Markdown content. */
 export type Document = Document_Serialize | Document_Deserialize;
 
@@ -102,6 +175,10 @@ export type DocumentError =
 { code: "revisionConflict"; detail: number } |
 /**  The revision number can no longer be incremented. */
 { code: "revisionLimitReached" } |
+/**  The file to import is not a UTF-8 Markdown file with a `.md` extension. */
+{ code: "unsupportedImport" } |
+/**  The file to import cannot be read. */
+{ code: "sourceUnavailable"; detail: string } |
 /**  A queued save ended before it could report a result. */
 { code: "saveInterrupted" } |
 /**  Turso could not complete the operation. */

@@ -9,6 +9,7 @@
     "manage-workspaces",
     "manage-documents",
     "manage-document-history",
-    "read-document-links"
+    "read-document-links",
+    "manage-attachments"
   ]
 }
