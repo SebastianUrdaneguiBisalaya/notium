@@ -10,7 +10,8 @@ use turso::{Connection, Row, params, transaction::TransactionBehavior};
 use crate::{Database, connect, exists};
 
 use super::{
-    Document, DocumentError, Result, append_revision, read_active, require_current_revision,
+    Document, DocumentError, Result, RevisionKind, append_revision, read_active,
+    require_current_revision,
 };
 
 /// Metadata for one saved revision.
@@ -173,6 +174,7 @@ pub async fn restore(
         &current.summary,
         &source.summary.title,
         &source.markdown,
+        RevisionKind::Restore,
     )
     .await?;
     transaction.commit().await?;

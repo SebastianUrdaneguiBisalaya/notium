@@ -5,7 +5,7 @@ use specta::Type;
 use turso::{Connection, params, transaction::TransactionBehavior};
 use uuid::Uuid;
 
-use crate::{Database, connect, exists};
+use crate::{Database, connect, exists, links};
 
 use super::{
     LibraryView, Result, WorkspaceError, location_is_active, validate_name, workspace_exists,
@@ -115,15 +115,24 @@ pub async fn rename(
     name: &str,
 ) -> Result<()> {
     let name = validate_name(name)?;
-    let changed = connect(database)
-        .await?
+    let mut connection = connect(database).await?;
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await?;
+    let before = links::Snapshot::load(&transaction, workspace_id).await?;
+    let changed = transaction
         .execute(
             "UPDATE folders SET name = ?3 WHERE workspace_id = ?1 AND id = ?2
              AND EXISTS(SELECT 1 FROM active_folders WHERE workspace_id = ?1 AND id = ?2)",
             params![workspace_id, folder_id, name],
         )
         .await?;
-    require_folder_update(changed)
+    require_folder_update(changed)?;
+    links::reconcile_locations(&transaction, workspace_id, &before)
+        .await
+        .map_err(|error| WorkspaceError::Database(error.to_string()))?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 /// Moves an active folder to another parent or to the workspace root.
@@ -163,12 +172,16 @@ pub async fn move_to(
         return Err(WorkspaceError::FolderCycle);
     }
 
+    let before = links::Snapshot::load(&transaction, workspace_id).await?;
     transaction
         .execute(
             "UPDATE folders SET parent_id = ?3 WHERE workspace_id = ?1 AND id = ?2",
             params![workspace_id, folder_id, parent_id],
         )
         .await?;
+    links::reconcile_locations(&transaction, workspace_id, &before)
+        .await
+        .map_err(|error| WorkspaceError::Database(error.to_string()))?;
     transaction.commit().await?;
     Ok(())
 }
@@ -180,8 +193,11 @@ pub async fn move_to(
 /// Returns an error if the folder is missing or hidden by an ancestor,
 /// or storage fails.
 pub async fn delete(database: &Database, workspace_id: &str, folder_id: &str) -> Result<()> {
-    let changed = connect(database)
-        .await?
+    let mut connection = connect(database).await?;
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await?;
+    let changed = transaction
         .execute(
             "UPDATE folders SET deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP)
              WHERE workspace_id = ?1 AND id = ?2 AND (
@@ -191,7 +207,10 @@ pub async fn delete(database: &Database, workspace_id: &str, folder_id: &str) ->
             params![workspace_id, folder_id],
         )
         .await?;
-    require_folder_update(changed)
+    require_folder_update(changed)?;
+    links::rebuild(&transaction, workspace_id).await?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 /// Restores a folder in its original location and preserves its descendants' states.
@@ -224,6 +243,7 @@ pub async fn restore(database: &Database, workspace_id: &str, folder_id: &str) -
             params![workspace_id, folder_id],
         )
         .await?;
+    links::rebuild(&transaction, workspace_id).await?;
     transaction.commit().await?;
     Ok(())
 }

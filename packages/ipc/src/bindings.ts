@@ -30,6 +30,8 @@ export const commands = {
 	getDocumentRevision: (workspaceId: string, documentId: string, revision: number, options?: InvokeOptions) => __TAURI_INVOKE<DocumentRevision>("get_document_revision", { workspaceId, documentId, revision }, options),
 	compareDocumentRevisions: (workspaceId: string, documentId: string, fromRevision: number, toRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<RevisionComparison>("compare_document_revisions", { workspaceId, documentId, fromRevision, toRevision }, options),
 	restoreDocumentRevision: (workspaceId: string, documentId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("restore_document_revision", { workspaceId, documentId, sourceRevision, expectedRevision }, options),
+	getDocumentLinks: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<DocumentLinks_Serialize>("get_document_links", { workspaceId, documentId }, options),
+	getWorkspaceGraph: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceGraph_Serialize>("get_workspace_graph", { workspaceId }, options),
 };
 
 /** Built-in Tauri events */
@@ -104,6 +106,56 @@ export type DocumentError =
 { code: "saveInterrupted" } |
 /**  Turso could not complete the operation. */
 { code: "database"; detail: string };
+
+/**  An individual internal link in the current Markdown of a note. */
+export type DocumentLink = DocumentLink_Serialize | DocumentLink_Deserialize;
+
+/**  An individual internal link in the current Markdown of a note. */
+export type DocumentLink_Deserialize = {
+	/**  The note containing the link. */
+	sourceId: string,
+	/**  The destination note, when the link resolves uniquely. */
+	targetId?: string | null,
+	/**  The link destination as parsed from the source Markdown. */
+	destination: string,
+	/**  Whether the source uses wikilink syntax. */
+	wikilink: boolean,
+	/**  Resolution status in the active workspace. */
+	status: LinkStatus,
+};
+
+/**  An individual internal link in the current Markdown of a note. */
+export type DocumentLink_Serialize = {
+	/**  The note containing the link. */
+	sourceId: string,
+	/**  The destination note, when the link resolves uniquely. */
+	targetId: string | null,
+	/**  The link destination as parsed from the source Markdown. */
+	destination: string,
+	/**  Whether the source uses wikilink syntax. */
+	wikilink: boolean,
+	/**  Resolution status in the active workspace. */
+	status: LinkStatus,
+};
+
+/**  Incoming and outgoing internal links for an active note. */
+export type DocumentLinks = DocumentLinks_Serialize | DocumentLinks_Deserialize;
+
+/**  Incoming and outgoing internal links for an active note. */
+export type DocumentLinks_Deserialize = {
+	/**  Resolved links that point to this note. */
+	incoming: DocumentLink_Deserialize[],
+	/**  Internal links written in this note, including unresolved destinations. */
+	outgoing: DocumentLink_Deserialize[],
+};
+
+/**  Incoming and outgoing internal links for an active note. */
+export type DocumentLinks_Serialize = {
+	/**  Resolved links that point to this note. */
+	incoming: DocumentLink_Serialize[],
+	/**  Internal links written in this note, including unresolved destinations. */
+	outgoing: DocumentLink_Serialize[],
+};
 
 /**  A revision with its original Markdown contents. */
 export type DocumentRevision = {
@@ -199,12 +251,52 @@ export type Folder_Serialize = {
 	deletedAt: string | null,
 };
 
+/**  A directed connection in the graph, deduplicated by note pair. */
+export type GraphEdge = {
+	/**  The note containing at least one matching link. */
+	sourceId: string,
+	/**  The resolved destination note. */
+	targetId: string,
+};
+
+/**  An active note in the workspace graph. */
+export type GraphNode = GraphNode_Serialize | GraphNode_Deserialize;
+
+/**  An active note in the workspace graph. */
+export type GraphNode_Deserialize = {
+	/**  Stable note identifier. */
+	id: string,
+	/**  Current note title. */
+	title: string,
+	/**  The containing folder, if any. */
+	folderId?: string | null,
+};
+
+/**  An active note in the workspace graph. */
+export type GraphNode_Serialize = {
+	/**  Stable note identifier. */
+	id: string,
+	/**  Current note title. */
+	title: string,
+	/**  The containing folder, if any. */
+	folderId: string | null,
+};
+
 /**  Selects the active collection or its explicitly deleted items. */
 export type LibraryView =
 /**  Items visible in the library. */
 "active" |
 /**  Items that were individually moved to the trash. */
 "trash";
+
+/**  How an internal destination resolves in the active workspace. */
+export type LinkStatus =
+/**  The destination identifies a unique active note. */
+"resolved" |
+/**  The destination has no active match. */
+"unresolved" |
+/**  The destination matches more than one active note. */
+"ambiguous";
 
 /**  A line of Markdown in a comparison, with its original line ending. */
 export type MarkdownChange =
@@ -279,6 +371,25 @@ export type WorkspaceError =
 { code: "folderCycle" } |
 /**  Turso could not complete the operation. */
 { code: "database"; detail: string };
+
+/**  Active notes and their directed connections. */
+export type WorkspaceGraph = WorkspaceGraph_Serialize | WorkspaceGraph_Deserialize;
+
+/**  Active notes and their directed connections. */
+export type WorkspaceGraph_Deserialize = {
+	/**  All active notes, including notes with no connections. */
+	nodes: GraphNode_Deserialize[],
+	/**  Connections derived from uniquely resolved links. */
+	edges: GraphEdge[],
+};
+
+/**  Active notes and their directed connections. */
+export type WorkspaceGraph_Serialize = {
+	/**  All active notes, including notes with no connections. */
+	nodes: GraphNode_Serialize[],
+	/**  Connections derived from uniquely resolved links. */
+	edges: GraphEdge[],
+};
 
 /**  A workspace and its own deletion state. */
 export type Workspace_Deserialize = {

@@ -2,6 +2,7 @@
 
 mod document_commands;
 mod history_commands;
+mod link_commands;
 mod workspace_commands;
 
 use notium_db::documents::saving::SaveQueue;
@@ -11,6 +12,7 @@ use tauri::Manager;
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use document_commands::*;
     use history_commands::*;
+    use link_commands::*;
     use workspace_commands::*;
 
     tauri_specta::Builder::new().commands(tauri_specta::collect_commands![
@@ -38,6 +40,8 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         get_document_revision,
         compare_document_revisions,
         restore_document_revision,
+        get_document_links,
+        get_workspace_graph,
     ])
 }
 

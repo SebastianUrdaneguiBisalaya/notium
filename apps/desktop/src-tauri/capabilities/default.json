@@ -8,6 +8,7 @@
     "updater:default",
     "manage-workspaces",
     "manage-documents",
-    "manage-document-history"
+    "manage-document-history",
+    "read-document-links"
   ]
 }

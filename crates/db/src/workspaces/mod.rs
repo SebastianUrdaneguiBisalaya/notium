@@ -4,10 +4,10 @@ pub mod folders;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use turso::{Connection, params};
+use turso::{Connection, params, transaction::TransactionBehavior};
 use uuid::Uuid;
 
-use crate::{Database, connect, exists};
+use crate::{Database, connect, exists, links};
 
 /// Selects the active collection or its explicitly deleted items.
 #[derive(Clone, Copy, Debug, Deserialize, Type)]
@@ -136,15 +136,21 @@ pub async fn rename(database: &Database, workspace_id: &str, name: &str) -> Resu
 ///
 /// Returns an error if the workspace is missing or storage fails.
 pub async fn delete(database: &Database, workspace_id: &str) -> Result<()> {
-    let changed = connect(database)
-        .await?
+    let mut connection = connect(database).await?;
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await?;
+    let changed = transaction
         .execute(
             "UPDATE workspaces SET deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP)
              WHERE id = ?1",
             [workspace_id],
         )
         .await?;
-    require_workspace_update(changed)
+    require_workspace_update(changed)?;
+    links::rebuild(&transaction, workspace_id).await?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 /// Restores a workspace while preserving its descendants' deletion states.
@@ -153,14 +159,20 @@ pub async fn delete(database: &Database, workspace_id: &str) -> Result<()> {
 ///
 /// Returns an error if the workspace is missing or storage fails.
 pub async fn restore(database: &Database, workspace_id: &str) -> Result<()> {
-    let changed = connect(database)
-        .await?
+    let mut connection = connect(database).await?;
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await?;
+    let changed = transaction
         .execute(
             "UPDATE workspaces SET deleted_at = NULL WHERE id = ?1",
             [workspace_id],
         )
         .await?;
-    require_workspace_update(changed)
+    require_workspace_update(changed)?;
+    links::rebuild(&transaction, workspace_id).await?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 fn require_workspace_update(changed: u64) -> Result<()> {
