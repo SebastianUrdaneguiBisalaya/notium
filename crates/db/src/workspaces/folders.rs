@@ -2,12 +2,14 @@
 
 use serde::Serialize;
 use specta::Type;
-use turso::{Connection, IntoParams, params, transaction::TransactionBehavior};
+use turso::{Connection, params, transaction::TransactionBehavior};
 use uuid::Uuid;
 
-use crate::Database;
+use crate::{Database, connect, exists};
 
-use super::{LibraryView, Result, WorkspaceError, connect, validate_name};
+use super::{
+    LibraryView, Result, WorkspaceError, location_is_active, validate_name, workspace_exists,
+};
 
 /// A folder and its location within a workspace.
 #[derive(Debug, Serialize, Type)]
@@ -72,13 +74,7 @@ pub async fn list(
     view: LibraryView,
 ) -> Result<Vec<Folder>> {
     let connection = connect(database).await?;
-    if !exists(
-        &connection,
-        "SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = ?1)",
-        [workspace_id],
-    )
-    .await?
-    {
+    if !workspace_exists(&connection, workspace_id).await? {
         return Err(WorkspaceError::WorkspaceNotFound);
     }
 
@@ -146,7 +142,7 @@ pub async fn move_to(
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
-    if !folder_is_active(&transaction, workspace_id, folder_id).await? {
+    if !location_is_active(&transaction, workspace_id, Some(folder_id)).await? {
         return Err(WorkspaceError::FolderNotFound);
     }
     require_available_parent(&transaction, workspace_id, parent_id).await?;
@@ -237,38 +233,13 @@ async fn require_available_parent(
     workspace_id: &str,
     parent_id: Option<&str>,
 ) -> Result<()> {
-    if let Some(parent_id) = parent_id {
-        if !folder_is_active(connection, workspace_id, parent_id).await? {
-            return Err(WorkspaceError::ParentUnavailable);
-        }
-    } else if !exists(
-        connection,
-        "SELECT EXISTS(SELECT 1 FROM workspaces WHERE id = ?1 AND deleted_at IS NULL)",
-        [workspace_id],
-    )
-    .await?
-    {
-        return Err(WorkspaceError::WorkspaceNotFound);
+    if !location_is_active(connection, workspace_id, parent_id).await? {
+        return Err(match parent_id {
+            Some(_) => WorkspaceError::ParentUnavailable,
+            None => WorkspaceError::WorkspaceNotFound,
+        });
     }
     Ok(())
-}
-
-async fn folder_is_active(
-    connection: &Connection,
-    workspace_id: &str,
-    folder_id: &str,
-) -> Result<bool> {
-    exists(
-        connection,
-        "SELECT EXISTS(SELECT 1 FROM active_folders WHERE workspace_id = ?1 AND id = ?2)",
-        params![workspace_id, folder_id],
-    )
-    .await
-}
-
-async fn exists(connection: &Connection, sql: &str, parameters: impl IntoParams) -> Result<bool> {
-    let row = connection.prepare(sql).await?.query_row(parameters).await?;
-    Ok(row.get::<i64>(0)? != 0)
 }
 
 fn require_folder_update(changed: u64) -> Result<()> {

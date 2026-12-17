@@ -1,11 +1,13 @@
 //! Tauri application wiring and the shared IPC registry.
 
+mod document_commands;
 mod workspace_commands;
 
 use tauri::Manager;
 
 /// Builds the IPC registry shared by the app and the TypeScript exporter.
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
+    use document_commands::*;
     use workspace_commands::*;
 
     tauri_specta::Builder::new().commands(tauri_specta::collect_commands![
@@ -20,6 +22,13 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         move_folder,
         delete_folder,
         restore_folder,
+        create_document,
+        list_documents,
+        get_document,
+        save_document,
+        move_document,
+        delete_document,
+        restore_document,
     ])
 }
 

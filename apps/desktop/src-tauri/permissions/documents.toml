@@ -1,0 +1,12 @@
+[[permission]]
+identifier = "manage-documents"
+description = "Allows managing local Markdown documents and their trash."
+commands.allow = [
+    "create_document",
+    "list_documents",
+    "get_document",
+    "save_document",
+    "move_document",
+    "delete_document",
+    "restore_document",
+]
