@@ -1,13 +1,16 @@
 //! Tauri application wiring and the shared IPC registry.
 
 mod document_commands;
+mod history_commands;
 mod workspace_commands;
 
+use notium_db::documents::saving::SaveQueue;
 use tauri::Manager;
 
 /// Builds the IPC registry shared by the app and the TypeScript exporter.
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use document_commands::*;
+    use history_commands::*;
     use workspace_commands::*;
 
     tauri_specta::Builder::new().commands(tauri_specta::collect_commands![
@@ -29,6 +32,12 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         move_document,
         delete_document,
         restore_document,
+        submit_document_save,
+        flush_document_save,
+        list_document_revisions,
+        get_document_revision,
+        compare_document_revisions,
+        restore_document_revision,
     ])
 }
 
@@ -45,6 +54,7 @@ pub fn run() -> tauri::Result<()> {
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir()?;
             let database = tauri::async_runtime::block_on(notium_db::initialize(&app_data_dir))?;
+            app.manage(SaveQueue::new(database.clone()));
             app.manage(database);
             ipc.mount_events(app)?;
             Ok(())

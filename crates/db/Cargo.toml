@@ -6,11 +6,13 @@ license.workspace = true
 
 [dependencies]
 serde.workspace = true
+similar.workspace = true
 specta.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 turso.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["test-util"] }

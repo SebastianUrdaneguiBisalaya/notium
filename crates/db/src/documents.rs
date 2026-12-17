@@ -1,5 +1,8 @@
 //! Markdown documents and immutable title and content revisions.
 
+pub mod history;
+pub mod saving;
+
 use serde::Serialize;
 use specta::Type;
 use turso::{Connection, Row, params, transaction::TransactionBehavior};
@@ -11,7 +14,7 @@ use crate::{
 };
 
 /// The current metadata for a document in the library or trash.
-#[derive(Debug, Serialize, Type)]
+#[derive(Clone, Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentSummary {
     /// Stable document identifier.
@@ -45,7 +48,7 @@ impl DocumentSummary {
 }
 
 /// The current document metadata and full Markdown content.
-#[derive(Debug, Serialize, Type)]
+#[derive(Clone, Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Document {
     /// Metadata for the current revision and location.
@@ -55,7 +58,7 @@ pub struct Document {
 }
 
 /// A failure from a document operation.
-#[derive(Debug, thiserror::Error, Serialize, Type)]
+#[derive(Clone, Debug, thiserror::Error, Serialize, Type)]
 #[serde(tag = "code", content = "detail", rename_all = "camelCase")]
 pub enum DocumentError {
     /// The title is empty after trimming.
@@ -67,6 +70,9 @@ pub enum DocumentError {
     /// The document is missing or unavailable for the operation.
     #[error("Document not found in the workspace")]
     DocumentNotFound,
+    /// The requested revision does not belong to the document.
+    #[error("Document revision not found")]
+    RevisionNotFound,
     /// The workspace root or target folder is unavailable.
     #[error("Document location is not active in the workspace")]
     LocationUnavailable,
@@ -76,6 +82,9 @@ pub enum DocumentError {
     /// The revision number can no longer be incremented.
     #[error("Document revision limit reached")]
     RevisionLimitReached,
+    /// A queued save ended before it could report a result.
+    #[error("Queued document save was interrupted")]
+    SaveInterrupted,
     /// Turso could not complete the operation.
     #[error("Database operation failed: {0}")]
     Database(String),
@@ -189,25 +198,12 @@ pub async fn save(
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
     let current = read_active(&transaction, workspace_id, document_id).await?;
-    if current.summary.revision != expected_revision {
-        return Err(DocumentError::RevisionConflict(current.summary.revision));
-    }
+    require_current_revision(current.summary.revision, expected_revision)?;
     if current.summary.title == title && current.markdown == markdown {
         transaction.commit().await?;
         return Ok(current);
     }
-    let revision = expected_revision
-        .checked_add(1)
-        .ok_or(DocumentError::RevisionLimitReached)?;
-
-    transaction
-        .execute(
-            "UPDATE documents SET current_revision = ?2 WHERE id = ?1",
-            params![document_id, revision],
-        )
-        .await?;
-    insert_revision(&transaction, document_id, revision, title, markdown).await?;
-    let document = read_active(&transaction, workspace_id, document_id).await?;
+    let document = append_revision(&transaction, &current.summary, title, markdown).await?;
     transaction.commit().await?;
     Ok(document)
 }
@@ -331,6 +327,33 @@ async fn insert_revision(
             params![document_id, revision, title, markdown],
         )
         .await?;
+    Ok(())
+}
+
+async fn append_revision(
+    transaction: &turso::transaction::Transaction<'_>,
+    current: &DocumentSummary,
+    title: &str,
+    markdown: &str,
+) -> Result<Document> {
+    let revision = current
+        .revision
+        .checked_add(1)
+        .ok_or(DocumentError::RevisionLimitReached)?;
+    transaction
+        .execute(
+            "UPDATE documents SET current_revision = ?2 WHERE id = ?1",
+            params![current.id.as_str(), revision],
+        )
+        .await?;
+    insert_revision(transaction, &current.id, revision, title, markdown).await?;
+    read_active(transaction, &current.workspace_id, &current.id).await
+}
+
+fn require_current_revision(current: i32, expected: i32) -> Result<()> {
+    if current != expected {
+        return Err(DocumentError::RevisionConflict(current));
+    }
     Ok(())
 }
 

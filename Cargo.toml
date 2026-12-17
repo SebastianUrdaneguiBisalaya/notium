@@ -8,6 +8,7 @@ license = "PolyForm-Noncommercial-1.0.0"
 
 [workspace.dependencies]
 serde = { version = "=1.0.230", features = ["derive"] }
+similar = "=3.2.0"
 specta = { version = "=2.0.0-rc.29", features = ["derive", "function"] }
 specta-typescript = "=0.0.16"
 tauri = "=2.13.1"

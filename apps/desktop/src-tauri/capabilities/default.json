@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Permissions for the main Notium window",
   "windows": ["main"],
-  "permissions": ["core:default", "updater:default", "manage-workspaces", "manage-documents"]
+  "permissions": [
+    "core:default",
+    "updater:default",
+    "manage-workspaces",
+    "manage-documents",
+    "manage-document-history"
+  ]
 }
