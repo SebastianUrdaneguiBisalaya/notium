@@ -1,10 +1,26 @@
 //! Tauri application wiring and the shared IPC registry.
 
+mod workspace_commands;
+
 use tauri::Manager;
 
 /// Builds the IPC registry shared by the app and the TypeScript exporter.
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::new()
+    use workspace_commands::*;
+
+    tauri_specta::Builder::new().commands(tauri_specta::collect_commands![
+        create_workspace,
+        list_workspaces,
+        rename_workspace,
+        delete_workspace,
+        restore_workspace,
+        create_folder,
+        list_folders,
+        rename_folder,
+        move_folder,
+        delete_folder,
+        restore_folder,
+    ])
 }
 
 /// Starts the desktop application.

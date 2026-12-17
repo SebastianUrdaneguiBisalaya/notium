@@ -1,0 +1,16 @@
+[[permission]]
+identifier = "manage-workspaces"
+description = "Allows managing local workspaces, folders, and their trash."
+commands.allow = [
+    "create_workspace",
+    "list_workspaces",
+    "rename_workspace",
+    "delete_workspace",
+    "restore_workspace",
+    "create_folder",
+    "list_folders",
+    "rename_folder",
+    "move_folder",
+    "delete_folder",
+    "restore_folder",
+]

@@ -1,0 +1,188 @@
+//! Workspace and folder storage, including recoverable deletion.
+
+pub mod folders;
+
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use turso::{Connection, params};
+use uuid::Uuid;
+
+use crate::Database;
+
+/// Selects the active collection or its explicitly deleted items.
+#[derive(Clone, Copy, Debug, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LibraryView {
+    /// Items visible in the library.
+    Active,
+    /// Items that were individually moved to the trash.
+    Trash,
+}
+
+/// A workspace and its own deletion state.
+#[derive(Debug, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Workspace {
+    /// Stable workspace identifier.
+    pub id: String,
+    /// User-facing workspace name.
+    pub name: String,
+    /// UTC deletion time when the workspace is in the trash.
+    pub deleted_at: Option<String>,
+}
+
+/// An error from a workspace or folder operation.
+#[derive(Debug, thiserror::Error, Serialize, Type)]
+#[serde(tag = "code", content = "detail", rename_all = "camelCase")]
+pub enum WorkspaceError {
+    /// The supplied name is empty after trimming.
+    #[error("Name must not be empty")]
+    InvalidName,
+    /// The workspace is missing or unavailable for the requested operation.
+    #[error("Workspace not found")]
+    WorkspaceNotFound,
+    /// The folder is missing or unavailable for the requested operation.
+    #[error("Folder not found in the workspace")]
+    FolderNotFound,
+    /// The target parent is unavailable in this workspace.
+    #[error("Parent folder is not active in the workspace")]
+    ParentUnavailable,
+    /// The move would place a folder under itself or one of its descendants.
+    #[error("Cannot move a folder inside itself or one of its descendants")]
+    FolderCycle,
+    /// Turso could not complete the operation.
+    #[error("Database operation failed: {0}")]
+    Database(String),
+}
+
+impl From<turso::Error> for WorkspaceError {
+    fn from(error: turso::Error) -> Self {
+        Self::Database(error.to_string())
+    }
+}
+
+type Result<T> = std::result::Result<T, WorkspaceError>;
+
+/// Creates an active workspace.
+///
+/// # Errors
+///
+/// Returns an error if the name is blank or storage fails.
+pub async fn create(database: &Database, name: &str) -> Result<Workspace> {
+    let name = validate_name(name)?;
+    let id = Uuid::new_v4().to_string();
+    connect(database)
+        .await?
+        .execute(
+            "INSERT INTO workspaces (id, name) VALUES (?1, ?2)",
+            params![id.as_str(), name],
+        )
+        .await?;
+    Ok(Workspace {
+        id,
+        name: name.to_owned(),
+        deleted_at: None,
+    })
+}
+
+/// Lists active or explicitly deleted workspaces.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn list(database: &Database, view: LibraryView) -> Result<Vec<Workspace>> {
+    let trashed = matches!(view, LibraryView::Trash);
+    let connection = connect(database).await?;
+    let mut rows = connection
+        .query(
+            "SELECT id, name, deleted_at FROM workspaces
+             WHERE (deleted_at IS NOT NULL) = ?1
+             ORDER BY name, id",
+            [trashed],
+        )
+        .await?;
+    let mut workspaces = Vec::new();
+    while let Some(row) = rows.next().await? {
+        workspaces.push(Workspace {
+            id: row.get(0)?,
+            name: row.get(1)?,
+            deleted_at: row.get(2)?,
+        });
+    }
+    Ok(workspaces)
+}
+
+/// Renames an active workspace.
+///
+/// # Errors
+///
+/// Returns an error if the name is blank, the workspace is inactive or missing,
+/// or storage fails.
+pub async fn rename(database: &Database, workspace_id: &str, name: &str) -> Result<()> {
+    let name = validate_name(name)?;
+    let changed = connect(database)
+        .await?
+        .execute(
+            "UPDATE workspaces SET name = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![workspace_id, name],
+        )
+        .await?;
+    require_workspace_update(changed)
+}
+
+/// Moves a workspace to the trash without changing its descendants.
+///
+/// # Errors
+///
+/// Returns an error if the workspace is missing or storage fails.
+pub async fn delete(database: &Database, workspace_id: &str) -> Result<()> {
+    let changed = connect(database)
+        .await?
+        .execute(
+            "UPDATE workspaces SET deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP)
+             WHERE id = ?1",
+            [workspace_id],
+        )
+        .await?;
+    require_workspace_update(changed)
+}
+
+/// Restores a workspace while preserving its descendants' deletion states.
+///
+/// # Errors
+///
+/// Returns an error if the workspace is missing or storage fails.
+pub async fn restore(database: &Database, workspace_id: &str) -> Result<()> {
+    let changed = connect(database)
+        .await?
+        .execute(
+            "UPDATE workspaces SET deleted_at = NULL WHERE id = ?1",
+            [workspace_id],
+        )
+        .await?;
+    require_workspace_update(changed)
+}
+
+fn require_workspace_update(changed: u64) -> Result<()> {
+    if changed == 0 {
+        return Err(WorkspaceError::WorkspaceNotFound);
+    }
+    Ok(())
+}
+
+fn validate_name(name: &str) -> Result<&str> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(WorkspaceError::InvalidName);
+    }
+    Ok(name)
+}
+
+async fn connect(database: &Database) -> Result<Connection> {
+    let connection = database.connect()?;
+    connection.busy_timeout(Duration::from_secs(5))?;
+    connection.execute("PRAGMA foreign_keys = ON", ()).await?;
+    Ok(connection)
+}
