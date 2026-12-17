@@ -9,6 +9,7 @@ default-run = "notium-desktop"
 tauri-build.workspace = true
 
 [dependencies]
+notium-db = { path = "../../../crates/db" }
 specta.workspace = true
 specta-typescript.workspace = true
 tauri.workspace = true
