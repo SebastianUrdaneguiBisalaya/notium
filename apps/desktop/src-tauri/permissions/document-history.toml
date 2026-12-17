@@ -1,0 +1,11 @@
+[[permission]]
+identifier = "manage-document-history"
+description = "Allows grouping document saves and inspecting or restoring revisions."
+commands.allow = [
+    "submit_document_save",
+    "flush_document_save",
+    "list_document_revisions",
+    "get_document_revision",
+    "compare_document_revisions",
+    "restore_document_revision",
+]

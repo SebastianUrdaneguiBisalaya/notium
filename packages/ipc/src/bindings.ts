@@ -24,6 +24,12 @@ export const commands = {
 	moveDocument: (workspaceId: string, documentId: string, folderId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_document", { workspaceId, documentId, folderId }, options),
 	deleteDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_document", { workspaceId, documentId }, options),
 	restoreDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_document", { workspaceId, documentId }, options),
+	submitDocumentSave: (target: SaveTarget, draft: DocumentDraft, options?: InvokeOptions) => __TAURI_INVOKE<SaveOutcome_Serialize>("submit_document_save", { target, draft }, options),
+	flushDocumentSave: (target: SaveTarget, options?: InvokeOptions) => __TAURI_INVOKE<SaveOutcome_Serialize | null>("flush_document_save", { target }, options),
+	listDocumentRevisions: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<RevisionSummary[]>("list_document_revisions", { workspaceId, documentId }, options),
+	getDocumentRevision: (workspaceId: string, documentId: string, revision: number, options?: InvokeOptions) => __TAURI_INVOKE<DocumentRevision>("get_document_revision", { workspaceId, documentId, revision }, options),
+	compareDocumentRevisions: (workspaceId: string, documentId: string, fromRevision: number, toRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<RevisionComparison>("compare_document_revisions", { workspaceId, documentId, fromRevision, toRevision }, options),
+	restoreDocumentRevision: (workspaceId: string, documentId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("restore_document_revision", { workspaceId, documentId, sourceRevision, expectedRevision }, options),
 };
 
 /** Built-in Tauri events */
@@ -66,6 +72,18 @@ export const tauriEvents = {
 /**  The current document metadata and full Markdown content. */
 export type Document = Document_Serialize | Document_Deserialize;
 
+/**  A complete draft and the desired save window. */
+export type DocumentDraft = {
+	/**  The current revision the draft is based on. */
+	expectedRevision: number,
+	/**  Full title to save. */
+	title: string,
+	/**  Full Markdown to save. */
+	markdown: string,
+	/**  Wait after receiving this draft, in milliseconds. Zero saves immediately. */
+	groupingWindowMs: number,
+};
+
 /**  A failure from a document operation. */
 export type DocumentError =
 /**  The title is empty after trimming. */
@@ -74,14 +92,26 @@ export type DocumentError =
 { code: "workspaceNotFound" } |
 /**  The document is missing or unavailable for the operation. */
 { code: "documentNotFound" } |
+/**  The requested revision does not belong to the document. */
+{ code: "revisionNotFound" } |
 /**  The workspace root or target folder is unavailable. */
 { code: "locationUnavailable" } |
 /**  The document was revised since the caller loaded it. */
 { code: "revisionConflict"; detail: number } |
 /**  The revision number can no longer be incremented. */
 { code: "revisionLimitReached" } |
+/**  A queued save ended before it could report a result. */
+{ code: "saveInterrupted" } |
 /**  Turso could not complete the operation. */
 { code: "database"; detail: string };
+
+/**  A revision with its original Markdown contents. */
+export type DocumentRevision = {
+	/**  Metadata identifying the revision. */
+	summary: RevisionSummary,
+	/**  Exact Markdown stored in the revision. */
+	markdown: string,
+};
 
 /**  The current metadata for a document in the library or trash. */
 export type DocumentSummary = DocumentSummary_Serialize | DocumentSummary_Deserialize;
@@ -175,6 +205,62 @@ export type LibraryView =
 "active" |
 /**  Items that were individually moved to the trash. */
 "trash";
+
+/**  A line of Markdown in a comparison, with its original line ending. */
+export type MarkdownChange =
+/**  Text present in both revisions. */
+{ kind: "unchanged"; text: string } |
+/**  Text removed from the starting revision. */
+{ kind: "removed"; text: string } |
+/**  Text added in the destination revision. */
+{ kind: "added"; text: string };
+
+/**  The title metadata and Markdown changes from one revision to another. */
+export type RevisionComparison = {
+	/**  The starting revision. */
+	from: RevisionSummary,
+	/**  The destination revision. */
+	to: RevisionSummary,
+	/**  Ordered Markdown lines in the comparison. */
+	changes: MarkdownChange[],
+};
+
+/**  Metadata for one saved revision. */
+export type RevisionSummary = {
+	/**  The revision number within the document. */
+	revision: number,
+	/**  Title captured in this revision. */
+	title: string,
+	/**  UTC timestamp when the revision was recorded. */
+	savedAt: string,
+};
+
+/**  Outcome of a submitted draft. */
+export type SaveOutcome = SaveOutcome_Serialize | SaveOutcome_Deserialize;
+
+/**  Outcome of a submitted draft. */
+export type SaveOutcome_Deserialize =
+/**  The database accepted the draft using the document revision rules. */
+{ status: "saved"; document: Document_Deserialize } |
+/**  A more recent draft in the same session replaced this pending draft. */
+{ status: "superseded" };
+
+/**  Outcome of a submitted draft. */
+export type SaveOutcome_Serialize =
+/**  The database accepted the draft using the document revision rules. */
+{ status: "saved"; document: Document_Serialize } |
+/**  A more recent draft in the same session replaced this pending draft. */
+{ status: "superseded" };
+
+/**  Identifies an editor session for one document in a workspace. */
+export type SaveTarget = {
+	/**  Workspace of the document. */
+	workspaceId: string,
+	/**  Document being edited. */
+	documentId: string,
+	/**  Identifier assigned by the caller to this editor session. */
+	sessionId: string,
+};
 
 /**  A workspace and its own deletion state. */
 export type Workspace = Workspace_Serialize | Workspace_Deserialize;
