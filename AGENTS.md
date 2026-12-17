@@ -1,6 +1,6 @@
 # Notium
 
-- Notium is a local-first notes app inspired by Obsidian. Markdown files are the source of truth. Local Turso stores indexes and derived data.
+- Notium is a local-first notes app inspired by Obsidian. Local Turso is the source of truth for Markdown documents and their revision history. Markdown exports provide portable copies.
 - Keep the Tauri desktop app in `apps/desktop`, the landing page in `apps/www`, shared TypeScript in `packages/`, and Rust domain code in `crates/`.
 - Write source code, identifiers, comments, UI copy, and documentation in English.
 

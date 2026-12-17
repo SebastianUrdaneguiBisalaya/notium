@@ -13,6 +13,8 @@ tauri = "=2.13.1"
 tauri-build = "=2.8.1"
 tauri-plugin-updater = "=2.14.1"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+tempfile = "=3.27.0"
+tokio = "=1.54.2"
 turso = { version = "=0.8.4", default-features = false }
 
 [profile.release]
