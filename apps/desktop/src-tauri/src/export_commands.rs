@@ -13,9 +13,16 @@ pub async fn export_document(
     store: State<'_, AttachmentStore>,
     workspace_id: String,
     document_id: String,
-    destination: PathBuf,
+    parent_directory: PathBuf,
 ) -> Result<ExportSummary, ExportError> {
-    export::export_document(&database, &store, &workspace_id, &document_id, &destination).await
+    export::export_document(
+        &database,
+        &store,
+        &workspace_id,
+        &document_id,
+        &parent_directory,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -23,7 +30,7 @@ pub async fn export_workspace(
     database: State<'_, Database>,
     store: State<'_, AttachmentStore>,
     workspace_id: String,
-    destination: PathBuf,
+    parent_directory: PathBuf,
 ) -> Result<ExportSummary, ExportError> {
-    export::export_workspace(&database, &store, &workspace_id, &destination).await
+    export::export_workspace(&database, &store, &workspace_id, &parent_directory).await
 }

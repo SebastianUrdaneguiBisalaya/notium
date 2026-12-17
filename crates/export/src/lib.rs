@@ -1,10 +1,12 @@
 //! Portable Markdown exports of notes and workspaces.
 //!
-//! An export is a new directory of `.md` files that mirrors the workspace's
-//! folders, with an `attachments` directory holding copies of the attachments
-//! the exported notes reference. Links between exported notes and attachment
-//! references become relative paths. The export is written to a staging
-//! directory and moved into place only once it is complete.
+//! An export is a new directory, created inside a chosen parent directory and
+//! named after the workspace or note, of `.md` files that mirrors the
+//! workspace's folders, with an `attachments` directory holding copies of the
+//! attachments the exported notes reference. Links between exported notes and
+//! attachment references become relative paths, and links that only work in
+//! Notium become plain text. The export is written to a staging directory and
+//! moved into place only once it is complete, without replacing existing files.
 
 mod layout;
 mod write;
@@ -23,7 +25,7 @@ use notium_db::{Database, connect};
 use notium_links::{ExportTarget, Exporter, Snapshot, attachment_references};
 use notium_workspaces::location_is_active;
 
-use layout::{ATTACHMENTS_DIR, Layout, relative_path, split_extension};
+use layout::{ATTACHMENTS_DIR, Layout, portable_name, relative_path, split_extension};
 use write::{Plan, write_plan};
 
 /// The result of a completed export.
@@ -48,10 +50,7 @@ pub enum ExportError {
     /// The note is missing or unavailable.
     #[error("Document not found in the workspace")]
     DocumentNotFound,
-    /// Something already exists at the destination path.
-    #[error("Export destination already exists")]
-    DestinationExists,
-    /// The destination's parent directory is unavailable.
+    /// The parent directory is unavailable.
     #[error("Export destination is unavailable: {0}")]
     DestinationUnavailable(String),
     /// Files could not be written or copied.
@@ -70,42 +69,63 @@ impl From<turso::Error> for ExportError {
 
 type Result<T> = std::result::Result<T, ExportError>;
 
-/// Exports one active note and its referenced attachments into a new directory.
+/// Exports one active note and its referenced attachments into a new
+/// directory named after the note inside `parent_directory`.
 ///
-/// Links to other notes keep their original destinations.
+/// Links to other notes keep their destinations, except links that only work
+/// in Notium, which become plain text.
 ///
 /// # Errors
 ///
-/// Returns an error if the note is unavailable, the destination exists or its
-/// parent is unavailable, or reading or writing fails.
+/// Returns an error if the note or parent directory is unavailable, or reading
+/// or writing fails.
 pub async fn export_document(
     database: &Database,
     store: &AttachmentStore,
     workspace_id: &str,
     document_id: &str,
-    destination: &Path,
+    parent_directory: &Path,
 ) -> Result<ExportSummary> {
     let source = read_source(database, workspace_id, Some(document_id)).await?;
-    if source.notes.is_empty() {
+    let Some(note) = source.notes.first() else {
         return Err(ExportError::DocumentNotFound);
-    }
-    export(database, store, workspace_id, source, destination).await
+    };
+    let name = note.title.clone();
+    export(
+        database,
+        store,
+        workspace_id,
+        source,
+        parent_directory,
+        &name,
+    )
+    .await
 }
 
-/// Exports a workspace's active notes and folders into a new directory.
+/// Exports a workspace's active notes and folders into a new directory named
+/// after the workspace inside `parent_directory`.
 ///
 /// # Errors
 ///
-/// Returns an error if the workspace is unavailable, the destination exists or
-/// its parent is unavailable, or reading or writing fails.
+/// Returns an error if the workspace or parent directory is unavailable, or
+/// reading or writing fails.
 pub async fn export_workspace(
     database: &Database,
     store: &AttachmentStore,
     workspace_id: &str,
-    destination: &Path,
+    parent_directory: &Path,
 ) -> Result<ExportSummary> {
     let source = read_source(database, workspace_id, None).await?;
-    export(database, store, workspace_id, source, destination).await
+    let name = source.workspace_name.clone();
+    export(
+        database,
+        store,
+        workspace_id,
+        source,
+        parent_directory,
+        &name,
+    )
+    .await
 }
 
 struct Folder {
@@ -122,6 +142,7 @@ struct Note {
 }
 
 struct Source {
+    workspace_name: String,
     snapshot: Snapshot,
     folders: Vec<Folder>,
     notes: Vec<Note>,
@@ -141,6 +162,12 @@ async fn read_source(
             None => ExportError::WorkspaceNotFound,
         });
     }
+    let workspace_name = transaction
+        .prepare("SELECT name FROM workspaces WHERE id = ?1")
+        .await?
+        .query_row([workspace_id])
+        .await?
+        .get(0)?;
     let snapshot = Snapshot::load(&transaction, workspace_id).await?;
     let folders = match document_id {
         Some(_) => Vec::new(),
@@ -149,6 +176,7 @@ async fn read_source(
     let notes = read_notes(&transaction, workspace_id, document_id).await?;
     transaction.commit().await?;
     Ok(Source {
+        workspace_name,
         snapshot,
         folders,
         notes,
@@ -210,7 +238,8 @@ async fn export(
     store: &AttachmentStore,
     workspace_id: &str,
     source: Source,
-    destination: &Path,
+    parent_directory: &Path,
+    name: &str,
 ) -> Result<ExportSummary> {
     let mut layout = Layout::new();
     let directories = place_folders(&mut layout, &source.folders);
@@ -266,21 +295,23 @@ async fn export(
         files.push((path, markdown));
     }
 
-    let summary = ExportSummary {
-        directory: destination.to_string_lossy().into_owned(),
-        notes: u32::try_from(files.len()).unwrap_or(u32::MAX),
-        attachments: u32::try_from(copies.len()).unwrap_or(u32::MAX),
-    };
+    let notes = u32::try_from(files.len()).unwrap_or(u32::MAX);
+    let attachments = u32::try_from(copies.len()).unwrap_or(u32::MAX);
     let plan = Plan {
         directories: directories.into_values().collect(),
         files,
         attachments: copies,
     };
-    let destination = destination.to_path_buf();
-    tokio::task::spawn_blocking(move || write_plan(&destination, plan))
+    let parent_directory = parent_directory.to_path_buf();
+    let name = portable_name(name);
+    let directory = tokio::task::spawn_blocking(move || write_plan(&parent_directory, &name, plan))
         .await
         .map_err(|error| ExportError::Storage(error.to_string()))??;
-    Ok(summary)
+    Ok(ExportSummary {
+        directory: directory.to_string_lossy().into_owned(),
+        notes,
+        attachments,
+    })
 }
 
 /// Assigns each active folder a directory path, parents before children.

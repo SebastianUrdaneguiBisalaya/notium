@@ -31,7 +31,7 @@ impl Layout {
 
     /// Returns an unused name in `directory` derived from `name` and `extension`.
     pub(crate) fn allocate(&mut self, directory: &[String], name: &str, extension: &str) -> String {
-        let base = portable_base(name);
+        let base = portable_name(name);
         let taken = self.taken.entry(directory.to_vec()).or_default();
         let mut counter = 1;
         loop {
@@ -56,7 +56,8 @@ pub(crate) fn split_extension(file_name: &str) -> (&str, &str) {
     }
 }
 
-fn portable_base(name: &str) -> String {
+/// Returns a name that is valid on common file systems.
+pub(crate) fn portable_name(name: &str) -> String {
     let options = Options {
         windows: true,
         truncate: false,

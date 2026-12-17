@@ -68,7 +68,13 @@ fn exports_workspaces_and_notes_with_relative_links_and_attachments() -> Result<
                 id,
                 Some(&alpha.id),
                 "Spec",
-                &format!("![Diagram]({image_ref}) [Back](../../Index.md)\n"),
+                &format!(
+                    "![Diagram]({image_ref}) [Back](../../Index.md) \
+                     [Index ref](notium:document/{index_id}) [[notium:document/{index_id}]] \
+                     ![[{image_ref}]] ![Lost](notium:attachment/missing) \
+                     [[notium:document/missing|Gone]]\n",
+                    index_id = index.summary.id
+                ),
             )
             .await?;
             documents::create(&database, id, None, "Meeting notes", "").await?;
@@ -76,10 +82,11 @@ fn exports_workspaces_and_notes_with_relative_links_and_attachments() -> Result<
             documents::delete(&database, id, &trashed.summary.id).await?;
             attachments::delete(&database, id, &file.id).await?;
 
-            let destination = exports.join("Research export");
-            let summary = export::export_workspace(&database, &store, id, &destination).await?;
+            let summary = export::export_workspace(&database, &store, id, &exports).await?;
+            let destination = exports.join("Research");
+            assert_eq!(Path::new(&summary.directory), destination);
             assert_eq!((summary.notes, summary.attachments), (4, 2));
-            assert_eq!(entries(&exports)?, ["Research export"]);
+            assert_eq!(entries(&exports)?, ["Research"]);
             assert_eq!(
                 entries(&destination)?,
                 [
@@ -104,7 +111,9 @@ fn exports_workspaces_and_notes_with_relative_links_and_attachments() -> Result<
             );
             assert_eq!(
                 fs::read_to_string(destination.join("Projects/Alpha/Spec.md"))?,
-                "![Diagram](../../attachments/diagram.png) [Back](../../Index.md)\n"
+                "![Diagram](../../attachments/diagram.png) [Back](../../Index.md) \
+                 [Index ref](../../Index.md) [Index](../../Index.md) \
+                 ![diagram.png](../../attachments/diagram.png) Lost Gone\n"
             );
             assert_eq!(
                 fs::read(destination.join("attachments/diagram.png"))?,
@@ -115,50 +124,36 @@ fn exports_workspaces_and_notes_with_relative_links_and_attachments() -> Result<
                 fs::read(&report)?
             );
 
-            let note_destination = exports.join("Spec export");
-            let summary = export::export_document(
-                &database,
-                &store,
-                id,
-                &spec.summary.id,
-                &note_destination,
-            )
-            .await?;
+            let summary =
+                export::export_document(&database, &store, id, &spec.summary.id, &exports).await?;
+            let note_destination = exports.join("Spec");
+            assert_eq!(Path::new(&summary.directory), note_destination);
             assert_eq!((summary.notes, summary.attachments), (1, 1));
             assert_eq!(entries(&note_destination)?, ["Spec.md", "attachments"]);
             assert_eq!(
                 fs::read_to_string(note_destination.join("Spec.md"))?,
-                "![Diagram](attachments/diagram.png) [Back](../../Index.md)\n"
+                "![Diagram](attachments/diagram.png) [Back](../../Index.md) Index ref Index \
+                 ![diagram.png](attachments/diagram.png) Lost Gone\n"
             );
             assert_eq!(entries(&note_destination.join("attachments"))?, ["diagram.png"]);
 
+            let summary = export::export_workspace(&database, &store, id, &exports).await?;
+            assert_eq!(Path::new(&summary.directory), exports.join("Research 2"));
             assert!(matches!(
-                export::export_document(&database, &store, id, &index.summary.id, &destination)
-                    .await,
-                Err(ExportError::DestinationExists)
-            ));
-            assert!(matches!(
-                export::export_workspace(&database, &store, id, &exports.join("missing/export"))
-                    .await,
+                export::export_workspace(&database, &store, id, &exports.join("missing")).await,
                 Err(ExportError::DestinationUnavailable(_))
             ));
             assert!(matches!(
-                export::export_document(
-                    &database,
-                    &store,
-                    id,
-                    &trashed.summary.id,
-                    &exports.join("trashed")
-                )
-                .await,
+                export::export_document(&database, &store, id, &trashed.summary.id, &exports)
+                    .await,
                 Err(ExportError::DocumentNotFound)
             ));
             workspaces::delete(&database, id).await?;
             assert!(matches!(
-                export::export_workspace(&database, &store, id, &exports.join("deleted")).await,
+                export::export_workspace(&database, &store, id, &exports).await,
                 Err(ExportError::WorkspaceNotFound)
             ));
-            assert_eq!(entries(&exports)?, ["Research export", "Spec export"]);
+            assert_eq!(entries(&exports)?, ["Research", "Research 2", "Spec"]);
             Ok(())
         })
 }

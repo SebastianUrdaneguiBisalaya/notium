@@ -8,6 +8,8 @@ pub(super) struct Link {
     /// The source of the whole link or image.
     pub span: Range<usize>,
     pub source_range: Option<Range<usize>>,
+    /// The source of the link text or image description, when it is not empty.
+    pub label_range: Option<Range<usize>>,
 }
 
 /// Parses links outside image descriptions.
@@ -27,9 +29,11 @@ fn parse_with(markdown: &str, track_ranges: bool, include_images: bool) -> Vec<L
     );
     let mut events = parser.into_offset_iter();
     let mut image_depth = 0;
-    let mut links = Vec::new();
+    let mut links: Vec<Link> = Vec::new();
+    // One entry per open link or image: the index of its parsed link, if recorded.
+    let mut open: Vec<Option<usize>> = Vec::new();
     while let Some((event, span)) = events.next() {
-        let (link_type, dest_url, id) = match event {
+        let start = match event {
             Event::Start(Tag::Image {
                 link_type,
                 dest_url,
@@ -37,29 +41,41 @@ fn parse_with(markdown: &str, track_ranges: bool, include_images: bool) -> Vec<L
                 ..
             }) => {
                 image_depth += 1;
-                if !include_images || image_depth > 1 {
-                    continue;
-                }
-                (link_type, dest_url, id)
-            }
-            Event::End(TagEnd::Image) => {
-                image_depth -= 1;
-                continue;
+                (include_images && image_depth == 1).then_some((link_type, dest_url, id))
             }
             Event::Start(Tag::Link {
                 link_type,
                 dest_url,
                 id,
                 ..
-            }) if image_depth == 0 => (link_type, dest_url, id),
-            _ => continue,
+            }) => (image_depth == 0).then_some((link_type, dest_url, id)),
+            Event::End(TagEnd::Image | TagEnd::Link) => {
+                if matches!(event, Event::End(TagEnd::Image)) {
+                    image_depth -= 1;
+                }
+                open.pop();
+                extend_labels(&mut links, &open, &span);
+                continue;
+            }
+            _ => {
+                extend_labels(&mut links, &open, &span);
+                continue;
+            }
+        };
+        extend_labels(&mut links, &open, &span);
+        let Some((link_type, dest_url, id)) = start else {
+            open.push(None);
+            continue;
         };
         let wikilink = match link_type {
             LinkType::WikiLink { .. } => true,
             LinkType::Inline | LinkType::Reference | LinkType::Shortcut | LinkType::Collapsed => {
                 false
             }
-            _ => continue,
+            _ => {
+                open.push(None);
+                continue;
+            }
         };
         let source_range = if !track_ranges {
             None
@@ -73,14 +89,26 @@ fn parse_with(markdown: &str, track_ranges: bool, include_images: bool) -> Vec<L
                 .get(&id)
                 .and_then(|definition| reference_range(markdown, &definition.span))
         };
+        open.push(Some(links.len()));
         links.push(Link {
             destination: dest_url.into_string(),
             wikilink,
             span,
             source_range,
+            label_range: None,
         });
     }
     links
+}
+
+fn extend_labels(links: &mut [Link], open: &[Option<usize>], span: &Range<usize>) {
+    for index in open.iter().flatten() {
+        let label = &mut links[*index].label_range;
+        *label = Some(match label.take() {
+            Some(range) => range.start.min(span.start)..range.end.max(span.end),
+            None => span.clone(),
+        });
+    }
 }
 
 fn wiki_range(markdown: &str, span: &Range<usize>) -> Option<Range<usize>> {

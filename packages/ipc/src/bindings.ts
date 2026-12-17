@@ -38,8 +38,8 @@ export const commands = {
 	deleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_attachment", { workspaceId, attachmentId }, options),
 	restoreAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_attachment", { workspaceId, attachmentId }, options),
 	importMarkdown: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("import_markdown", { workspaceId, folderId, sourcePath }, options),
-	exportDocument: (workspaceId: string, documentId: string, destination: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_document", { workspaceId, documentId, destination }, options),
-	exportWorkspace: (workspaceId: string, destination: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_workspace", { workspaceId, destination }, options),
+	exportDocument: (workspaceId: string, documentId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_document", { workspaceId, documentId, parentDirectory }, options),
+	exportWorkspace: (workspaceId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_workspace", { workspaceId, parentDirectory }, options),
 };
 
 /** Built-in Tauri events */
@@ -305,9 +305,7 @@ export type ExportError =
 { code: "workspaceNotFound" } |
 /**  The note is missing or unavailable. */
 { code: "documentNotFound" } |
-/**  Something already exists at the destination path. */
-{ code: "destinationExists" } |
-/**  The destination's parent directory is unavailable. */
+/**  The parent directory is unavailable. */
 { code: "destinationUnavailable"; detail: string } |
 /**  Files could not be written or copied. */
 { code: "storage"; detail: string } |

@@ -10,6 +10,7 @@ use super::{
     paths::{Resolution, Resolver, Snapshot, split_destination},
 };
 
+const NOTIUM_SCHEME: &str = "notium:";
 const PATH_ESCAPE: &AsciiSet = &CONTROLS
     .add(b' ')
     .add(b'"')
@@ -79,8 +80,9 @@ impl<'a> Exporter<'a> {
     ///
     /// `relative_path` receives each note or attachment target and returns the
     /// path segments from the source note's directory, using `..` to go up, or
-    /// nothing to keep the original destination. Wikilinks that are rewritten
-    /// become Markdown links that keep their label.
+    /// nothing to leave it unchanged. Wikilinks that are rewritten become
+    /// Markdown links that keep their label. Links whose `notium:` destination
+    /// is not rewritten become their plain text, since they only work in Notium.
     pub fn rewrite(
         &self,
         source: &str,
@@ -90,23 +92,34 @@ impl<'a> Exporter<'a> {
         let mut edits = BTreeMap::new();
         for link in parse_with_images(markdown) {
             let target = match attachment_id(&link) {
-                Some(id) => ExportTarget::Attachment(id),
+                Some(id) => Some(ExportTarget::Attachment(id)),
                 None => match self
                     .resolver
                     .resolve(source, &link.destination, link.wikilink)
                 {
-                    Some(Resolution::Found(id)) => ExportTarget::Note(id),
-                    _ => continue,
+                    Some(Resolution::Found(id)) => Some(ExportTarget::Note(id)),
+                    _ => None,
                 },
             };
-            let Some(segments) = relative_path(target) else {
+            let Some(segments) = target.and_then(&mut relative_path) else {
+                // Notium-only destinations would be broken links outside the app.
+                if split_destination(&link.destination)
+                    .0
+                    .starts_with(NOTIUM_SCHEME)
+                {
+                    let text = self.plain_text(markdown, &link, target);
+                    edits.insert(link.span.start, (link.span.end, text));
+                }
                 continue;
             };
             let suffix = split_destination(&link.destination).1;
             let mut destination = encode_segments(&segments);
             if link.wikilink {
                 destination.push_str(&utf8_percent_encode(suffix, SUFFIX_ESCAPE).to_string());
-                if let Some(replacement) = wiki_replacement(markdown, &link, &destination) {
+                let label = self.bare_wiki_label(markdown, &link, target, Some(&segments));
+                if let Some(replacement) =
+                    wiki_replacement(markdown, &link, label.as_deref(), &destination)
+                {
                     edits.insert(link.span.start, (link.span.end, replacement));
                 }
             } else if let Some(range) = link.source_range {
@@ -127,6 +140,46 @@ impl<'a> Exporter<'a> {
         }
         rewritten.push_str(&markdown[position..]);
         rewritten
+    }
+}
+
+impl Exporter<'_> {
+    /// Returns the visible text of a link, or a note's title for a bare wikilink.
+    fn plain_text(&self, markdown: &str, link: &Link, target: Option<ExportTarget<'_>>) -> String {
+        if let Some(label) = self.bare_wiki_label(markdown, link, target, None) {
+            return label;
+        }
+        link.label_range
+            .clone()
+            .and_then(|range| markdown.get(range))
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// Names a wikilink that has no alias and whose target is a `notium:` reference,
+    /// using the note's title or the exported attachment's file name.
+    fn bare_wiki_label(
+        &self,
+        markdown: &str,
+        link: &Link,
+        target: Option<ExportTarget<'_>>,
+        segments: Option<&[String]>,
+    ) -> Option<String> {
+        let has_alias = markdown
+            .get(link.span.clone())
+            .is_none_or(|raw| raw.contains('|'));
+        if !link.wikilink
+            || has_alias
+            || !split_destination(&link.destination)
+                .0
+                .starts_with(NOTIUM_SCHEME)
+        {
+            return None;
+        }
+        match target? {
+            ExportTarget::Note(id) => self.resolver.title(id).map(str::to_owned),
+            ExportTarget::Attachment(_) => segments?.last().cloned(),
+        }
     }
 }
 
@@ -151,14 +204,19 @@ fn encode_segments(segments: &[String]) -> String {
         .join("/")
 }
 
-fn wiki_replacement(markdown: &str, link: &Link, destination: &str) -> Option<String> {
+fn wiki_replacement(
+    markdown: &str,
+    link: &Link,
+    label: Option<&str>,
+    destination: &str,
+) -> Option<String> {
     let raw = markdown.get(link.span.clone())?;
     let (bang, raw) = match raw.strip_prefix('!') {
         Some(raw) => ("!", raw),
         None => ("", raw),
     };
     let inner = raw.strip_prefix("[[")?.strip_suffix("]]")?;
-    let label = inner.split_once('|').map_or(inner, |(_, label)| label);
+    let label = label.unwrap_or_else(|| inner.split_once('|').map_or(inner, |(_, label)| label));
     let mut escaped = String::with_capacity(label.len());
     for character in label.chars() {
         if matches!(character, '[' | ']' | '\\') {
