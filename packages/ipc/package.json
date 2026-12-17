@@ -1,0 +1,16 @@
+{
+  "name": "@notium/ipc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/bindings.ts",
+  "dependencies": {
+    "@tauri-apps/api": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

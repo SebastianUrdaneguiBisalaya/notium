@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "bracketSpacing": true,
+  "endOfLine": "lf",
+  "insertFinalNewline": true,
+  "sortImports": {
+    "newlinesBetween": false,
+    "groups": [
+      [
+        "builtin",
+        "external"
+      ],
+      [
+        "internal",
+        "subpath"
+      ],
+      [
+        "parent",
+        "sibling",
+        "index"
+      ],
+      "side_effect",
+      "style",
+      "unknown"
+    ],
+    "internalPattern": [
+      "@notium/",
+      "@/",
+      "#"
+    ]
+  },
+  "ignorePatterns": [
+    "**/*.{json,jsonc,json5,md,mdx,css,html,toml,yml,yaml}",
+    "target/**",
+    "**/dist/**",
+    "**/.next/**",
+    "apps/www/next-env.d.ts",
+    "packages/ipc/src/bindings.ts",
+    "**/node_modules/**",
+    "**/out/**"
+  ],
+  "printWidth": 90
+}

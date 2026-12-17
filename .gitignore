@@ -1,1 +1,19 @@
 /target
+node_modules
+dist
+apps/desktop/src-tauri/gen
+.DS_Store
+.env
+.env.*
+.vscode
+ui-reference
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+
+# CI-generated release configuration
+/apps/desktop/src-tauri/tauri.release.generated.json

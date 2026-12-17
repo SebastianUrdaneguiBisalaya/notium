@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  draft:
+    name: Prepare draft release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check desktop version
+        run: |
+          version=$(jq -er .version apps/desktop/src-tauri/tauri.conf.json)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match desktop version $version"
+            exit 1
+          fi
+
+      - id: release
+        name: Create or reuse draft release
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --verify-tag --title "Notium $TAG" --generate-notes
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::error::$TAG is already published"
+            exit 1
+          fi
+          echo "id=$(gh release view "$TAG" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.label }}
+    needs: draft
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      # Tauri Action merges each target into the same latest.json.
+      max-parallel: 1
+      matrix:
+        include:
+          - label: macos-apple-silicon
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            bundle: app,dmg
+          - label: macos-intel
+            runner: macos-latest
+            target: x86_64-apple-darwin
+            bundle: app,dmg
+          - label: windows-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target ${{ matrix.target }}
+          rustup default 1.100.1
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.target }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Configure signed updates
+        shell: bash
+        env:
+          UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          bun -e '
+            const pubkey = process.env.UPDATER_PUBLIC_KEY?.trim();
+            if (!pubkey || !process.env.TAURI_SIGNING_PRIVATE_KEY?.trim()) {
+              throw new Error("Set TAURI_UPDATER_PUBLIC_KEY and TAURI_SIGNING_PRIVATE_KEY before tagging a release.");
+            }
+
+            const repository = process.env.GITHUB_REPOSITORY;
+            const server = process.env.GITHUB_SERVER_URL;
+            const endpoint = `${server}/${repository}/releases/latest/download/latest.json`;
+
+            await Bun.write("apps/desktop/src-tauri/tauri.release.generated.json", JSON.stringify({
+              plugins: { updater: { pubkey, endpoints: [endpoint] } },
+            }));
+          '
+
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: bun run tauri
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.release.generated.json
+          releaseId: ${{ needs.draft.outputs.release_id }}
+          releaseAssetNamePattern: Notium_${{ matrix.label }}[ext]
