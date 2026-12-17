@@ -10,6 +10,7 @@
     "manage-documents",
     "manage-document-history",
     "read-document-links",
-    "manage-attachments"
+    "manage-attachments",
+    "export-markdown"
   ]
 }

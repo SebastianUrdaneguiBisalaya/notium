@@ -2,6 +2,7 @@
 
 mod attachment_commands;
 mod document_commands;
+mod export_commands;
 mod history_commands;
 mod link_commands;
 mod workspace_commands;
@@ -13,6 +14,7 @@ use tauri::Manager;
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use attachment_commands::*;
     use document_commands::*;
+    use export_commands::*;
     use history_commands::*;
     use link_commands::*;
     use workspace_commands::*;
@@ -50,6 +52,8 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         delete_attachment,
         restore_attachment,
         import_markdown,
+        export_document,
+        export_workspace,
     ])
 }
 

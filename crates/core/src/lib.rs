@@ -8,6 +8,10 @@ pub mod attachments {
     };
 }
 pub mod documents;
+/// Portable Markdown exports of notes and workspaces.
+pub mod export {
+    pub use notium_export::{ExportError, ExportSummary, export_document, export_workspace};
+}
 /// Queries for document links and the workspace graph.
 pub mod links {
     pub use notium_links::{

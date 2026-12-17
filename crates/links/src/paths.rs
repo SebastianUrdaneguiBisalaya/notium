@@ -216,6 +216,11 @@ impl<'a> Resolver<'a> {
         )
     }
 
+    /// Returns the current title of a note in the snapshot.
+    pub fn title(&self, id: &str) -> Option<&'a str> {
+        self.snapshot.notes.get(id).map(|note| note.title.as_str())
+    }
+
     pub fn replacement(&self, source: &str, link: &Link, target: &str) -> Option<String> {
         let from = self.snapshot.notes.get(source)?;
         let to = self.snapshot.notes.get(target)?;
@@ -273,7 +278,7 @@ fn encoded_path(parts: &[String], escape: &'static AsciiSet) -> String {
         .join("/")
 }
 
-fn split_destination(destination: &str) -> (&str, &str) {
+pub(super) fn split_destination(destination: &str) -> (&str, &str) {
     let destination = destination.trim();
     destination.split_at(destination.find(['#', '?']).unwrap_or(destination.len()))
 }
