@@ -43,15 +43,21 @@ impl Note {
     }
 }
 
+/// A workspace's note locations as seen in one transaction.
 #[derive(Clone)]
-pub(crate) struct Snapshot {
+pub struct Snapshot {
     pub(super) notes: HashMap<String, Note>,
 }
 
 impl Snapshot {
-    pub(crate) async fn load(connection: &Connection, workspace_id: &str) -> Result<Self> {
+    /// Reads workspace paths and visibility before a location change.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if storage fails or the folder hierarchy is invalid.
+    pub async fn load(connection: &Connection, workspace_id: &str) -> Result<Self> {
         let workspace_active =
-            crate::workspaces::location_is_active(connection, workspace_id, None).await?;
+            notium_workspaces::location_is_active(connection, workspace_id, None).await?;
         let mut rows = connection
             .query(
                 "SELECT id, parent_id, name, deleted_at IS NULL FROM folders WHERE workspace_id = ?1",

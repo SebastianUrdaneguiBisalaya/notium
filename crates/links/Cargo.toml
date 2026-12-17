@@ -1,0 +1,15 @@
+[package]
+name = "notium-links"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+notium-db.workspace = true
+notium-documents.workspace = true
+notium-workspaces.workspace = true
+percent-encoding.workspace = true
+pulldown-cmark.workspace = true
+serde.workspace = true
+specta.workspace = true
+turso.workspace = true

@@ -13,16 +13,23 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0004_document_links.sql"),
 ];
 
-pub(crate) async fn apply(connection: &mut Connection) -> Result<()> {
+pub(crate) async fn apply(
+    connection: &mut Connection,
+    after_migration: impl AsyncFn(i64, &Transaction<'_>) -> Result<()>,
+) -> Result<()> {
     connection.busy_timeout(Duration::from_secs(5))?;
-    apply_migrations(connection, MIGRATIONS).await
+    apply_migrations(connection, MIGRATIONS, after_migration).await
 }
 
-async fn apply_migrations(connection: &mut Connection, migrations: &[&str]) -> Result<()> {
+async fn apply_migrations(
+    connection: &mut Connection,
+    migrations: &[&str],
+    after_migration: impl AsyncFn(i64, &Transaction<'_>) -> Result<()>,
+) -> Result<()> {
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
-    if let Err(error) = apply_pending(&transaction, migrations).await {
+    if let Err(error) = apply_pending(&transaction, migrations, after_migration).await {
         return match transaction.finish().await {
             Ok(()) => Err(error),
             Err(rollback_error) => Err(turso::Error::BatchRollbackFailed {
@@ -34,7 +41,11 @@ async fn apply_migrations(connection: &mut Connection, migrations: &[&str]) -> R
     transaction.commit().await
 }
 
-async fn apply_pending(transaction: &Transaction<'_>, migrations: &[&str]) -> Result<()> {
+async fn apply_pending(
+    transaction: &Transaction<'_>,
+    migrations: &[&str],
+    after_migration: impl AsyncFn(i64, &Transaction<'_>) -> Result<()>,
+) -> Result<()> {
     let version = current_version(transaction).await?;
     let latest_version = migrations.len() as i64;
 
@@ -46,10 +57,7 @@ async fn apply_pending(transaction: &Transaction<'_>, migrations: &[&str]) -> Re
 
     for (next_version, sql) in (1..=latest_version).zip(migrations).skip(version as usize) {
         transaction.execute_batch(sql).await?;
-        // Populate the derived index before marking the link schema as installed.
-        if next_version == 4 {
-            crate::links::backfill(transaction).await?;
-        }
+        after_migration(next_version, transaction).await?;
         transaction
             .execute(
                 "INSERT INTO schema_migrations (version) VALUES (?1)",
@@ -90,6 +98,10 @@ mod tests {
     use super::*;
     use crate::{initialize, open_local};
 
+    async fn no_backfill(_version: i64, _transaction: &Transaction<'_>) -> Result<()> {
+        Ok(())
+    }
+
     #[test]
     fn initializes_and_reopens_the_application_database() -> std::result::Result<(), Box<dyn Error>>
     {
@@ -99,7 +111,7 @@ mod tests {
             .build()?
             .block_on(async {
                 for _ in 0..2 {
-                    let database = initialize(&app_data).await?;
+                    let database = initialize(&app_data, no_backfill).await?;
                     assert_eq!(
                         current_version(&database.connect()?).await?,
                         MIGRATIONS.len() as i64,
@@ -118,7 +130,7 @@ mod tests {
                 let database = open_local(":memory:").await?;
                 let mut connection = database.connect()?;
                 let baseline = &MIGRATIONS[..1];
-                apply_migrations(&mut connection, baseline).await?;
+                apply_migrations(&mut connection, baseline, no_backfill).await?;
 
                 let migrations = [
                     MIGRATIONS[0],
@@ -126,50 +138,20 @@ mod tests {
                     "INSERT INTO sample VALUES (missing_column);",
                 ];
                 assert!(
-                    apply_migrations(&mut connection, &migrations)
+                    apply_migrations(&mut connection, &migrations, no_backfill)
                         .await
                         .is_err()
                 );
                 assert_eq!(current_version(&connection).await?, 1);
 
                 let migrations = [MIGRATIONS[0], migrations[1]];
-                apply_migrations(&mut connection, &migrations).await?;
+                apply_migrations(&mut connection, &migrations, no_backfill).await?;
                 assert_eq!(current_version(&connection).await?, 2);
-                assert!(apply_migrations(&mut connection, baseline).await.is_err());
-                Ok(())
-            })
-    }
-
-    #[test]
-    fn upgrading_to_the_link_schema_indexes_existing_markdown()
-    -> std::result::Result<(), Box<dyn Error>> {
-        let directory = tempfile::tempdir()?;
-        tokio::runtime::Builder::new_current_thread()
-            .build()?
-            .block_on(async {
-                let path = directory.path().join("notium.db");
-                let database = open_local(path.to_str().ok_or("non-UTF-8 test path")?).await?;
-                let mut connection = database.connect()?;
-                apply_migrations(&mut connection, &MIGRATIONS[..3]).await?;
-                connection
-                    .execute_batch(
-                        "INSERT INTO workspaces (id, name) VALUES ('w', 'Workspace');
-                         INSERT INTO documents (id, workspace_id, current_revision)
-                            VALUES ('source', 'w', 1), ('target', 'w', 1);
-                         INSERT INTO document_revisions (document_id, revision, title, markdown)
-                            VALUES ('source', 1, 'Source', '[[Target]]'),
-                                   ('target', 1, 'Target', '');",
-                    )
-                    .await?;
-                drop(connection);
-                drop(database);
-
-                let database = initialize(directory.path()).await?;
-                let graph = crate::links::workspace_graph(&database, "w").await?;
-                assert_eq!(graph.nodes.len(), 2);
-                assert_eq!(graph.edges.len(), 1);
-                assert_eq!(graph.edges[0].source_id, "source");
-                assert_eq!(graph.edges[0].target_id, "target");
+                assert!(
+                    apply_migrations(&mut connection, baseline, no_backfill)
+                        .await
+                        .is_err()
+                );
                 Ok(())
             })
     }

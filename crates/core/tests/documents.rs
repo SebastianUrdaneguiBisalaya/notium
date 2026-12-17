@@ -1,6 +1,6 @@
 use std::{error::Error, sync::Barrier, thread};
 
-use notium_db::{
+use notium_core::{
     documents::{self, DocumentError},
     initialize,
     workspaces::{self, LibraryView, folders},

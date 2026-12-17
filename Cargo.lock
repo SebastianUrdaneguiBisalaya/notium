@@ -2525,32 +2525,81 @@ dependencies = [
 ]
 
 [[package]]
-name = "notium-db"
+name = "notium-core"
 version = "0.1.0"
 dependencies = [
- "percent-encoding",
- "pulldown-cmark",
+ "notium-db",
+ "notium-documents",
+ "notium-links",
+ "notium-workspaces",
  "serde",
- "similar",
  "specta",
  "tempfile",
- "thiserror 2.0.21",
  "tokio",
  "turso",
  "uuid",
 ]
 
 [[package]]
+name = "notium-db"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "tokio",
+ "turso",
+]
+
+[[package]]
 name = "notium-desktop"
 version = "0.1.0"
 dependencies = [
- "notium-db",
+ "notium-core",
  "specta",
  "specta-typescript",
  "tauri",
  "tauri-build",
  "tauri-plugin-updater",
  "tauri-specta",
+]
+
+[[package]]
+name = "notium-documents"
+version = "0.1.0"
+dependencies = [
+ "notium-db",
+ "notium-workspaces",
+ "serde",
+ "similar",
+ "specta",
+ "thiserror 2.0.21",
+ "turso",
+ "uuid",
+]
+
+[[package]]
+name = "notium-links"
+version = "0.1.0"
+dependencies = [
+ "notium-db",
+ "notium-documents",
+ "notium-workspaces",
+ "percent-encoding",
+ "pulldown-cmark",
+ "serde",
+ "specta",
+ "turso",
+]
+
+[[package]]
+name = "notium-workspaces"
+version = "0.1.0"
+dependencies = [
+ "notium-db",
+ "serde",
+ "specta",
+ "thiserror 2.0.21",
+ "turso",
+ "uuid",
 ]
 
 [[package]]
