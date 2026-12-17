@@ -1,0 +1,47 @@
+{
+  "name": "notium",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.2",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "@tailwindcss/turbopack": "4.3.3",
+      "@tailwindcss/vite": "4.3.3",
+      "@tauri-apps/api": "2.13.0",
+      "@tauri-apps/cli": "2.13.1",
+      "@types/node": "20.19.43",
+      "@types/react": "19.3.4",
+      "@types/react-dom": "19.3.0",
+      "@vitejs/plugin-react": "6.3.1",
+      "next": "16.5.3",
+      "oxfmt": "0.83.0",
+      "oxlint": "1.98.0",
+      "react": "19.3.1",
+      "react-dom": "19.3.1",
+      "tailwindcss": "4.3.3",
+      "typescript": "7.0.2",
+      "vite": "8.4.4"
+    }
+  },
+  "scripts": {
+    "dev": "bun run --cwd apps/desktop tauri dev",
+    "build": "bun run --cwd apps/desktop tauri build",
+    "typecheck": "bun run --workspaces --sequential typecheck",
+    "lint": "oxlint -c .oxlintrc.json apps/desktop apps/www packages",
+    "format": "oxfmt -c .oxfmtrc.json apps/desktop apps/www packages",
+    "format:check": "oxfmt -c .oxfmtrc.json --check apps/desktop apps/www packages",
+    "sdk:generate": "cargo run --locked -p notium-desktop --bin export-bindings"
+  },
+  "devDependencies": {
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  },
+  "trustedDependencies": [
+    "sharp"
+  ]
+}

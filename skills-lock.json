@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "github": {
+      "commit": "8cc64e60716b4af9d6e4c4361375c611f0de123f",
+      "computedHash": "24a9042fe5f5170c8c4a2856ca5921e71b781a4ed5d7cb626dd8d10f6ebed212",
+      "skillPath": "skills/github/SKILL.md",
+      "source": "SebastianUrdaneguiBisalaya/skillstack",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
