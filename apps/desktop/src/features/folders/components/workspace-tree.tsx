@@ -8,8 +8,9 @@ import { cn } from "cn";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@notium/i18n/react";
-import type { DocumentSummary_Serialize, Folder_Serialize } from "@notium/ipc";
+import type { Folder_Serialize } from "@notium/ipc";
 import {
+  canvasesQueryOptions,
   documentsQueryOptions,
   foldersQueryOptions,
   moveItemOptions,
@@ -20,7 +21,8 @@ import {
 import { SidebarMenu } from "@notium/ui/components/sidebar";
 import { libraryTransport } from "../../../lib/transport";
 import { DocumentMenuItem } from "../../library/components/document-menu-item";
-import { useCreateDocument } from "../../library/use-create-document";
+import type { LibraryItem } from "../../library/components/document-menu-item";
+import { useCreateCanvas, useCreateDocument } from "../../library/use-create-document";
 import { useTabs } from "../../tabs/store";
 import { useCloseTab } from "../../tabs/use-close-tab";
 import { FolderMenuItem } from "./folder-menu-item";
@@ -28,7 +30,7 @@ import { FolderMenuItem } from "./folder-menu-item";
 export type TreeEntry =
   | { kind: "root" }
   | { kind: "folder"; folder: Folder_Serialize }
-  | { kind: "document"; document: DocumentSummary_Serialize };
+  | { kind: "document"; document: LibraryItem & { folderId: string | null } };
 
 const rootId = "root";
 const root: TreeEntry = { kind: "root" };
@@ -55,8 +57,10 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
   const client = useQueryClient();
   const documents = useQuery(documentsQueryOptions(libraryTransport, workspaceId));
   const folders = useQuery(foldersQueryOptions(libraryTransport, workspaceId));
+  const canvases = useQuery(canvasesQueryOptions(libraryTransport, workspaceId));
   const move = useMutation(moveItemOptions(libraryTransport, client));
   const create = useCreateDocument();
+  const canvas = useCreateCanvas();
   const closeTab = useCloseTab();
   const [overRoot, setOverRoot] = useState(false);
 
@@ -69,11 +73,16 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
     if (siblings) siblings.push(id);
     else children.set(parent, [id]);
   }
-  // Folders first, then notes, each by name.
+  // Folders first, then notes and canvases, each by name.
   for (const folder of folders.data ?? []) {
     add(folder.parentId, folder.id, { kind: "folder", folder });
   }
-  const sorted = [...(documents.data ?? [])];
+  const sorted = [
+    ...(documents.data ?? []),
+    ...(canvases.data ?? []).map((summary) =>
+      Object.assign({ kind: "canvas" as const }, summary),
+    ),
+  ];
   sorted.sort((a, b) => a.title.localeCompare(b.title));
   for (const document of sorted) {
     add(document.folderId, document.id, { kind: "document", document });
@@ -86,7 +95,8 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
         move.mutate({ workspaceId, kind: "folder", id, folderId });
       }
       if (entry?.kind === "document" && entry.document.folderId !== folderId) {
-        move.mutate({ workspaceId, kind: "document", id, folderId });
+        const kind = entry.document.kind ?? "document";
+        move.mutate({ workspaceId, kind, id, folderId });
       }
     }
   }
@@ -123,8 +133,8 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
 
   // The tree caches its rows, so new data has to be announced.
   useEffect(() => {
-    if (folders.data || documents.data) tree.rebuildTree();
-  }, [tree, folders.data, documents.data]);
+    if (folders.data || documents.data || canvases.data) tree.rebuildTree();
+  }, [tree, folders.data, documents.data, canvases.data]);
 
   function closeDeleted(folderId: string): void {
     const ids = subtree(folders.data ?? [], folderId);
@@ -175,6 +185,7 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
                 onCreateDocument={() =>
                   create.createDocument(workspaceId, undefined, entry.folder.id)
                 }
+                onCreateCanvas={() => canvas.createCanvas(workspaceId, entry.folder.id)}
                 onDeleted={() => closeDeleted(entry.folder.id)}
               />
             );
@@ -193,7 +204,7 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
       {documents.isPending && (
         <p className="px-2 py-1 text-xs text-muted-foreground">…</p>
       )}
-      {documents.data?.length === 0 && folders.data?.length === 0 && (
+      {sorted.length === 0 && documents.data && folders.data?.length === 0 && (
         <p className="px-2 py-1 text-xs text-muted-foreground">
           {t("library.noDocuments")}
         </p>

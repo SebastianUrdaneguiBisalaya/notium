@@ -9,6 +9,10 @@ import type {
   RevisionComparison,
   RevisionSummary,
   Folder_Serialize,
+  CanvasContent_Deserialize,
+  CanvasSummary_Serialize,
+  Canvas_Serialize,
+  Viewport,
   DocumentSummary_Serialize,
   Workspace_Serialize,
 } from "@notium/ipc";
@@ -25,6 +29,34 @@ export interface LibraryTransport {
     folderId: string | null,
   ): Promise<Document_Serialize>;
   listFolders(workspaceId: string): Promise<Folder_Serialize[]>;
+  listCanvases(workspaceId: string): Promise<CanvasSummary_Serialize[]>;
+  getCanvas(workspaceId: string, canvasId: string): Promise<Canvas_Serialize>;
+  createCanvas(
+    workspaceId: string,
+    title: string,
+    folderId: string | null,
+  ): Promise<Canvas_Serialize>;
+  renameCanvas(
+    workspaceId: string,
+    canvasId: string,
+    title: string,
+  ): Promise<Canvas_Serialize>;
+  saveCanvas(
+    workspaceId: string,
+    canvasId: string,
+    content: CanvasContent_Deserialize,
+  ): Promise<Canvas_Serialize>;
+  setCanvasViewport(
+    workspaceId: string,
+    canvasId: string,
+    viewport: Viewport,
+  ): Promise<null>;
+  moveCanvas(
+    workspaceId: string,
+    canvasId: string,
+    folderId: string | null,
+  ): Promise<null>;
+  deleteCanvas(workspaceId: string, canvasId: string): Promise<null>;
   createFolder(
     workspaceId: string,
     parentId: string | null,
@@ -191,6 +223,17 @@ async function reloadRewritten(
       }
     }),
   );
+  const canvases = client.getQueriesData<Canvas_Serialize>({ queryKey: ["canvas"] });
+  await Promise.all(
+    canvases.map(async ([queryKey, cached]) => {
+      if (!cached) return;
+      const { workspaceId, id } = cached.summary;
+      const fresh = await transport.getCanvas(workspaceId, id).catch(() => null);
+      if (JSON.stringify(fresh?.content) !== JSON.stringify(cached.content)) {
+        await client.resetQueries({ queryKey, exact: true });
+      }
+    }),
+  );
 }
 
 export const saveDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
@@ -219,10 +262,17 @@ async function availableTitle(
   const documents = await client.ensureQueryData(
     documentsQueryOptions(transport, workspaceId),
   );
+  return unusedTitle(documents, title, documentId);
+}
+
+/** The title itself, or with the first counter that no other item uses. */
+function unusedTitle(
+  items: { id: string; title: string }[],
+  title: string,
+  ownId?: string,
+): string {
   const taken = new Set(
-    documents
-      .filter((document) => document.id !== documentId)
-      .map((document) => document.title.toLowerCase()),
+    items.filter((item) => item.id !== ownId).map((item) => item.title.toLowerCase()),
   );
   const base = title.trim();
   let candidate = base;
@@ -487,6 +537,7 @@ async function refreshTree(
   await Promise.all([
     client.invalidateQueries({ queryKey: foldersKey(workspaceId) }),
     client.invalidateQueries({ queryKey: documentsKey(workspaceId) }),
+    client.invalidateQueries({ queryKey: canvasesKey(workspaceId) }),
   ]);
   await reloadRewritten(transport, client);
 }
@@ -532,13 +583,15 @@ export const moveItemOptions = (transport: LibraryTransport, client: QueryClient
       folderId,
     }: {
       workspaceId: string;
-      kind: "folder" | "document";
+      kind: "folder" | "document" | "canvas";
       id: string;
       folderId: string | null;
-    }) =>
-      kind === "folder"
-        ? transport.moveFolder(workspaceId, id, folderId)
-        : transport.moveDocument(workspaceId, id, folderId),
+    }) => {
+      if (kind === "folder") return transport.moveFolder(workspaceId, id, folderId);
+      return kind === "canvas"
+        ? transport.moveCanvas(workspaceId, id, folderId)
+        : transport.moveDocument(workspaceId, id, folderId);
+    },
     onSuccess: (_, { workspaceId }) => refreshTree(transport, client, workspaceId),
   });
 
@@ -548,4 +601,110 @@ export const deleteFolderOptions = (transport: LibraryTransport, client: QueryCl
     mutationFn: ({ workspaceId, folderId }: { workspaceId: string; folderId: string }) =>
       transport.deleteFolder(workspaceId, folderId),
     onSuccess: (_, { workspaceId }) => refreshTree(transport, client, workspaceId),
+  });
+
+const canvasesKey = (workspaceId: string) => ["canvases", workspaceId] as const;
+const canvasKey = (canvasId: string) => ["canvas", canvasId] as const;
+
+export const canvasesQueryOptions = (transport: LibraryTransport, workspaceId: string) =>
+  queryOptions({
+    queryKey: canvasesKey(workspaceId),
+    queryFn: () => transport.listCanvases(workspaceId),
+  });
+
+export const canvasQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  canvasId: string,
+) =>
+  queryOptions({
+    queryKey: canvasKey(canvasId),
+    queryFn: () => transport.getCanvas(workspaceId, canvasId),
+    // The open board keeps its own state, so it is read again on the next visit.
+    gcTime: 0,
+  });
+
+export const createCanvasOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["canvases", "create"],
+    mutationFn: async ({
+      workspaceId,
+      title,
+      folderId = null,
+    }: {
+      workspaceId: string;
+      title: string;
+      folderId?: string | null;
+    }) => {
+      const canvases = await client.ensureQueryData(
+        canvasesQueryOptions(transport, workspaceId),
+      );
+      return transport.createCanvas(workspaceId, unusedTitle(canvases, title), folderId);
+    },
+    onSuccess: ({ summary }) => {
+      refreshLinks(client);
+      client.setQueryData<CanvasSummary_Serialize[]>(
+        canvasesKey(summary.workspaceId),
+        (current) => (current ? [...current, summary] : [summary]),
+      );
+    },
+  });
+
+export const renameCanvasOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["canvases", "rename"],
+    mutationFn: async ({
+      workspaceId,
+      canvasId,
+      title,
+    }: {
+      workspaceId: string;
+      canvasId: string;
+      title: string;
+    }) => {
+      const canvases = await client.ensureQueryData(
+        canvasesQueryOptions(transport, workspaceId),
+      );
+      return transport.renameCanvas(
+        workspaceId,
+        canvasId,
+        unusedTitle(canvases, title, canvasId),
+      );
+    },
+    onSuccess: (_, { workspaceId }) => refreshTree(transport, client, workspaceId),
+  });
+
+export const saveCanvasOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["canvases", "save"],
+    mutationFn: ({
+      workspaceId,
+      canvasId,
+      content,
+    }: {
+      workspaceId: string;
+      canvasId: string;
+      content: CanvasContent_Deserialize;
+    }) => transport.saveCanvas(workspaceId, canvasId, content),
+    onSuccess: (canvas) => {
+      refreshLinks(client);
+      client.setQueryData<Canvas_Serialize>(
+        canvasKey(canvas.summary.id),
+        (current) => current && canvas,
+      );
+    },
+  });
+
+export const deleteCanvasOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["canvases", "delete"],
+    mutationFn: ({ workspaceId, canvasId }: { workspaceId: string; canvasId: string }) =>
+      transport.deleteCanvas(workspaceId, canvasId),
+    onSuccess: (_, { workspaceId, canvasId }) => {
+      refreshLinks(client);
+      client.setQueryData<CanvasSummary_Serialize[]>(
+        canvasesKey(workspaceId),
+        (current) => current?.filter((canvas) => canvas.id !== canvasId),
+      );
+    },
   });

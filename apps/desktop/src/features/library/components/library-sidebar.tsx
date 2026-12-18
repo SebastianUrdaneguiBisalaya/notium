@@ -4,6 +4,7 @@ import { useHotkeys } from "@usehotkeys/react";
 import {
   CircleHelpIcon,
   FolderPlusIcon,
+  FrameIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -36,14 +37,15 @@ import { WorkspaceTree } from "../../folders/components/workspace-tree";
 import { SettingsDialog } from "../../preferences/components/settings-dialog";
 import { SearchDialog } from "../../search/components/search-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
+import { tabPath } from "../../tabs/route";
 import { useTabs } from "../../tabs/store";
-import { useCreateDocument } from "../use-create-document";
+import { useCreateCanvas, useCreateDocument } from "../use-create-document";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
 
 interface IconActionProps {
   label: string;
-  icon: "plus" | "edit" | "settings" | "help" | "trash" | "folder";
+  icon: "plus" | "edit" | "settings" | "help" | "trash" | "folder" | "canvas";
   onClick(): void;
   disabled?: boolean;
   tooltip?: boolean;
@@ -57,6 +59,7 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
     help: CircleHelpIcon,
     trash: Trash2Icon,
     folder: FolderPlusIcon,
+    canvas: FrameIcon,
   }[icon];
   const button = (
     <Button
@@ -82,6 +85,7 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
 function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const t = useTranslation();
   const create = useCreateDocument();
+  const canvas = useCreateCanvas();
   const [editing, setEditing] = useState(false);
   const [addingFolder, setAddingFolder] = useState(false);
 
@@ -92,7 +96,7 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
           workspaceId={workspace.id}
           header={
             <div className="group/workspace relative">
-              <SidebarGroupLabel className="pr-24" title={workspace.name}>
+              <SidebarGroupLabel className="pr-32" title={workspace.name}>
                 {workspace.name}
               </SidebarGroupLabel>
               {/* Shown on row hover, and on keyboard focus so they stay reachable. */}
@@ -108,6 +112,13 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
                   tooltip={false}
                   icon="folder"
                   onClick={() => setAddingFolder(true)}
+                />
+                <IconAction
+                  label={t("canvas.new")}
+                  tooltip={false}
+                  icon="canvas"
+                  onClick={() => canvas.createCanvas(workspace.id)}
+                  disabled={canvas.isPending}
                 />
                 <IconAction
                   label={t("library.createDocument")}
@@ -147,10 +158,11 @@ export function LibrarySidebar() {
   const setShortcutsOpen = useLibraryUi((state) => state.setShortcutsOpen);
   const setSearchOpen = useLibraryUi((state) => state.setSearchOpen);
   const create = useCreateDocument();
+  const canvas = useCreateCanvas();
   const [folderWorkspace, setFolderWorkspace] = useState<string | null>(null);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const openTab = useTabs((state) =>
-    state.tabs.find((tab) => tab && pathname === `/documents/${tab.documentId}`),
+    state.tabs.find((tab) => tab && pathname === tabPath(tab)),
   );
   // Shortcuts act on the workspace of the note on screen, or else the first one.
   const target = openTab?.workspaceId ?? workspaces.data?.[0]?.id;
@@ -161,6 +173,13 @@ export function LibrarySidebar() {
       if (target) create.createDocument(target);
     },
     { label: t("shortcuts.newDocument") },
+  );
+  useHotkeys(
+    appHotkeys.newCanvas,
+    () => {
+      if (target) canvas.createCanvas(target);
+    },
+    { label: t("shortcuts.newCanvas") },
   );
   useHotkeys(appHotkeys.newFolder, () => setFolderWorkspace(target ?? null), {
     label: t("shortcuts.newFolder"),

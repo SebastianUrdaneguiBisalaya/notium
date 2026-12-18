@@ -6,6 +6,7 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  FrameIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -39,6 +40,7 @@ interface FolderMenuItemProps {
   folder: Folder_Serialize;
   indent: number;
   onCreateDocument(): void;
+  onCreateCanvas(): void;
   /** Called after the folder and everything inside it went to the trash. */
   onDeleted(): void;
 }
@@ -48,6 +50,7 @@ export function FolderMenuItem({
   folder,
   indent,
   onCreateDocument,
+  onCreateCanvas,
   onDeleted,
 }: FolderMenuItemProps) {
   const t = useTranslation();
@@ -86,6 +89,15 @@ export function FolderMenuItem({
           >
             <FilePlusIcon />
             {t("library.createDocument")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            onClick={() => {
+              item.expand();
+              onCreateCanvas();
+            }}
+          >
+            <FrameIcon />
+            {t("canvas.new")}
           </ContextMenuItem>
           <ContextMenuItem onClick={() => setDialog("create")}>
             <FolderPlusIcon />

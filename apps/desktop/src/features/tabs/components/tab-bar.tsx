@@ -5,7 +5,9 @@ import { useCallback, useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import {
+  canvasesQueryOptions,
   documentsQueryOptions,
+  renameCanvasOptions,
   renameDocumentOptions,
   useMutation,
   useQuery,
@@ -14,6 +16,7 @@ import {
 import { Button } from "@notium/ui/components/button";
 import { Input } from "@notium/ui/components/input";
 import { libraryTransport } from "../../../lib/transport";
+import { tabPath, tabRoute } from "../route";
 import { useTabs } from "../store";
 import type { DocumentRef, Tab } from "../store";
 import { useCloseTab } from "../use-close-tab";
@@ -112,24 +115,37 @@ interface DocumentTabProps {
 
 function DocumentTab({ document, active, onClose }: DocumentTabProps) {
   const t = useTranslation();
-  const documents = useQuery(
-    documentsQueryOptions(libraryTransport, document.workspaceId),
-  );
+  const isCanvas = document.kind === "canvas";
+  const documents = useQuery({
+    ...documentsQueryOptions(libraryTransport, document.workspaceId),
+    enabled: !isCanvas,
+  });
+  const canvases = useQuery({
+    ...canvasesQueryOptions(libraryTransport, document.workspaceId),
+    enabled: isCanvas,
+  });
   const client = useQueryClient();
   const rename = useMutation(renameDocumentOptions(libraryTransport, client));
+  const renameCanvas = useMutation(renameCanvasOptions(libraryTransport, client));
+  const list = isCanvas ? canvases.data : documents.data;
   const title =
-    documents.data?.find((summary) => summary.id === document.documentId)?.title ??
-    t("library.untitledDocument");
+    list?.find((summary) => summary.id === document.documentId)?.title ??
+    t(isCanvas ? "canvas.untitled" : "library.untitledDocument");
 
   return (
     <TabItem
       title={title}
       active={active}
       onClose={onClose}
-      onRename={(next) => rename.mutate({ ...document, title: next })}
-      link={
-        <Link to="/documents/$documentId" params={{ documentId: document.documentId }} />
-      }
+      onRename={(next) => {
+        const { workspaceId, documentId } = document;
+        if (isCanvas) {
+          renameCanvas.mutate({ workspaceId, canvasId: documentId, title: next });
+        } else {
+          rename.mutate({ workspaceId, documentId, title: next });
+        }
+      }}
+      link={<Link {...tabRoute(document)} />}
     />
   );
 }
@@ -142,8 +158,7 @@ export function TabBar() {
   const openBlank = useTabs((state) => state.openBlank);
   const closeTab = useCloseTab();
 
-  const isActive = (tab: Tab): boolean =>
-    pathname === (tab ? `/documents/${tab.documentId}` : "/");
+  const isActive = (tab: Tab): boolean => pathname === tabPath(tab);
 
   return (
     <nav aria-label={t("tabs.label")} className="flex min-w-0 flex-1 items-end gap-2">

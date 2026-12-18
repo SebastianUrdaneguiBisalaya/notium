@@ -39,6 +39,7 @@
     "@tiptap/suggestion": "catalog:",
     "@usehotkeys/core": "catalog:",
     "@usehotkeys/react": "catalog:",
+    "@xyflow/react": "catalog:",
     "cn": "catalog:",
     "katex": "catalog:",
     "lowlight": "catalog:",

@@ -1,5 +1,9 @@
 import { commands } from "@notium/ipc";
-import type { Document_Serialize } from "@notium/ipc";
+import type {
+  CanvasContent_Deserialize,
+  Canvas_Serialize,
+  Document_Serialize,
+} from "@notium/ipc";
 import { pickFile } from "@notium/ipc/platform";
 import type {
   LibraryTransport,
@@ -20,11 +24,8 @@ export const onboardingTransport: OnboardingTransport = {
 const sessionId = crypto.randomUUID();
 const writes = new Map<string, Promise<unknown>>();
 
-/** Runs writes to one document in order, each after the previous one ends. */
-function enqueue(
-  documentId: string,
-  write: () => Promise<Document_Serialize>,
-): Promise<Document_Serialize> {
+/** Runs writes to one note or canvas in order, each after the previous one ends. */
+function enqueue<T>(documentId: string, write: () => Promise<T>): Promise<T> {
   const result = (writes.get(documentId) ?? Promise.resolve()).then(write, write);
   writes.set(documentId, result);
   return result;
@@ -58,7 +59,47 @@ function updateDocument(
   return enqueue(documentId, write);
 }
 
+/** Saves the given parts of a canvas on top of its latest revision. */
+function updateCanvas(
+  workspaceId: string,
+  canvasId: string,
+  change: { title?: string; content?: CanvasContent_Deserialize },
+): Promise<Canvas_Serialize> {
+  return enqueue(canvasId, async () => {
+    const { summary, content } = await commands.getCanvas(workspaceId, canvasId);
+    const outcome = await commands.submitCanvasSave(
+      { workspaceId, canvasId, sessionId },
+      {
+        expectedRevision: summary.revision,
+        title: change.title ?? summary.title,
+        content: change.content ?? content,
+        // Changes are already debounced by the board.
+        groupingWindowMs: 0,
+      },
+    );
+    if (outcome.status === "saved") return outcome.canvas;
+    return commands.getCanvas(workspaceId, canvasId);
+  });
+}
+
 export const libraryTransport: LibraryTransport = {
+  listCanvases: (workspaceId) => commands.listCanvases(workspaceId, "active"),
+  // Waits for pending saves, so reopening a canvas never shows an older one.
+  getCanvas: (workspaceId, canvasId) => {
+    const read = () => commands.getCanvas(workspaceId, canvasId);
+    return (writes.get(canvasId) ?? Promise.resolve()).then(read, read);
+  },
+  createCanvas: (workspaceId, title, folderId) =>
+    commands.createCanvas(workspaceId, folderId, title, { nodes: [], edges: [] }),
+  renameCanvas: (workspaceId, canvasId, title) =>
+    updateCanvas(workspaceId, canvasId, { title }),
+  saveCanvas: (workspaceId, canvasId, content) =>
+    updateCanvas(workspaceId, canvasId, { content }),
+  setCanvasViewport: (workspaceId, canvasId, viewport) =>
+    commands.setCanvasViewport(workspaceId, canvasId, viewport),
+  moveCanvas: (workspaceId, canvasId, folderId) =>
+    commands.moveCanvas(workspaceId, canvasId, folderId),
+  deleteCanvas: (workspaceId, canvasId) => commands.deleteCanvas(workspaceId, canvasId),
   listWorkspaces: () => commands.listWorkspaces("active"),
   listDocuments: (workspaceId) => commands.listDocuments(workspaceId, "active"),
   createWorkspace: (name) => commands.createWorkspace(name),

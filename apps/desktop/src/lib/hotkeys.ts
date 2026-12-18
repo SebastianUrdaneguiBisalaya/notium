@@ -5,4 +5,7 @@ export const appHotkeys = {
   openSettings: "mod+,",
   newDocument: "mod+n",
   newFolder: "mod+shift+n",
+  newCanvas: "mod+alt+n",
+  addCanvasCard: "mod+shift+a",
+  fitCanvas: "shift+1",
 } as const;
