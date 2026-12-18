@@ -100,6 +100,24 @@ export const libraryTransport: LibraryTransport = {
         title,
       );
     }),
+  listCanvasRevisions: (workspaceId, canvasId) =>
+    commands.listCanvasRevisions(workspaceId, canvasId),
+  getCanvasRevision: (workspaceId, canvasId, revision) =>
+    commands.getCanvasRevision(workspaceId, canvasId, revision),
+  restoreCanvasRevision: (workspaceId, canvasId, revision) =>
+    enqueue(canvasId, async () => {
+      const { summary } = await commands.getCanvas(workspaceId, canvasId);
+      return commands.restoreCanvasRevision(
+        workspaceId,
+        canvasId,
+        revision,
+        summary.revision,
+      );
+    }),
+  getCanvasLinks: (workspaceId, canvasId) =>
+    commands.getCanvasLinks(workspaceId, canvasId),
+  listReferencingCanvases: (workspaceId, id, kind) =>
+    commands.listReferencingCanvases(workspaceId, { kind, id }),
   listCanvases: (workspaceId) => commands.listCanvases(workspaceId, "active"),
   // Waits for pending saves, so reopening a canvas never shows an older one.
   getCanvas: (workspaceId, canvasId) => {

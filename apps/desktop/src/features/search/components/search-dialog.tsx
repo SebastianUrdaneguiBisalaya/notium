@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { FileTextIcon } from "lucide-react";
+import { FileTextIcon, FrameIcon } from "lucide-react";
 import { useDeferredValue } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import {
@@ -19,9 +19,11 @@ import {
 } from "@notium/ui/components/command";
 import { libraryTransport } from "../../../lib/transport";
 import { useLibraryUi } from "../../../stores/library-ui";
+import { tabRoute } from "../../tabs/route";
 import { useTabs } from "../../tabs/store";
+import type { DocumentRef } from "../../tabs/store";
 
-/** Searches the notes of every workspace. A `#tag` matches that tag only. */
+/** Searches the notes and canvases of every workspace. A `#tag` matches that tag only. */
 export function SearchDialog() {
   const t = useTranslation();
   const navigate = useNavigate();
@@ -38,10 +40,10 @@ export function SearchDialog() {
     ),
   });
 
-  function show(workspaceId: string, documentId: string): void {
-    openDocument({ workspaceId, documentId });
+  function show(tab: DocumentRef): void {
+    openDocument(tab);
     setOpen(false);
-    void navigate({ to: "/documents/$documentId", params: { documentId } });
+    void navigate(tabRoute(tab));
   }
 
   return (
@@ -63,20 +65,24 @@ export function SearchDialog() {
             <CommandEmpty>{t("library.searchNoResults")}</CommandEmpty>
           )}
           {workspaces.data?.map((workspace, index) => {
-            // Canvases have no screen to open yet.
-            const notes =
-              searches[index]?.data?.filter((result) => result.kind === "note") ?? [];
-            if (deferred === "" || notes.length === 0) return null;
+            const results = searches[index]?.data ?? [];
+            if (deferred === "" || results.length === 0) return null;
             return (
               <CommandGroup key={workspace.id} heading={workspace.name}>
-                {notes.map((note) => (
+                {results.map((result) => (
                   <CommandItem
-                    key={note.id}
-                    value={note.id}
-                    onSelect={() => show(workspace.id, note.id)}
+                    key={result.id}
+                    value={result.id}
+                    onSelect={() =>
+                      show({
+                        kind: result.kind === "canvas" ? "canvas" : undefined,
+                        workspaceId: workspace.id,
+                        documentId: result.id,
+                      })
+                    }
                   >
-                    <FileTextIcon />
-                    <span className="truncate">{note.title}</span>
+                    {result.kind === "canvas" ? <FrameIcon /> : <FileTextIcon />}
+                    <span className="truncate">{result.title}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
