@@ -50,6 +50,7 @@ export function BacklinksPanel({ kind, workspaceId, documentId }: DocumentRef) {
       aria-label={t("backlinks.title")}
       className="flex w-64 shrink-0 flex-col gap-1 overflow-auto border-l px-2 pt-12 pb-4"
     >
+      <h2 className="px-2 text-sm font-semibold">{t("graph.links")}</h2>
       <LocalGraph workspaceId={workspaceId} itemId={documentId} />
       <h2 className="px-2 pt-2 text-sm font-semibold">{t("backlinks.title")}</h2>
       {items.map((item) => {
