@@ -14,7 +14,7 @@ import {
   Trash2Icon,
   WaypointsIcon,
 } from "lucide-react";
-import { cloneElement, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { Workspace_Serialize } from "@notium/ipc";
 import { useQuery, workspacesQueryOptions } from "@notium/query";
@@ -69,10 +69,11 @@ interface IconActionProps {
     | "files";
   onClick(): void;
   disabled?: boolean;
-  tooltip?: boolean;
+  /** Where the tooltip shows. */
+  side?: "top" | "right" | "bottom";
 }
 
-function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActionProps) {
+function IconAction({ label, icon, onClick, disabled, side = "right" }: IconActionProps) {
   const Icon = {
     plus: PlusIcon,
     edit: PencilIcon,
@@ -94,13 +95,12 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
       disabled={disabled}
     />
   );
-  if (!tooltip) return cloneElement(button, undefined, <Icon />);
   return (
     <Tooltip>
       <TooltipTrigger render={button}>
         <Icon />
       </TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      <TooltipContent side={side}>{label}</TooltipContent>
     </Tooltip>
   );
 }
@@ -129,26 +129,26 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
                 <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
                   <IconAction
                     label={t("library.editWorkspace")}
-                    tooltip={false}
+                    side="bottom"
                     icon="edit"
                     onClick={() => setEditing(true)}
                   />
                   <IconAction
                     label={t("folders.new")}
-                    tooltip={false}
+                    side="bottom"
                     icon="folder"
                     onClick={() => setAddingFolder(true)}
                   />
                   <IconAction
                     label={t("canvas.new")}
-                    tooltip={false}
+                    side="bottom"
                     icon="canvas"
                     onClick={() => canvas.createCanvas(workspace.id)}
                     disabled={canvas.isPending}
                   />
                   <IconAction
                     label={t("library.createDocument")}
-                    tooltip={false}
+                    side="bottom"
                     icon="plus"
                     onClick={() => create.createDocument(workspace.id)}
                     disabled={create.isPending}
@@ -286,22 +286,31 @@ export function LibrarySidebar() {
           <IconAction
             label={t("library.settings")}
             icon="settings"
+            side="top"
             onClick={() => setSettingsOpen(true)}
           />
-          <IconAction label={t("graph.title")} icon="graph" onClick={openGraph} />
+          <IconAction
+            label={t("graph.title")}
+            icon="graph"
+            side="top"
+            onClick={openGraph}
+          />
           <IconAction
             label={t("attachments.title")}
             icon="files"
+            side="top"
             onClick={() => void navigate({ to: "/attachments" })}
           />
           <IconAction
             label={t("trash.title")}
             icon="trash"
+            side="top"
             onClick={() => void navigate({ to: "/trash" })}
           />
           <IconAction
             label={t("shortcuts.title")}
             icon="help"
+            side="top"
             onClick={() => setShortcutsOpen(true)}
           />
         </SidebarFooter>

@@ -48,33 +48,42 @@ export function BacklinksPanel({ kind, workspaceId, documentId }: DocumentRef) {
   return (
     <aside
       aria-label={t("backlinks.title")}
-      className="flex w-64 shrink-0 flex-col gap-1 overflow-auto border-l px-2 pt-12 pb-4"
+      className="flex w-64 shrink-0 flex-col gap-1 border-l px-2 pt-12 pb-4"
     >
-      <LocalGraph workspaceId={workspaceId} itemId={documentId} />
-      <h2 className="px-2 pt-2 text-sm font-semibold">{t("backlinks.title")}</h2>
-      {items.map((item) => {
-        const tab = { kind: item.kind, documentId: item.id, workspaceId };
-        const Icon = tab.kind === "canvas" ? FrameIcon : FileTextIcon;
-        return (
-          <Button
-            key={item.id}
-            nativeButton={false}
-            variant="ghost"
-            className="justify-start"
-            title={item.title}
-            onClick={() => openDocument(tab)}
-            render={<Link {...tabRoute(tab)} />}
-          >
-            <Icon />
-            <span className="truncate">{item.title}</span>
-          </Button>
-        );
-      })}
-      {loaded && items.length === 0 && (
-        <Empty className="p-2">
-          <EmptyDescription>{t("backlinks.empty")}</EmptyDescription>
-        </Empty>
-      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-1">
+        <h2 className="px-2 text-sm font-semibold">{t("graph.links")}</h2>
+        <LocalGraph workspaceId={workspaceId} itemId={documentId} />
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-1">
+        <h2 className="px-2 pt-2 text-sm font-semibold">{t("backlinks.title")}</h2>
+        <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
+          {items.map((item) => {
+            const tab = { kind: item.kind, documentId: item.id, workspaceId };
+            const Icon = tab.kind === "canvas" ? FrameIcon : FileTextIcon;
+            return (
+              <Button
+                key={item.id}
+                nativeButton={false}
+                variant="ghost"
+                className="justify-start"
+                title={item.title}
+                onClick={() => openDocument(tab)}
+                render={<Link {...tabRoute(tab)} />}
+              >
+                <Icon />
+                <span className="truncate">{item.title}</span>
+              </Button>
+            );
+          })}
+          {loaded && items.length === 0 && (
+            <Empty className="rounded-lg border border-solid p-3">
+              <EmptyDescription className="text-xs">
+                {t("backlinks.empty")}
+              </EmptyDescription>
+            </Empty>
+          )}
+        </div>
+      </div>
     </aside>
   );
 }

@@ -157,6 +157,7 @@ export const en = {
   "graph.empty": "Notes and canvases will appear here.",
   "shortcuts.openGraph": "Open the graph",
   "graph.local": "Linked notes",
+  "graph.links": "Links",
   "graph.noLinks": "No links yet.",
   "graph.tags": "Tags",
   "graph.files": "Files",

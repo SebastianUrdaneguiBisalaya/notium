@@ -160,6 +160,7 @@ export const es = {
   "graph.empty": "Aquí aparecerán las notas y los canvas.",
   "shortcuts.openGraph": "Abrir el grafo",
   "graph.local": "Notas enlazadas",
+  "graph.links": "Enlaces",
   "graph.noLinks": "Aún no hay enlaces.",
   "graph.tags": "Etiquetas",
   "graph.files": "Archivos",

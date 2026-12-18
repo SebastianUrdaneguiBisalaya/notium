@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { graphQueryOptions, useQuery } from "@notium/query";
+import { Empty, EmptyDescription } from "@notium/ui/components/empty";
 import { libraryTransport } from "../../../lib/transport";
 import { useLibraryUi } from "../../../stores/library-ui";
 import { buildGraph, neighborhood, palettes, visibleGraph } from "../graph";
@@ -43,14 +44,14 @@ export function LocalGraph({ workspaceId, itemId }: LocalGraphProps) {
   return (
     <section
       aria-label={t("graph.local")}
-      className="relative h-56 shrink-0 overflow-hidden rounded-lg border"
+      className="relative min-h-0 flex-1 overflow-hidden rounded-lg border"
     >
       {graph.order > 1 ? (
         <GraphView graph={graph} palette={palette} search="" onOpen={open} />
       ) : (
-        <p className="flex size-full items-center justify-center p-3 text-center text-xs text-muted-foreground">
-          {t("graph.noLinks")}
-        </p>
+        <Empty className="size-full p-3">
+          <EmptyDescription className="text-xs">{t("graph.noLinks")}</EmptyDescription>
+        </Empty>
       )}
     </section>
   );
