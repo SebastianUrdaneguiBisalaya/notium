@@ -56,7 +56,7 @@ function Comparison({
   const restore = useMutation(restoreRevisionOptions(libraryTransport, client));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 border-t p-4">
+    <div className="flex min-h-0 flex-1 basis-0 flex-col gap-2 border-t p-4">
       <pre className="min-h-0 flex-1 overflow-auto rounded-lg border p-2 text-xs whitespace-pre-wrap">
         {comparison.data?.changes.map((change, index) => (
           // The lines of one comparison never reorder.
@@ -109,7 +109,8 @@ export function HistorySheet({
           <SheetTitle>{t("history.title")}</SheetTitle>
           <SheetDescription>{t("history.description")}</SheetDescription>
         </SheetHeader>
-        <ul className="max-h-60 shrink-0 overflow-auto px-4 pb-2">
+        {/* The list and the comparison split the height evenly once both show. */}
+        <ul className="min-h-0 flex-1 basis-0 overflow-auto px-4 pb-2">
           {sorted.map((revision) => (
             <li key={revision.revision}>
               <Button
