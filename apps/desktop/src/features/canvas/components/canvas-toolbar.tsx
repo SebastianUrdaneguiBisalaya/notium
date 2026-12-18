@@ -3,6 +3,7 @@ import {
   CircleIcon,
   DiamondIcon,
   MoveUpRightIcon,
+  PaperclipIcon,
   SquareIcon,
   StickyNoteIcon,
   TypeIcon,
@@ -20,6 +21,7 @@ export const canvasTools = [
   { tool: "ellipse", icon: CircleIcon, hotkey: appHotkeys.canvasCircle },
   { tool: "diamond", icon: DiamondIcon, hotkey: appHotkeys.canvasDiamond },
   { tool: "arrow", icon: MoveUpRightIcon, hotkey: appHotkeys.canvasArrow },
+  { tool: "file", icon: PaperclipIcon, hotkey: appHotkeys.canvasFile },
 ] as const;
 
 export type CanvasTool = (typeof canvasTools)[number]["tool"];

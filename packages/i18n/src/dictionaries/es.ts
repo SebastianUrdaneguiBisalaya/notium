@@ -115,6 +115,7 @@ export const es = {
   "canvas.ellipse": "Círculo",
   "canvas.diamond": "Rombo",
   "canvas.arrow": "Flecha",
+  "canvas.file": "Agregar archivo",
   "canvas.addCard": "Agregar tarjeta de texto",
   "canvas.editCard": "Editar texto",
   "canvas.cardText": "Texto de la tarjeta",

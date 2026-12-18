@@ -113,6 +113,7 @@ export const en = {
   "canvas.ellipse": "Circle",
   "canvas.diamond": "Diamond",
   "canvas.arrow": "Arrow",
+  "canvas.file": "Add file",
   "canvas.addCard": "Add text card",
   "canvas.editCard": "Edit text",
   "canvas.cardText": "Card text",

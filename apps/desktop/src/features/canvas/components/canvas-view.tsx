@@ -283,20 +283,22 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
     );
   }
 
-  /** Places an element centered on the pointer, or else on the canvas. */
-  function place(card: CardContent): string | undefined {
+  /** Where an element goes to be centered on the pointer, or else on the canvas. */
+  function spot(type: CardContent["type"]): Point | undefined {
     const area = board.current?.getBoundingClientRect();
     if (!area) return undefined;
     const at = pointer.current ?? {
       x: area.x + area.width / 2,
       y: area.y + area.height / 2,
     };
-    const [width, height] = sizes[card.type];
+    const [width, height] = sizes[type];
     const zoom = flow.getZoom();
-    return add(card, {
-      x: at.x - (width * zoom) / 2,
-      y: at.y - (height * zoom) / 2,
-    });
+    return { x: at.x - (width * zoom) / 2, y: at.y - (height * zoom) / 2 };
+  }
+
+  function place(card: CardContent): string | undefined {
+    const screen = spot(card.type);
+    return screen && add(card, screen);
   }
 
   function pick(tool: CanvasTool): void {
@@ -305,6 +307,9 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
       const type = tool === "text" ? "freeText" : "text";
       const id = place({ type, text: "" });
       if (id) edit(id);
+    } else if (tool === "file") {
+      const screen = spot("attachment");
+      if (screen) pickFileCard(screen);
     } else if (tool !== "arrow") {
       place({ type: "shape", shape: tool });
     }
@@ -346,6 +351,7 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
   useHotkeys(appHotkeys.canvasCircle, () => pick("ellipse"), option("ellipse"));
   useHotkeys(appHotkeys.canvasDiamond, () => pick("diamond"), option("diamond"));
   useHotkeys(appHotkeys.canvasArrow, () => pick("arrow"), option("arrow"));
+  useHotkeys(appHotkeys.canvasFile, () => pick("file"), option("file"));
   useHotkeys("escape", () => setDrawing(false), { enabled: drawing });
   useHotkeys(appHotkeys.fitCanvas, () => void flow.fitView(), {
     label: t("shortcuts.fitCanvas"),

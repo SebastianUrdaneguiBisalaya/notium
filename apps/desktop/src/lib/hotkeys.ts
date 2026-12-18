@@ -15,4 +15,5 @@ export const appHotkeys = {
   canvasCircle: "o",
   canvasDiamond: "d",
   canvasArrow: "a",
+  canvasFile: "i",
 } as const;
