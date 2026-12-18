@@ -8,6 +8,7 @@ export const en = {
   "library.createDocument": "Create document",
   "library.untitledDocument": "Untitled document",
   "library.noWorkspaces": "No workspaces yet",
+  "library.createWorkspaceFirst": "Create a workspace first to add documents.",
   "library.noDocuments": "No documents yet",
   "library.cancel": "Cancel",
   "library.save": "Save",

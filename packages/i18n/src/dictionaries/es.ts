@@ -10,6 +10,8 @@ export const es = {
   "library.createDocument": "Crear documento",
   "library.untitledDocument": "Documento sin título",
   "library.noWorkspaces": "Todavía no hay espacios de trabajo",
+  "library.createWorkspaceFirst":
+    "Primero crea un espacio de trabajo para agregar documentos.",
   "library.noDocuments": "Todavía no hay documentos",
   "library.cancel": "Cancelar",
   "library.save": "Guardar",
