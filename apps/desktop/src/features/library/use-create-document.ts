@@ -14,9 +14,13 @@ export function useCreateDocument() {
 
   return {
     isPending: create.isPending,
-    createDocument(workspaceId: string, title = t("library.untitledDocument")): void {
+    createDocument(
+      workspaceId: string,
+      title = t("library.untitledDocument"),
+      folderId: string | null = null,
+    ): void {
       create.mutate(
-        { workspaceId, title },
+        { workspaceId, title, folderId },
         {
           onSuccess: (document) => {
             const documentId = document.summary.id;
