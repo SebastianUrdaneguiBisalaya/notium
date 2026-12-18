@@ -62,7 +62,7 @@ import { canvasColors, fromFlow, hasText, styleEdge, toFlow } from "../content";
 import type { CardEdge, CardNode } from "../content";
 import { CanvasWorkspace, libraryDragType } from "../context";
 import { useCanvasEditing } from "../editing";
-import { toggleFormat } from "../formatting";
+import { formatField, toggleFormat } from "../formatting";
 import type { Format } from "../formatting";
 import { useCanvasAutosave } from "../use-canvas-autosave";
 import { ArrowOverlay } from "./arrow-overlay";
@@ -365,6 +365,35 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
   useHotkeys(appHotkeys.canvasArrow, () => pick("arrow"), option("arrow"));
   useHotkeys(appHotkeys.canvasFile, () => pick("file"), option("file"));
   useHotkeys("escape", () => setDrawing(false), { enabled: drawing });
+
+  /** The card editor that is being typed in, if any. */
+  function typing(): HTMLTextAreaElement | null {
+    const field = document.activeElement;
+    return field instanceof HTMLTextAreaElement && board.current?.contains(field)
+      ? field
+      : null;
+  }
+
+  function selectedText(): CardNode[] {
+    return nodes.filter((node) => node.selected && hasText(node.data.content));
+  }
+
+  function formatText(event: KeyboardEvent, style: Format): void {
+    // The sidebar listens for the same keys and must not get them.
+    event.stopPropagation();
+    const field = typing();
+    if (field) formatField(field, style);
+    else for (const node of selectedText()) format(node, style);
+  }
+
+  // While there is text to format, these win over the sidebar shortcut.
+  const formatting = {
+    priority: 1,
+    ignoreInputs: false,
+    enabled: () => enabled() && (typing() !== null || selectedText().length > 0),
+  };
+  useHotkeys("mod+b", (event) => formatText(event, "bold"), formatting);
+  useHotkeys("mod+i", (event) => formatText(event, "italic"), formatting);
   useHotkeys(appHotkeys.fitCanvas, () => void flow.fitView(), {
     label: t("shortcuts.fitCanvas"),
   });

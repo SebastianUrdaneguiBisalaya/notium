@@ -41,3 +41,16 @@ export function toggleFormat(
         end: to + size,
       };
 }
+
+/** Applies a format to the selection of a text field, as if it had been typed. */
+export function formatField(field: HTMLTextAreaElement, format: Format): void {
+  const next = toggleFormat(
+    field.value,
+    field.selectionStart,
+    field.selectionEnd,
+    format,
+  );
+  field.setRangeText(next.text, 0, field.value.length);
+  field.setSelectionRange(next.start, next.end);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}

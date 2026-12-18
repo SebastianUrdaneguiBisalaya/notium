@@ -3,7 +3,6 @@ import { useCallback } from "react";
 import type { KeyboardEvent } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { Textarea } from "@notium/ui/components/textarea";
-import { toggleFormat } from "../formatting";
 import { FormattedText } from "./formatted-text";
 
 interface CardTextProps {
@@ -16,6 +15,10 @@ interface CardTextProps {
   className?: string;
   onChange(text: string): void;
   onDone(text: string): void;
+}
+
+function leaveOnEscape(event: KeyboardEvent<HTMLTextAreaElement>): void {
+  if (event.key === "Escape") event.currentTarget.blur();
 }
 
 /** The written content of a card or figure, and its editor. */
@@ -31,26 +34,6 @@ export function CardText({
   const t = useTranslation();
   const focus = useCallback((field: HTMLTextAreaElement | null) => field?.focus(), []);
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    const field = event.currentTarget;
-    if (event.key === "Escape") field.blur();
-    if (!(event.metaKey || event.ctrlKey)) return;
-    const key = event.key.toLowerCase();
-    if (key !== "b" && key !== "i") return;
-    // Keeps the app from also toggling the sidebar.
-    event.preventDefault();
-    event.stopPropagation();
-    const next = toggleFormat(
-      field.value,
-      field.selectionStart,
-      field.selectionEnd,
-      key === "b" ? "bold" : "italic",
-    );
-    field.value = next.text;
-    field.setSelectionRange(next.start, next.end);
-    onChange(next.text);
-  }
-
   if (editing) {
     const area = (
       <Textarea
@@ -62,7 +45,7 @@ export function CardText({
         )}
         defaultValue={text}
         onBlur={(event) => onDone(event.currentTarget.value)}
-        onKeyDown={onKeyDown}
+        onKeyDown={leaveOnEscape}
         onChange={(event) => onChange(event.target.value)}
       />
     );
