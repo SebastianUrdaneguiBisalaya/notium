@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help install desktop www build-desktop build-www format format-check lint typecheck check-rust check test sdk-generate
+.PHONY: help install desktop www build-desktop build-www format format-check lint typecheck check-rust check test sdk-generate ui-add
 
 help: ## List development commands
 	@printf '%s\n' 'Usage: make <target>' ''
@@ -45,3 +45,13 @@ test: ## Run the Rust workspace tests
 
 sdk-generate: ## Regenerate the TypeScript IPC bindings from Rust
 	bun run sdk:generate
+
+# Treat the goals after `ui-add` as component names instead of targets.
+ifeq (ui-add,$(firstword $(MAKECMDGOALS)))
+  UI_COMPONENTS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+  $(eval $(UI_COMPONENTS):;@:)
+endif
+
+ui-add: ## Add shadcn components to packages/ui (usage: make ui-add button input)
+	@test -n "$(UI_COMPONENTS)" || { echo 'Usage: make ui-add <component> [component...]' >&2; exit 1; }
+	bunx --bun shadcn@latest add $(UI_COMPONENTS) -c packages/ui
