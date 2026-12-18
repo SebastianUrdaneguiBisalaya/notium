@@ -28,7 +28,7 @@ import { CanvasComparison } from "./canvas-comparison";
 const changeStyle = {
   unchanged: "text-muted-foreground",
   removed: "bg-destructive/15 line-through",
-  added: "bg-primary/20",
+  added: "bg-green-500/15",
 } as const;
 
 interface ComparisonProps extends DocumentRef {
