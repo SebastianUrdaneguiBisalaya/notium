@@ -1,8 +1,7 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { formatHotkey } from "@usehotkeys/core";
 import {
   CircleHelpIcon,
-  FileTextIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -31,8 +30,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
 } from "@notium/ui/components/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@notium/ui/components/tooltip";
 import logo from "../../../../../../public/notium-logo.png";
@@ -41,8 +38,8 @@ import { libraryTransport } from "../../../lib/transport";
 import { useLibraryUi } from "../../../stores/library-ui";
 import { SettingsDialog } from "../../preferences/components/settings-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
-import { useTabs } from "../../tabs/store";
 import { useCreateDocument } from "../use-create-document";
+import { DocumentMenuItem } from "./document-menu-item";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
 
@@ -83,11 +80,9 @@ function IconAction({ label, icon, onClick, disabled }: IconActionProps) {
 
 function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const t = useTranslation();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const documents = useQuery(documentsQueryOptions(libraryTransport, workspace.id));
   const create = useCreateDocument();
   const [editing, setEditing] = useState(false);
-  const openDocument = useTabs((state) => state.openDocument);
 
   return (
     <SidebarGroup className="px-0">
@@ -110,24 +105,7 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
       <SidebarGroupContent>
         <SidebarMenu>
           {documents.data?.map((document) => (
-            <SidebarMenuItem key={document.id}>
-              <SidebarMenuButton
-                render={
-                  <Link
-                    to="/documents/$documentId"
-                    params={{ documentId: document.id }}
-                  />
-                }
-                isActive={pathname === `/documents/${document.id}`}
-                tooltip={document.title}
-                onClick={() =>
-                  openDocument({ documentId: document.id, workspaceId: workspace.id })
-                }
-              >
-                <FileTextIcon />
-                <span>{document.title}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <DocumentMenuItem key={document.id} document={document} />
           ))}
         </SidebarMenu>
         {documents.isPending && (

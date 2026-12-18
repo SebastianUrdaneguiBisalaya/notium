@@ -1,13 +1,22 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { cn } from "cn";
 import { PlusIcon, XIcon } from "lucide-react";
-import type { ReactElement } from "react";
+import { useCallback, useState } from "react";
+import type { FormEvent, ReactElement } from "react";
 import { useTranslation } from "@notium/i18n/react";
-import { documentsQueryOptions, useQuery } from "@notium/query";
+import {
+  documentsQueryOptions,
+  renameDocumentOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@notium/query";
 import { Button } from "@notium/ui/components/button";
+import { Input } from "@notium/ui/components/input";
 import { libraryTransport } from "../../../lib/transport";
 import { useTabs } from "../store";
 import type { DocumentRef, Tab } from "../store";
+import { useCloseTab } from "../use-close-tab";
 
 /** The flared bottom corners that join the active tab to the page below it. */
 const activeTabShape = cn(
@@ -21,10 +30,25 @@ interface TabItemProps {
   active: boolean;
   link: ReactElement;
   onClose(): void;
+  /** Allows renaming by clicking the active tab. */
+  onRename?(title: string): void;
 }
 
-function TabItem({ title, active, link, onClose }: TabItemProps) {
+function TabItem({ title, active, link, onClose, onRename }: TabItemProps) {
   const t = useTranslation();
+  const [draft, setDraft] = useState<string | null>(null);
+  // Stable, so the text is only selected when the field appears.
+  const selectTitle = useCallback(
+    (input: HTMLInputElement | null) => input?.select(),
+    [],
+  );
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    const next = draft?.trim();
+    if (next && next !== title) onRename?.(next);
+    setDraft(null);
+  }
 
   return (
     <li
@@ -36,16 +60,37 @@ function TabItem({ title, active, link, onClose }: TabItemProps) {
         if (event.button === 1) onClose();
       }}
     >
-      <Button
-        nativeButton={false}
-        variant="ghost"
-        className="min-w-0 flex-1 justify-start hover:bg-transparent dark:hover:bg-transparent"
-        aria-current={active ? "page" : undefined}
-        title={title}
-        render={link}
-      >
-        <span className="truncate">{title}</span>
-      </Button>
+      {draft === null ? (
+        <Button
+          nativeButton={false}
+          variant="ghost"
+          className="min-w-0 flex-1 justify-start hover:bg-transparent dark:hover:bg-transparent"
+          aria-current={active ? "page" : undefined}
+          title={title}
+          render={link}
+          onClick={(event) => {
+            if (active && onRename) {
+              event.preventDefault();
+              setDraft(title);
+            }
+          }}
+        >
+          <span className="truncate">{title}</span>
+        </Button>
+      ) : (
+        <form onSubmit={submit} className="min-w-0 flex-1">
+          <Input
+            aria-label={t("library.documentName")}
+            ref={selectTitle}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => setDraft(null)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setDraft(null);
+            }}
+          />
+        </form>
+      )}
       <Button
         type="button"
         variant="ghost"
@@ -70,6 +115,8 @@ function DocumentTab({ document, active, onClose }: DocumentTabProps) {
   const documents = useQuery(
     documentsQueryOptions(libraryTransport, document.workspaceId),
   );
+  const client = useQueryClient();
+  const rename = useMutation(renameDocumentOptions(libraryTransport, client));
   const title =
     documents.data?.find((summary) => summary.id === document.documentId)?.title ??
     t("library.untitledDocument");
@@ -79,6 +126,7 @@ function DocumentTab({ document, active, onClose }: DocumentTabProps) {
       title={title}
       active={active}
       onClose={onClose}
+      onRename={(next) => rename.mutate({ ...document, title: next })}
       link={
         <Link to="/documents/$documentId" params={{ documentId: document.documentId }} />
       }
@@ -92,48 +140,28 @@ export function TabBar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const tabs = useTabs((state) => state.tabs);
   const openBlank = useTabs((state) => state.openBlank);
-  const close = useTabs((state) => state.close);
+  const closeTab = useCloseTab();
 
   const isActive = (tab: Tab): boolean =>
     pathname === (tab ? `/documents/${tab.documentId}` : "/");
 
-  function show(tab: Tab): void {
-    if (tab) {
-      void navigate({
-        to: "/documents/$documentId",
-        params: { documentId: tab.documentId },
-      });
-    } else {
-      void navigate({ to: "/" });
-    }
-  }
-
-  function closeTab(index: number): void {
-    const closed = tabs[index];
-    close(index);
-    // Like a browser, closing the current tab moves to the right one, then the left.
-    if (closed !== undefined && isActive(closed)) {
-      show(tabs[index + 1] ?? tabs[index - 1] ?? null);
-    }
-  }
-
   return (
     <nav aria-label={t("tabs.label")} className="flex min-w-0 flex-1 items-end gap-2">
       <ul className="flex min-w-0 items-end gap-1 pl-3">
-        {tabs.map((tab, index) =>
+        {tabs.map((tab) =>
           tab ? (
             <DocumentTab
               key={tab.documentId}
               document={tab}
               active={isActive(tab)}
-              onClose={() => closeTab(index)}
+              onClose={() => closeTab(tab.documentId)}
             />
           ) : (
             <TabItem
               key="new"
               title={t("tabs.newTab")}
               active={isActive(tab)}
-              onClose={() => closeTab(index)}
+              onClose={() => closeTab(null)}
               link={<Link to="/" />}
             />
           ),
@@ -147,7 +175,7 @@ export function TabBar() {
         aria-label={t("tabs.open")}
         onClick={() => {
           openBlank();
-          show(null);
+          void navigate({ to: "/" });
         }}
       >
         <PlusIcon />

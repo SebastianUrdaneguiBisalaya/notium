@@ -15,6 +15,8 @@ export {
   createWorkspaceOptions,
   renameWorkspaceOptions,
   createDocumentOptions,
+  renameDocumentOptions,
+  deleteDocumentOptions,
 } from "./library";
 export type { LibraryTransport } from "./library";
 export {
