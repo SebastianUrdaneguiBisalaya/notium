@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { formatHotkey } from "@usehotkeys/core";
 import {
   CircleHelpIcon,
@@ -6,6 +6,7 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { cloneElement, useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
@@ -39,7 +40,7 @@ import { WorkspaceDialog } from "./workspace-dialog";
 
 interface IconActionProps {
   label: string;
-  icon: "plus" | "edit" | "settings" | "help";
+  icon: "plus" | "edit" | "settings" | "help" | "trash";
   onClick(): void;
   disabled?: boolean;
   tooltip?: boolean;
@@ -51,6 +52,7 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
     edit: PencilIcon,
     settings: SettingsIcon,
     help: CircleHelpIcon,
+    trash: Trash2Icon,
   }[icon];
   const button = (
     <Button
@@ -131,6 +133,7 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
 
 export function LibrarySidebar() {
   const t = useTranslation();
+  const navigate = useNavigate();
   const workspaces = useQuery(workspacesQueryOptions(libraryTransport));
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const settingsOpen = useLibraryUi((state) => state.settingsOpen);
@@ -188,6 +191,11 @@ export function LibrarySidebar() {
             label={t("library.settings")}
             icon="settings"
             onClick={() => setSettingsOpen(true)}
+          />
+          <IconAction
+            label={t("trash.title")}
+            icon="trash"
+            onClick={() => void navigate({ to: "/trash" })}
           />
           <IconAction
             label={t("shortcuts.title")}

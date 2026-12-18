@@ -82,6 +82,12 @@ export const en = {
   "format.clear": "Clear formatting",
   "backlinks.title": "Backlinks",
   "backlinks.empty": "No notes link here yet.",
+  "trash.title": "Trash",
+  "trash.empty": "The trash is empty.",
+  "trash.restore": "Restore",
+  "trash.purge": "Delete forever",
+  "trash.purgeDescription":
+    "“{title}” and its history will be deleted. This cannot be undone.",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.toggleSidebar": "Show or hide sidebar",
   "shortcuts.openSearch": "Open search",

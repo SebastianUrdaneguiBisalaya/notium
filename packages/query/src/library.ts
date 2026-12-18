@@ -24,6 +24,10 @@ export interface LibraryTransport {
   ): Promise<Document_Serialize>;
   deleteDocument(workspaceId: string, documentId: string): Promise<null>;
   getDocument(workspaceId: string, documentId: string): Promise<Document_Serialize>;
+  listTrash(workspaceId: string): Promise<DocumentSummary_Serialize[]>;
+  restoreDocument(workspaceId: string, documentId: string): Promise<null>;
+  /** Permanently removes a document that is in the trash. */
+  purgeDocument(workspaceId: string, documentId: string): Promise<null>;
   search(workspaceId: string, query: string): Promise<SearchResult_Serialize[]>;
   getDocumentLinks(workspaceId: string, documentId: string): Promise<ItemLinks_Serialize>;
   openAttachment(
@@ -44,6 +48,7 @@ export interface LibraryTransport {
 export const workspacesKey = ["workspaces", "active"] as const;
 export const documentsKey = (workspaceId: string) =>
   ["documents", workspaceId, "active"] as const;
+const trashKey = (workspaceId: string) => ["documents", workspaceId, "trash"] as const;
 
 export const workspacesQueryOptions = (transport: LibraryTransport) =>
   queryOptions({ queryKey: workspacesKey, queryFn: () => transport.listWorkspaces() });
@@ -242,6 +247,7 @@ export const deleteDocumentOptions = (transport: LibraryTransport, client: Query
     }) => transport.deleteDocument(workspaceId, documentId),
     onSuccess: (_, { workspaceId, documentId }) => {
       refreshLinks(client);
+      void client.invalidateQueries({ queryKey: trashKey(workspaceId) });
       client.setQueryData<DocumentSummary_Serialize[]>(
         documentsKey(workspaceId),
         (current) => current?.filter((document) => document.id !== documentId),
@@ -283,4 +289,66 @@ export const searchQueryOptions = (
     enabled: query !== "",
     // Notes change while the dialog is closed, so results are not kept.
     gcTime: 0,
+  });
+
+export const trashQueryOptions = (transport: LibraryTransport, workspaceId: string) =>
+  queryOptions({
+    queryKey: trashKey(workspaceId),
+    queryFn: () => transport.listTrash(workspaceId),
+  });
+
+export const restoreDocumentOptions = (
+  transport: LibraryTransport,
+  client: QueryClient,
+) =>
+  mutationOptions({
+    mutationKey: ["documents", "restore"],
+    mutationFn: async ({
+      workspaceId,
+      documentId,
+      title,
+    }: {
+      workspaceId: string;
+      documentId: string;
+      title: string;
+    }) => {
+      // Its title may have been taken while it was in the trash.
+      const free = await availableTitle(
+        transport,
+        client,
+        workspaceId,
+        title,
+        documentId,
+      );
+      await transport.restoreDocument(workspaceId, documentId);
+      if (free !== title) {
+        await transport.renameDocument(workspaceId, documentId, free);
+      }
+    },
+    // Settled, because a failed rename still leaves the document restored.
+    onSettled: async (_data, _error, { workspaceId }) => {
+      refreshLinks(client);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: documentsKey(workspaceId) }),
+        client.invalidateQueries({ queryKey: trashKey(workspaceId) }),
+      ]);
+    },
+  });
+
+export const purgeDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["documents", "purge"],
+    mutationFn: ({
+      workspaceId,
+      documentId,
+    }: {
+      workspaceId: string;
+      documentId: string;
+    }) => transport.purgeDocument(workspaceId, documentId),
+    onSuccess: (_, { workspaceId, documentId }) => {
+      client.removeQueries({ queryKey: documentKey(documentId) });
+      client.setQueryData<DocumentSummary_Serialize[]>(trashKey(workspaceId), (current) =>
+        current?.filter((document) => document.id !== documentId),
+      );
+    },
   });
