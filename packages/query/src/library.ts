@@ -34,6 +34,14 @@ export type ExportRequest =
   | { kind: "workspace" }
   | { kind: "note" | "canvas"; id: string };
 
+export type TrashKind = "workspace" | "folder" | "note" | "canvas" | "attachment";
+
+export interface TrashEntry {
+  kind: TrashKind;
+  id: string;
+  title: string;
+}
+
 export interface LibraryTransport {
   listAttachments(workspaceId: string): Promise<Attachment_Serialize[]>;
   /** Opens a copy of a file in the system's app for it, or shows it. */
@@ -148,10 +156,15 @@ export interface LibraryTransport {
     documentId: string,
     revision: number,
   ): Promise<Document_Serialize>;
-  listTrash(workspaceId: string): Promise<DocumentSummary_Serialize[]>;
-  restoreDocument(workspaceId: string, documentId: string): Promise<null>;
-  /** Permanently removes a document that is in the trash. */
-  purgeDocument(workspaceId: string, documentId: string): Promise<null>;
+  /** The folders, notes, canvases, and files of a workspace that are in the trash. */
+  listTrash(workspaceId: string): Promise<TrashEntry[]>;
+  listTrashedWorkspaces(): Promise<Workspace_Serialize[]>;
+  restoreItem(kind: TrashKind, workspaceId: string, id: string): Promise<null>;
+  /** Permanently removes something that is in the trash. */
+  purgeItem(kind: TrashKind, workspaceId: string, id: string): Promise<null>;
+  deleteWorkspace(workspaceId: string): Promise<null>;
+  /** Returns the space of permanently deleted items to the system. */
+  compactDatabase(): Promise<null>;
   search(workspaceId: string, query: string): Promise<SearchResult_Serialize[]>;
   getDocumentLinks(workspaceId: string, documentId: string): Promise<ItemLinks_Serialize>;
   openAttachment(
@@ -463,62 +476,84 @@ export const trashQueryOptions = (transport: LibraryTransport, workspaceId: stri
   queryOptions({
     queryKey: trashKey(workspaceId),
     queryFn: () => transport.listTrash(workspaceId),
+    // Things are deleted from many places, so it is read on every visit.
+    gcTime: 0,
   });
 
-export const restoreDocumentOptions = (
+export const trashedWorkspacesQueryOptions = (transport: LibraryTransport) =>
+  queryOptions({
+    queryKey: ["workspaces", "trash"],
+    queryFn: () => transport.listTrashedWorkspaces(),
+    gcTime: 0,
+  });
+
+/** Restoring and deleting can bring back or remove almost anything listed. */
+async function refreshLibrary(client: QueryClient): Promise<void> {
+  refreshLinks(client);
+  await Promise.all(
+    ["workspaces", "documents", "canvases", "folders", "attachments"].map((key) =>
+      client.invalidateQueries({ queryKey: [key] }),
+    ),
+  );
+}
+
+interface TrashTarget {
+  kind: TrashKind;
+  workspaceId: string;
+  id: string;
+  title: string;
+}
+
+export const restoreItemOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["trash", "restore"],
+    mutationFn: async ({ kind, workspaceId, id, title }: TrashTarget) => {
+      // Its title may have been taken while it was in the trash.
+      let free = title;
+      if (kind === "note") {
+        free = await availableTitle(transport, client, workspaceId, title, id);
+      }
+      if (kind === "canvas") {
+        const canvases = await client.ensureQueryData(
+          canvasesQueryOptions(transport, workspaceId),
+        );
+        free = unusedTitle(canvases, title, id);
+      }
+      await transport.restoreItem(kind, workspaceId, id);
+      if (free === title) return;
+      if (kind === "note") await transport.renameDocument(workspaceId, id, free);
+      else await transport.renameCanvas(workspaceId, id, free);
+    },
+    // Settled, because a failed rename still leaves the item restored.
+    onSettled: () => refreshLibrary(client),
+  });
+
+export const purgeItemOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["trash", "purge"],
+    mutationFn: ({ kind, workspaceId, id }: TrashTarget) =>
+      transport.purgeItem(kind, workspaceId, id),
+    onSuccess: async (_, { kind, id }) => {
+      if (kind === "note") client.removeQueries({ queryKey: documentKey(id) });
+      await refreshLibrary(client);
+    },
+  });
+
+export const deleteWorkspaceOptions = (
   transport: LibraryTransport,
   client: QueryClient,
 ) =>
   mutationOptions({
-    mutationKey: ["documents", "restore"],
-    mutationFn: async ({
-      workspaceId,
-      documentId,
-      title,
-    }: {
-      workspaceId: string;
-      documentId: string;
-      title: string;
-    }) => {
-      // Its title may have been taken while it was in the trash.
-      const free = await availableTitle(
-        transport,
-        client,
-        workspaceId,
-        title,
-        documentId,
-      );
-      await transport.restoreDocument(workspaceId, documentId);
-      if (free !== title) {
-        await transport.renameDocument(workspaceId, documentId, free);
-      }
-    },
-    // Settled, because a failed rename still leaves the document restored.
-    onSettled: async (_data, _error, { workspaceId }) => {
-      refreshLinks(client);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: documentsKey(workspaceId) }),
-        client.invalidateQueries({ queryKey: trashKey(workspaceId) }),
-      ]);
-    },
+    mutationKey: ["workspaces", "delete"],
+    mutationFn: (workspaceId: string) => transport.deleteWorkspace(workspaceId),
+    onSuccess: () => refreshLibrary(client),
   });
 
-export const purgeDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
+export const compactDatabaseOptions = (transport: LibraryTransport) =>
   mutationOptions({
-    mutationKey: ["documents", "purge"],
-    mutationFn: ({
-      workspaceId,
-      documentId,
-    }: {
-      workspaceId: string;
-      documentId: string;
-    }) => transport.purgeDocument(workspaceId, documentId),
-    onSuccess: (_, { workspaceId, documentId }) => {
-      client.removeQueries({ queryKey: documentKey(documentId) });
-      client.setQueryData<DocumentSummary_Serialize[]>(trashKey(workspaceId), (current) =>
-        current?.filter((document) => document.id !== documentId),
-      );
-    },
+    mutationKey: ["maintenance", "compact"],
+    mutationFn: () => transport.compactDatabase(),
+    meta: { successMessage: "settings.compacted" },
   });
 
 export const revisionsQueryOptions = (

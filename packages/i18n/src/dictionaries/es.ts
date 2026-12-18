@@ -177,6 +177,27 @@ export const es = {
   "attachments.delete": "Eliminar archivo",
   "attachments.deleteDescription": "“{title}” pasará a la papelera.",
   "attachments.empty": "Aquí aparecen los archivos que adjuntas a notas y canvas.",
+  "trash.workspace": "Espacio de trabajo",
+  "trash.workspaces": "Espacios de trabajo",
+  "trash.folders": "Carpetas",
+  "trash.notes": "Notas",
+  "trash.canvass": "Canvas",
+  "trash.attachments": "Archivos",
+  "trash.purgeWorkspace":
+    "“{title}” y todo su contenido se eliminarán. Esta acción no se puede deshacer.",
+  "trash.purgeFolder":
+    "La carpeta “{title}” y todo su contenido se eliminarán. Esta acción no se puede deshacer.",
+  "trash.purgeFile":
+    "El archivo “{title}” se eliminará. Esta acción no se puede deshacer.",
+  "library.deleteWorkspace": "Eliminar espacio de trabajo",
+  "library.deleteWorkspaceDescription":
+    "“{title}” y todo su contenido pasarán a la papelera.",
+  "settings.storage": "Almacenamiento",
+  "settings.compact": "Compactar base de datos",
+  "settings.compactDescription": "Libera el espacio de lo eliminado definitivamente.",
+  "settings.compactAction": "Compactar",
+  "settings.compacting": "Compactando…",
+  "settings.compacted": "Base de datos compactada",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",

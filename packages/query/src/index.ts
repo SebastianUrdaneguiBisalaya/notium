@@ -7,7 +7,7 @@ export {
   completeOnboardingOptions,
 } from "./preferences";
 export type { OnboardingTransport, PreferencesTransport } from "./preferences";
-export type { ImportRequest, ExportRequest } from "./library";
+export type { ImportRequest, ExportRequest, TrashEntry, TrashKind } from "./library";
 export {
   workspacesKey,
   documentsKey,
@@ -43,8 +43,11 @@ export {
   revisionComparisonQueryOptions,
   restoreRevisionOptions,
   trashQueryOptions,
-  restoreDocumentOptions,
-  purgeDocumentOptions,
+  trashedWorkspacesQueryOptions,
+  restoreItemOptions,
+  purgeItemOptions,
+  deleteWorkspaceOptions,
+  compactDatabaseOptions,
   searchQueryOptions,
   itemLinksQueryOptions,
   referencingCanvasesQueryOptions,
