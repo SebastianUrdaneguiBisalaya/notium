@@ -11,18 +11,32 @@ import {
 } from "@notium/ui/components/dialog";
 import { Input } from "@notium/ui/components/input";
 
-interface EdgeLabelDialogProps {
+interface TextDialogProps {
+  title: string;
   label: string;
-  onSave(label: string): void;
+  value: string;
+  /** Whether an empty value can be saved, to clear it. */
+  optional?: boolean;
+  onSave(value: string): void;
   onClose(): void;
 }
 
-export function EdgeLabelDialog({ label, onSave, onClose }: EdgeLabelDialogProps) {
+/** Asks for one line of text. */
+export function TextDialog({
+  title,
+  label,
+  value,
+  optional,
+  onSave,
+  onClose,
+}: TextDialogProps) {
   const t = useTranslation();
-  const [draft, setDraft] = useState(label);
+  const [draft, setDraft] = useState(value);
+  const valid = optional || draft.trim() !== "";
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (!valid) return;
     onSave(draft.trim());
     onClose();
   }
@@ -31,12 +45,12 @@ export function EdgeLabelDialog({ label, onSave, onClose }: EdgeLabelDialogProps
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("canvas.editLabel")}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <Input
-            aria-label={t("canvas.label")}
-            placeholder={t("canvas.label")}
+            aria-label={label}
+            placeholder={label}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
@@ -44,7 +58,9 @@ export function EdgeLabelDialog({ label, onSave, onClose }: EdgeLabelDialogProps
             <Button type="button" variant="outline" onClick={onClose}>
               {t("library.cancel")}
             </Button>
-            <Button type="submit">{t("library.save")}</Button>
+            <Button type="submit" disabled={!valid}>
+              {t("library.save")}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

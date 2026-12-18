@@ -9,7 +9,12 @@ import type {
 } from "@notium/ipc";
 
 export type CardNode = Node<
-  { content: NodeContent_Serialize; color: string | null },
+  {
+    content: NodeContent_Serialize;
+    color: string | null;
+    /** Set for an attachment that was already missing when the canvas opened. */
+    unavailable?: boolean;
+  },
   "card"
 >;
 
@@ -61,7 +66,10 @@ export function styleEdge(edge: CardEdge): CardEdge {
   };
 }
 
-export function toFlow(content: CanvasContent_Serialize): {
+export function toFlow(
+  content: CanvasContent_Serialize,
+  unavailable: string[] = [],
+): {
   nodes: CardNode[];
   edges: CardEdge[];
 } {
@@ -73,7 +81,11 @@ export function toFlow(content: CanvasContent_Serialize): {
     height: node.height,
     // Groups stay behind the cards they surround.
     zIndex: node.content.type === "group" ? -1 : 0,
-    data: { content: node.content, color: node.color },
+    data: {
+      content: node.content,
+      color: node.color,
+      unavailable: node.content.type === "attachment" && unavailable.includes(node.id),
+    },
   }));
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const edges = content.edges.map((edge) => {

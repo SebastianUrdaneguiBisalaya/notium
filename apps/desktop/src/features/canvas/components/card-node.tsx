@@ -1,11 +1,19 @@
 import { Handle, NodeResizer, Position, useReactFlow } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
+import { cn } from "cn";
 import { useCallback } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { Textarea } from "@notium/ui/components/textarea";
 import { cssColor } from "../content";
 import type { CardNode } from "../content";
 import { useCanvasEditing } from "../editing";
+import {
+  AttachmentCard,
+  CanvasCard,
+  LinkCard,
+  NoteCard,
+  Unavailable,
+} from "./card-content";
 
 const sides = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
@@ -18,12 +26,19 @@ export function CardNodeView({ id, data, selected }: NodeProps<CardNode>) {
   const { content } = data;
   const focus = useCallback((field: HTMLTextAreaElement | null) => field?.focus(), []);
 
+  const group = content.type === "group";
+
   return (
     <div
-      className="size-full rounded-xl border-2 bg-card text-sm text-card-foreground shadow-sm"
+      className={cn(
+        "relative size-full rounded-xl border-2 text-sm text-card-foreground",
+        group ? "border-dashed" : "bg-card shadow-sm",
+      )}
       style={{
         borderColor: color,
-        backgroundColor: color && `color-mix(in oklab, ${color} 10%, var(--card))`,
+        backgroundColor:
+          color &&
+          `color-mix(in oklab, ${color} 10%, ${group ? "transparent" : "var(--card)"})`,
       }}
       onDoubleClick={() => content.type === "text" && edit(id)}
     >
@@ -31,9 +46,17 @@ export function CardNodeView({ id, data, selected }: NodeProps<CardNode>) {
       {sides.map((side) => (
         <Handle key={side} id={side} type="source" position={side} />
       ))}
-      {content.type !== "text" && (
-        // Other kinds of card are kept as they are until they can be shown.
-        <p className="p-3 text-muted-foreground">{t("canvas.unsupportedCard")}</p>
+      {data.unavailable && <Unavailable />}
+      {content.type === "note" && <NoteCard noteId={content.noteId} />}
+      {content.type === "canvas" && <CanvasCard canvasId={content.canvasId} />}
+      {content.type === "attachment" && !data.unavailable && (
+        <AttachmentCard attachmentId={content.attachmentId} />
+      )}
+      {content.type === "link" && <LinkCard url={content.url} />}
+      {group && content.label && (
+        <span className="absolute bottom-full left-0 mb-1 max-w-full truncate font-medium">
+          {content.label}
+        </span>
       )}
       {content.type === "text" &&
         (editing ? (

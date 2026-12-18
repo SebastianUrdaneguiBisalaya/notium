@@ -11,6 +11,7 @@ import type {
   Folder_Serialize,
   CanvasContent_Deserialize,
   CanvasSummary_Serialize,
+  CardConversion_Serialize,
   Canvas_Serialize,
   Viewport,
   DocumentSummary_Serialize,
@@ -29,6 +30,14 @@ export interface LibraryTransport {
     folderId: string | null,
   ): Promise<Document_Serialize>;
   listFolders(workspaceId: string): Promise<Folder_Serialize[]>;
+  /** Saves the canvas and then turns one of its text cards into a note. */
+  convertCard(
+    workspaceId: string,
+    canvasId: string,
+    nodeId: string,
+    content: CanvasContent_Deserialize,
+    title: string,
+  ): Promise<CardConversion_Serialize>;
   listCanvases(workspaceId: string): Promise<CanvasSummary_Serialize[]>;
   getCanvas(workspaceId: string, canvasId: string): Promise<Canvas_Serialize>;
   createCanvas(
@@ -706,5 +715,34 @@ export const deleteCanvasOptions = (transport: LibraryTransport, client: QueryCl
         canvasesKey(workspaceId),
         (current) => current?.filter((canvas) => canvas.id !== canvasId),
       );
+    },
+  });
+
+export const convertCardOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["canvases", "convertCard"],
+    mutationFn: async ({
+      workspaceId,
+      canvasId,
+      nodeId,
+      content,
+      title,
+    }: {
+      workspaceId: string;
+      canvasId: string;
+      nodeId: string;
+      content: CanvasContent_Deserialize;
+      title: string;
+    }) =>
+      transport.convertCard(
+        workspaceId,
+        canvasId,
+        nodeId,
+        content,
+        await availableTitle(transport, client, workspaceId, title),
+      ),
+    onSuccess: async (_, { workspaceId }) => {
+      refreshLinks(client);
+      await client.invalidateQueries({ queryKey: documentsKey(workspaceId) });
     },
   });
