@@ -20,6 +20,7 @@ export {
   saveDocumentOptions,
   documentKey,
   documentQueryOptions,
+  searchQueryOptions,
   documentLinksQueryOptions,
   attachmentQueryOptions,
   attachFileOptions,

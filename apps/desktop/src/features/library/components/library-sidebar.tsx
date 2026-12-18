@@ -12,13 +12,6 @@ import { useTranslation } from "@notium/i18n/react";
 import type { Workspace_Serialize } from "@notium/ipc";
 import { documentsQueryOptions, useQuery, workspacesQueryOptions } from "@notium/query";
 import { Button } from "@notium/ui/components/button";
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandInput,
-  CommandList,
-} from "@notium/ui/components/command";
 import { Empty, EmptyDescription } from "@notium/ui/components/empty";
 import { Kbd } from "@notium/ui/components/kbd";
 import {
@@ -37,6 +30,7 @@ import { appHotkeys } from "../../../lib/hotkeys";
 import { libraryTransport } from "../../../lib/transport";
 import { useLibraryUi } from "../../../stores/library-ui";
 import { SettingsDialog } from "../../preferences/components/settings-dialog";
+import { SearchDialog } from "../../search/components/search-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
 import { useCreateDocument } from "../use-create-document";
 import { DocumentMenuItem } from "./document-menu-item";
@@ -143,7 +137,6 @@ export function LibrarySidebar() {
   const setSettingsOpen = useLibraryUi((state) => state.setSettingsOpen);
   const shortcutsOpen = useLibraryUi((state) => state.shortcutsOpen);
   const setShortcutsOpen = useLibraryUi((state) => state.setShortcutsOpen);
-  const searchOpen = useLibraryUi((state) => state.searchOpen);
   const setSearchOpen = useLibraryUi((state) => state.setSearchOpen);
 
   return (
@@ -212,19 +205,7 @@ export function LibrarySidebar() {
       {shortcutsOpen && (
         <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       )}
-      <CommandDialog
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        title={t("library.search")}
-        description={t("library.searchPlaceholder")}
-      >
-        <Command>
-          <CommandInput placeholder={t("library.searchPlaceholder")} />
-          <CommandList>
-            <CommandEmpty>{t("library.searchUnavailable")}</CommandEmpty>
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      <SearchDialog />
     </>
   );
 }
