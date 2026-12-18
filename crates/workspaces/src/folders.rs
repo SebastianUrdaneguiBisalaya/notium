@@ -26,7 +26,9 @@ pub struct Folder {
     pub parent_id: Option<String>,
     /// User-facing folder name.
     pub name: String,
-    /// UTC deletion time when this folder itself is in the trash.
+    /// ISO 8601 UTC creation time.
+    pub created_at: String,
+    /// ISO 8601 UTC deletion time when this folder itself is in the trash.
     pub deleted_at: Option<String>,
 }
 
@@ -50,18 +52,25 @@ pub async fn create(
     require_available_parent(&transaction, workspace_id, parent_id).await?;
 
     let id = Uuid::new_v4().to_string();
-    transaction
-        .execute(
-            "INSERT INTO folders (id, workspace_id, parent_id, name) VALUES (?1, ?2, ?3, ?4)",
+    let created_at = transaction
+        .query(
+            "INSERT INTO folders (id, workspace_id, parent_id, name, created_at)
+             VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+             RETURNING created_at",
             params![id.as_str(), workspace_id, parent_id, name],
         )
-        .await?;
+        .await?
+        .next()
+        .await?
+        .ok_or(WorkspaceError::FolderNotFound)?
+        .get(0)?;
     transaction.commit().await?;
     Ok(Folder {
         id,
         workspace_id: workspace_id.to_owned(),
         parent_id: parent_id.map(str::to_owned),
         name: name.to_owned(),
+        created_at,
         deleted_at: None,
     })
 }
@@ -83,11 +92,12 @@ pub async fn list(
 
     let sql = match view {
         LibraryView::Active => {
-            "SELECT id, workspace_id, parent_id, name, NULL FROM active_folders
-             WHERE workspace_id = ?1 ORDER BY name, id"
+            "SELECT f.id, f.workspace_id, f.parent_id, f.name, f.created_at, NULL
+             FROM active_folders a JOIN folders f ON f.workspace_id = a.workspace_id AND f.id = a.id
+             WHERE a.workspace_id = ?1 ORDER BY f.name, f.id"
         }
         LibraryView::Trash => {
-            "SELECT id, workspace_id, parent_id, name, deleted_at FROM folders
+            "SELECT id, workspace_id, parent_id, name, created_at, deleted_at FROM folders
              WHERE workspace_id = ?1 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC, id"
         }
     };
@@ -99,7 +109,8 @@ pub async fn list(
             workspace_id: row.get(1)?,
             parent_id: row.get(2)?,
             name: row.get(3)?,
-            deleted_at: row.get(4)?,
+            created_at: row.get(4)?,
+            deleted_at: row.get(5)?,
         });
     }
     Ok(folders)
@@ -184,7 +195,7 @@ pub async fn delete(
 ) -> Result<()> {
     let changed = transaction
         .execute(
-            "UPDATE folders SET deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP)
+            "UPDATE folders SET deleted_at = COALESCE(deleted_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
              WHERE workspace_id = ?1 AND id = ?2 AND (
                  deleted_at IS NOT NULL OR
                  EXISTS(SELECT 1 FROM active_folders WHERE workspace_id = ?1 AND id = ?2)

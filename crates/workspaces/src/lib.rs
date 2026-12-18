@@ -27,7 +27,9 @@ pub struct Workspace {
     pub id: String,
     /// User-facing workspace name.
     pub name: String,
-    /// UTC deletion time when the workspace is in the trash.
+    /// ISO 8601 UTC creation time.
+    pub created_at: String,
+    /// ISO 8601 UTC deletion time when the workspace is in the trash.
     pub deleted_at: Option<String>,
 }
 
@@ -74,16 +76,23 @@ type Result<T> = std::result::Result<T, WorkspaceError>;
 pub async fn create(database: &Database, name: &str) -> Result<Workspace> {
     let name = validate_name(name)?;
     let id = Uuid::new_v4().to_string();
-    connect(database)
-        .await?
-        .execute(
-            "INSERT INTO workspaces (id, name) VALUES (?1, ?2)",
+    let connection = connect(database).await?;
+    let created_at = connection
+        .query(
+            "INSERT INTO workspaces (id, name, created_at)
+             VALUES (?1, ?2, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+             RETURNING created_at",
             params![id.as_str(), name],
         )
-        .await?;
+        .await?
+        .next()
+        .await?
+        .ok_or(WorkspaceError::WorkspaceNotFound)?
+        .get(0)?;
     Ok(Workspace {
         id,
         name: name.to_owned(),
+        created_at,
         deleted_at: None,
     })
 }
@@ -98,7 +107,7 @@ pub async fn list(database: &Database, view: LibraryView) -> Result<Vec<Workspac
     let connection = connect(database).await?;
     let mut rows = connection
         .query(
-            "SELECT id, name, deleted_at FROM workspaces
+            "SELECT id, name, created_at, deleted_at FROM workspaces
              WHERE (deleted_at IS NOT NULL) = ?1
              ORDER BY name, id",
             [trashed],
@@ -109,7 +118,8 @@ pub async fn list(database: &Database, view: LibraryView) -> Result<Vec<Workspac
         workspaces.push(Workspace {
             id: row.get(0)?,
             name: row.get(1)?,
-            deleted_at: row.get(2)?,
+            created_at: row.get(2)?,
+            deleted_at: row.get(3)?,
         });
     }
     Ok(workspaces)
@@ -141,7 +151,7 @@ pub async fn rename(database: &Database, workspace_id: &str, name: &str) -> Resu
 pub async fn delete(transaction: &Transaction<'_>, workspace_id: &str) -> Result<()> {
     let changed = transaction
         .execute(
-            "UPDATE workspaces SET deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP)
+            "UPDATE workspaces SET deleted_at = COALESCE(deleted_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
              WHERE id = ?1",
             [workspace_id],
         )
