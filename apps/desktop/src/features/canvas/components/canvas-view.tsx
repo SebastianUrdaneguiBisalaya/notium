@@ -14,10 +14,12 @@ import {
 import type { Connection, Viewport } from "@xyflow/react";
 import {
   ArrowRightIcon,
+  BoldIcon,
   CopyIcon,
   ExternalLinkIcon,
   FileTextIcon,
   FrameIcon,
+  ItalicIcon,
   LinkIcon,
   MaximizeIcon,
   PaletteIcon,
@@ -56,10 +58,12 @@ import { appHotkeys } from "../../../lib/hotkeys";
 import { libraryTransport } from "../../../lib/transport";
 import { tabRoute } from "../../tabs/route";
 import { useTabs } from "../../tabs/store";
-import { canvasColors, fromFlow, styleEdge, toFlow } from "../content";
+import { canvasColors, fromFlow, hasText, styleEdge, toFlow } from "../content";
 import type { CardEdge, CardNode } from "../content";
 import { CanvasWorkspace, libraryDragType } from "../context";
 import { useCanvasEditing } from "../editing";
+import { toggleFormat } from "../formatting";
+import type { Format } from "../formatting";
 import { useCanvasAutosave } from "../use-canvas-autosave";
 import { ArrowOverlay } from "./arrow-overlay";
 import type { Point } from "./arrow-overlay";
@@ -283,6 +287,14 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
     );
   }
 
+  /** Makes the whole text of a node bold or italic, or undoes it. */
+  function format(node: CardNode, style: Format): void {
+    const card = node.data.content;
+    if (!hasText(card) || !card.text.trim()) return;
+    const { text } = toggleFormat(card.text, 0, 0, style);
+    flow.updateNodeData(node.id, { content: { ...card, text } });
+  }
+
   /** Where an element goes to be centered on the pointer, or else on the canvas. */
   function spot(type: CardContent["type"]): Point | undefined {
     const area = board.current?.getBoundingClientRect();
@@ -311,7 +323,7 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
       const screen = spot("attachment");
       if (screen) pickFileCard(screen);
     } else if (tool !== "arrow") {
-      place({ type: "shape", shape: tool });
+      place({ type: "shape", shape: tool, text: "" });
     }
   }
 
@@ -527,18 +539,24 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
             </ContextMenuItem>
           </>
         )}
-        {targetNode?.data.content.type === "freeText" && (
-          <ContextMenuItem onClick={() => edit(targetNode.id)}>
-            <PencilIcon />
-            {t("canvas.editCard")}
-          </ContextMenuItem>
-        )}
-        {targetNode?.data.content.type === "text" && (
+        {targetNode && hasText(targetNode.data.content) && (
           <>
             <ContextMenuItem onClick={() => edit(targetNode.id)}>
               <PencilIcon />
               {t("canvas.editCard")}
             </ContextMenuItem>
+            <ContextMenuItem onClick={() => format(targetNode, "bold")}>
+              <BoldIcon />
+              {t("canvas.bold")}
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => format(targetNode, "italic")}>
+              <ItalicIcon />
+              {t("canvas.italic")}
+            </ContextMenuItem>
+          </>
+        )}
+        {targetNode?.data.content.type === "text" && (
+          <>
             <ContextMenuItem
               onClick={() => setDialog({ kind: "convert", node: targetNode })}
             >

@@ -20,6 +20,7 @@ use tokio::time::{Instant, advance};
 
 fn node(id: &str, x: i32, content: NodeContent) -> CanvasNode {
     CanvasNode {
+        scale: None,
         id: id.into(),
         x,
         y: 0,

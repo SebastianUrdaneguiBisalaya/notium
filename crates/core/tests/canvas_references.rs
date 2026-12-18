@@ -29,6 +29,7 @@ fn run(
 
 fn node(id: &str, content: NodeContent) -> CanvasNode {
     CanvasNode {
+        scale: None,
         id: id.into(),
         x: 0,
         y: 0,

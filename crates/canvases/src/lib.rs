@@ -590,7 +590,9 @@ async fn index(
     let mut parts = vec![(SearchPart::Title, title)];
     for node in &content.nodes {
         let text = match &node.content {
-            NodeContent::Text { text } | NodeContent::FreeText { text } => Some(text.as_str()),
+            NodeContent::Text { text }
+            | NodeContent::FreeText { text }
+            | NodeContent::Shape { text, .. } => Some(text.as_str()),
             NodeContent::Group { label, .. } => label.as_deref(),
             _ => None,
         };

@@ -355,6 +355,8 @@ export type CanvasNode_Deserialize = {
 	height: number,
 	/**  Optional color. */
 	color?: CanvasColor | null,
+	/**  How much the content is enlarged, in percent. Absent means 100. */
+	scale?: number | null,
 	/**  What the node shows. */
 	content: NodeContent_Deserialize,
 };
@@ -373,6 +375,8 @@ export type CanvasNode_Serialize = {
 	height: number,
 	/**  Optional color. */
 	color: CanvasColor | null,
+	/**  How much the content is enlarged, in percent. Absent means 100. */
+	scale: number | null,
 	/**  What the node shows. */
 	content: NodeContent_Serialize,
 };
@@ -946,7 +950,9 @@ text: string } |
 /**  An outlined figure. */
 { type: "shape";
 /**  The figure to draw. */
-shape: ShapeKind } |
+shape: ShapeKind;
+/**  Text written inside the figure. */
+text?: string } |
 /**
  *  An arrow across the node, not attached to other nodes.
  *
@@ -997,7 +1003,9 @@ text: string } |
 /**  An outlined figure. */
 { type: "shape";
 /**  The figure to draw. */
-shape: ShapeKind } |
+shape: ShapeKind;
+/**  Text written inside the figure. */
+text: string } |
 /**
  *  An arrow across the node, not attached to other nodes.
  *

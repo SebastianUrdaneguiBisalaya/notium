@@ -17,6 +17,10 @@ pub const MAX_EDGES: usize = 20_000;
 pub const MAX_CONTENT_BYTES: usize = 8 * 1024 * 1024;
 /// The largest width or height of a node, in pixels.
 pub const MAX_NODE_DIMENSION: u32 = 1_000_000;
+/// The smallest scale of the content of a node, in percent.
+pub const MIN_SCALE: u32 = 10;
+/// The largest scale of the content of a node, in percent.
+pub const MAX_SCALE: u32 = 10_000;
 /// The longest node, edge, or referenced item ID, in bytes.
 pub const MAX_ID_BYTES: usize = 128;
 
@@ -48,6 +52,9 @@ pub struct CanvasNode {
     pub height: u32,
     /// Optional color.
     pub color: Option<CanvasColor>,
+    /// How much the content is enlarged, in percent. Absent means 100.
+    #[serde(default)]
+    pub scale: Option<u32>,
     /// What the node shows.
     pub content: NodeContent,
 }
@@ -105,6 +112,9 @@ pub enum NodeContent {
     Shape {
         /// The figure to draw.
         shape: ShapeKind,
+        /// Text written inside the figure.
+        #[serde(default)]
+        text: String,
     },
     /// An arrow across the node, not attached to other nodes.
     ///
@@ -235,6 +245,15 @@ pub fn validate(content: &CanvasContent, canvas_id: Option<&str>) -> Result<Stri
             ));
         }
         require_color(node.color.as_ref(), &node.id)?;
+        if node
+            .scale
+            .is_some_and(|scale| !(MIN_SCALE..=MAX_SCALE).contains(&scale))
+        {
+            return Err(format!(
+                "Node {} must be scaled between {MIN_SCALE} and {MAX_SCALE} percent",
+                node.id
+            ));
+        }
         validate_node_content(node, canvas_id)?;
     }
 
@@ -345,6 +364,7 @@ mod tests {
 
     fn node(id: &str, content: NodeContent) -> CanvasNode {
         CanvasNode {
+            scale: None,
             id: id.to_owned(),
             x: -40,
             y: 20,
@@ -441,6 +461,7 @@ mod tests {
             },
             CanvasContent {
                 nodes: vec![CanvasNode {
+                    scale: None,
                     width: 0,
                     ..text("a")
                 }],
@@ -452,6 +473,7 @@ mod tests {
             },
             CanvasContent {
                 nodes: vec![CanvasNode {
+                    scale: None,
                     color: Some(CanvasColor("red".to_owned())),
                     ..text("a")
                 }],
