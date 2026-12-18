@@ -17,6 +17,12 @@ pub mod links {
 }
 mod grouping;
 pub mod preferences;
+/// Ranked search over the notes and canvases of a workspace.
+pub mod search {
+    pub use notium_search::{
+        DEFAULT_RESULTS, MAX_RESULTS, SearchError, SearchItemKind, SearchPart, SearchResult, search,
+    };
+}
 pub mod workspaces;
 
 use std::{io, path::Path};
@@ -33,6 +39,10 @@ pub async fn initialize(app_data_dir: &Path) -> io::Result<Database> {
     notium_db::initialize(app_data_dir, async |version, transaction| {
         if version == 4 {
             notium_links::backfill(transaction).await?;
+        }
+        if version == 9 {
+            notium_documents::reindex(transaction).await?;
+            notium_canvases::reindex(transaction).await?;
         }
         Ok(())
     })

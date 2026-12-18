@@ -13,7 +13,8 @@ pub use notium_canvases::{
     get, list, set_viewport,
 };
 use notium_canvases::{
-    read_active, require_current_revision, validate_content, validate_title, write_revision,
+    ValidatedContent, read_active, require_current_revision, validate_content, validate_title,
+    write_revision,
 };
 use turso::transaction::Transaction;
 
@@ -128,16 +129,9 @@ async fn append_revision(
     transaction: &Transaction<'_>,
     current: &Canvas,
     title: &str,
-    stored_content: &str,
+    content: &ValidatedContent<'_>,
 ) -> Result<Canvas> {
     let summary = &current.summary;
-    write_revision(
-        transaction,
-        &summary.id,
-        summary.revision,
-        title,
-        stored_content,
-    )
-    .await?;
+    write_revision(transaction, &summary.id, summary.revision, title, content).await?;
     read_active(transaction, &summary.workspace_id, &summary.id).await
 }

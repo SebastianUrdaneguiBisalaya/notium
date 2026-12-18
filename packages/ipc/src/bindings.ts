@@ -45,6 +45,7 @@ export const commands = {
 	restoreCanvasRevision: (workspaceId: string, canvasId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("restore_canvas_revision", { workspaceId, canvasId, sourceRevision, expectedRevision }, options),
 	getDocumentLinks: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<DocumentLinks_Serialize>("get_document_links", { workspaceId, documentId }, options),
 	getWorkspaceGraph: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceGraph_Serialize>("get_workspace_graph", { workspaceId }, options),
+	searchWorkspace: (workspaceId: string, query: string, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<SearchResult_Serialize[]>("search_workspace", { workspaceId, query, limit }, options),
 	attachFile: (workspaceId: string, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize>("attach_file", { workspaceId, sourcePath }, options),
 	listAttachments: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize[]>("list_attachments", { workspaceId, view }, options),
 	openAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentFile_Serialize>("open_attachment", { workspaceId, attachmentId }, options),
@@ -978,6 +979,62 @@ export type SaveTarget = {
 	documentId: string,
 	/**  Identifier assigned by the caller to this editor session. */
 	sessionId: string,
+};
+
+/**  A failure from a search. */
+export type SearchError =
+/**  The requested workspace is missing or in the trash. */
+{ code: "workspaceNotFound" } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  The kind of item a search result refers to. */
+export type SearchItemKind =
+/**  A Markdown note. */
+"note" |
+/**  A canvas. */
+"canvas";
+
+/**  A searchable part of a note or canvas. */
+export type SearchPart =
+/**  The title of a note or canvas. */
+{ part: "title" } |
+/**  The Markdown of a note. */
+{ part: "content" } |
+/**  A canvas node: the Markdown of a text card or the label of a group. */
+{ part: "node"; id: string } |
+/**  The label of a canvas edge. */
+{ part: "edge"; id: string };
+
+/**  A note or canvas that matches a search. */
+export type SearchResult = SearchResult_Serialize | SearchResult_Deserialize;
+
+/**  A note or canvas that matches a search. */
+export type SearchResult_Deserialize = {
+	/**  Whether the result is a note or a canvas. */
+	kind: SearchItemKind,
+	/**  The note or canvas ID. */
+	id: string,
+	/**  The title of the current revision. */
+	title: string,
+	/**  The containing folder, or no folder at the workspace root. */
+	folderId?: string | null,
+	/**  The parts that contain at least one query word, title first. */
+	matches: SearchPart[],
+};
+
+/**  A note or canvas that matches a search. */
+export type SearchResult_Serialize = {
+	/**  Whether the result is a note or a canvas. */
+	kind: SearchItemKind,
+	/**  The note or canvas ID. */
+	id: string,
+	/**  The title of the current revision. */
+	title: string,
+	/**  The containing folder, or no folder at the workspace root. */
+	folderId: string | null,
+	/**  The parts that contain at least one query word, title first. */
+	matches: SearchPart[],
 };
 
 /**  How the interface chooses between light and dark colors. */

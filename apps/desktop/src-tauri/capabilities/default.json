@@ -11,6 +11,7 @@
     "manage-document-history",
     "manage-canvases",
     "read-document-links",
+    "search-workspaces",
     "manage-attachments",
     "export-markdown",
     "permanently-delete",

@@ -24,6 +24,7 @@ workspace can be exported as plain `.md` files that work in any other editor.
   - [History, comparison, and restoration](#history-comparison-and-restoration)
   - [Internal links, backlinks, and the graph](#internal-links-backlinks-and-the-graph)
   - [Canvases](#canvases)
+  - [Search](#search)
   - [Attachments](#attachments)
   - [Markdown import](#markdown-import)
   - [Markdown export](#markdown-export)
@@ -62,6 +63,7 @@ workspace can be exported as plain `.md` files that work in any other editor.
 | Links | Supports wikilinks and Markdown links, resolves them by title or path, and exposes backlinks and a workspace graph. |
 | Link maintenance | Rewrites links in other notes when a note or folder is renamed or moved, so they keep resolving. |
 | Canvases | Boards of text cards, notes, attachments, other canvases, links, and groups connected by edges, saved as full revisions like notes. |
+| Search | Finds notes and canvases by title and content in one ranked search that ignores case and accents. |
 | Attachments | Copies files into app storage, references them by ID from Markdown, and keeps them available to the revisions that use them. |
 | Import | Imports a `.md` file as an editable note with an initial revision. |
 | Export | Exports a note or a whole workspace as `.md` files with relative links and copied attachments. |
@@ -82,11 +84,12 @@ flowchart TD
     CORE --> WS["notium-workspaces"]
     CORE --> DOC["notium-documents"]
     CORE --> CNV["notium-canvases"]
+    CORE --> SRC["notium-search"]
     CORE --> LNK["notium-links"]
     CORE --> ATT["notium-attachments"]
     CORE --> EXP["notium-export"]
     CORE --> PRF["notium-preferences"]
-    WS & DOC & CNV & LNK & ATT & EXP & PRF --> DB["notium-db<br/>connections and migrations"]
+    WS & DOC & CNV & SRC & LNK & ATT & EXP & PRF --> DB["notium-db<br/>connections and migrations"]
     DB --> TURSO[("notium.db<br/>local Turso database")]
     ATT --> FILES[("attachments/<br/>app data directory")]
     EXP --> OUT[("Exported .md files<br/>chosen directory")]
@@ -104,6 +107,7 @@ frontend and backend cannot drift apart.
 | `notium-workspaces` | Workspaces and nested folders, including trash visibility and permanent deletion. |
 | `notium-documents` | Notes and their immutable revisions, history queries, and line-based comparison. |
 | `notium-canvases` | Canvases of connected nodes, content validation, immutable revisions, history queries, and the saved viewport. |
+| `notium-search` | Normalizes and indexes the current text of notes and canvases, and ranks search results. |
 | `notium-links` | Parses and resolves internal links, maintains the link index, preserves links on renames and moves, and rewrites links for export. |
 | `notium-attachments` | Stores attachment files safely, records their metadata, controls access, and recovers from interrupted copies. |
 | `notium-export` | Builds portable Markdown exports of a note or a workspace. |
@@ -118,6 +122,7 @@ flowchart LR
     core --> links[notium-links]
     core --> documents[notium-documents]
     core --> canvases[notium-canvases]
+    core --> search[notium-search]
     core --> attachments[notium-attachments]
     core --> workspaces[notium-workspaces]
     core --> preferences[notium-preferences]
@@ -130,6 +135,9 @@ flowchart LR
     links --> workspaces
     documents --> workspaces
     canvases --> workspaces
+    documents --> search
+    canvases --> search
+    search --> db
     attachments --> workspaces
     workspaces --> db
     documents --> db
@@ -226,6 +234,8 @@ erDiagram
 - A **canvas** works the same way: `canvases` stores its location, revision pointer, deletion
   state, and last viewport, and each **canvas revision** stores the title and the nodes and edges
   as JSON.
+- The **search index** (`search_entries`) holds normalized copies of the current title and text
+  of every note and canvas. Like the link index, it is derived data.
 - The **link index** (`document_links`) is derived data: it can always be rebuilt from the current
   Markdown of the active notes.
 
@@ -373,6 +383,38 @@ A canvas is a board of nodes connected by edges, like Obsidian Canvas. Its model
 - The viewport (pan and zoom from 1% to 10,000%) is saved separately and does not create
   revisions.
 
+### Search
+
+One search finds the active notes and canvases of a workspace.
+
+- **Notes** match on their title and Markdown. **Canvases** match on their title, the Markdown of
+  text cards, group labels, and edge labels.
+- Matching ignores letter case and accents, so `cafe` finds `Café`. A result must contain every
+  word of the query, and words also match inside longer words, so `plan` finds `Airplanes`.
+- Results are ranked by relevance: a title equal to the query first, then titles that contain the
+  whole query, then matches in titles before matches in content, with matches at the start of a
+  word ranked higher. Ties are ordered by title.
+- Each result says whether it is a note or a canvas and where it matched: the title, the note
+  content, or the IDs of the canvas nodes and edges that matched.
+- Trashed and hidden items are never returned. A query without words returns no results, and a
+  search returns 50 results unless the caller asks for up to 200.
+
+```mermaid
+flowchart LR
+    A["Revision written<br/>(save, restore, link rewrite)"] --> B["Normalize title and text<br/>lowercase, no accents"]
+    B --> C["Replace the item's rows<br/>in search_entries"]
+    D["search_workspace(query)"] --> E["Split the query into words"]
+    E --> F["Rows containing a word"]
+    C -.-> F
+    F --> G["Keep active items that<br/>contain every word"]
+    G --> H["Rank and return"]
+```
+
+The index is updated in the same transaction that writes each revision, including the revisions
+that link rewriting creates, and rows are removed with permanently deleted items. Trash changes
+need no index updates, because searches only consider active items. Existing notes are indexed
+when the search migration runs.
+
 ### Attachments
 
 Attachments are files that notes reference by ID with `notium:attachment/<id>`, for example
@@ -473,6 +515,7 @@ All commands are available as typed functions in `@notium/ipc` (for example
 | Save queue | `submit_document_save`, `flush_document_save` |
 | History | `list_document_revisions`, `get_document_revision`, `compare_document_revisions`, `restore_document_revision` |
 | Links | `get_document_links`, `get_workspace_graph` |
+| Search | `search_workspace` |
 | Canvases | `create_canvas`, `list_canvases`, `get_canvas`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
 | Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
 | Import and export | `import_markdown`, `export_document`, `export_workspace` |
@@ -489,7 +532,7 @@ Notium keeps its data in the operating system's application data directory for
 
 | Path | Contents |
 | --- | --- |
-| `notium.db` | The Turso database (and its write-ahead log) with all workspaces, folders, notes, canvases, revisions, link index entries, attachment metadata, and interface preferences. |
+| `notium.db` | The Turso database (and its write-ahead log) with all workspaces, folders, notes, canvases, revisions, link and search index entries, attachment metadata, and interface preferences. |
 | `attachments/<id>` | The bytes of each attachment, named by attachment ID. |
 | `attachments/.staging/` | Temporary files for copies in progress, cleaned at startup. |
 
@@ -531,6 +574,7 @@ notium/
 │   ├── export/             # notium-export
 │   ├── links/              # notium-links
 │   ├── preferences/        # notium-preferences
+│   ├── search/             # notium-search
 │   └── workspaces/         # notium-workspaces
 ├── packages/
 │   └── ipc/                # @notium/ipc, generated TypeScript bindings

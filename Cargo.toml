@@ -15,6 +15,7 @@ notium-documents = { path = "crates/documents" }
 notium-export = { path = "crates/export" }
 notium-links = { path = "crates/links" }
 notium-preferences = { path = "crates/preferences" }
+notium-search = { path = "crates/search" }
 notium-workspaces = { path = "crates/workspaces" }
 jiff = "=1.1.1"
 percent-encoding = "=2.3.2"
@@ -33,6 +34,7 @@ tempfile = "=3.27.0"
 thiserror = "=2.0.21"
 tokio = "=1.54.2"
 turso = { version = "=0.8.4", default-features = false }
+unicode-normalization = "=0.1.26"
 uuid = { version = "=1.29.3", features = ["v4"] }
 
 [profile.release]
