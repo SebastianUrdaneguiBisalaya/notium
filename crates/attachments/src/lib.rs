@@ -283,6 +283,29 @@ pub async fn open(
     })
 }
 
+/// Returns the only attachment in a workspace with a file name, in any state.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn find_by_file_name(
+    connection: &Connection,
+    workspace_id: &str,
+    file_name: &str,
+) -> turso::Result<Option<String>> {
+    let mut rows = connection
+        .query(
+            "SELECT id FROM attachments WHERE workspace_id = ?1 AND file_name = ?2 LIMIT 2",
+            params![workspace_id, file_name],
+        )
+        .await?;
+    let Some(row) = rows.next().await? else {
+        return Ok(None);
+    };
+    let id = row.get::<String>(0)?;
+    Ok(rows.next().await?.is_none().then_some(id))
+}
+
 /// Moves an attachment to the trash and keeps its bytes.
 ///
 /// # Errors

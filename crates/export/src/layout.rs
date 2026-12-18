@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use sanitize_filename::{Options, sanitize_with_options};
 
 /// Directory, at the export root, that holds copied attachments.
-pub(crate) const ATTACHMENTS_DIR: &str = "attachments";
+pub const ATTACHMENTS_DIR: &str = "attachments";
 
 // Leaves room for a uniqueness suffix and an extension within common 255-byte limits.
 const MAX_BASE_LEN: usize = 200;

@@ -250,6 +250,41 @@ impl<'a> Resolver<'a> {
     }
 }
 
+/// Finds active notes by their file path from the workspace root.
+pub struct NotePaths<'a> {
+    resolver: Resolver<'a>,
+}
+
+impl<'a> NotePaths<'a> {
+    /// Prepares path lookups for the notes in a workspace snapshot.
+    pub fn new(snapshot: &'a Snapshot) -> Self {
+        Self {
+            resolver: Resolver::new(snapshot),
+        }
+    }
+
+    /// Returns the only active note at a path such as `Projects/Plan.md`:
+    /// folder names separated by `/`, then the note title with a `.md`
+    /// extension. Paths are not percent-decoded.
+    pub fn find(&self, path: &str) -> Option<&'a str> {
+        let (directory, file) = path.rsplit_once('/').unwrap_or(("", path));
+        let (title, extension) = file.rsplit_once('.')?;
+        if !extension.eq_ignore_ascii_case("md") {
+            return None;
+        }
+        let mut parts: Vec<String> = if directory.is_empty() {
+            Vec::new()
+        } else {
+            directory.split('/').map(str::to_owned).collect()
+        };
+        parts.push(title.to_owned());
+        match self.resolver.paths.get(&parts) {
+            Some(Resolution::Found(id)) => Some(id),
+            _ => None,
+        }
+    }
+}
+
 fn markdown_note_path(path: &str) -> Option<&str> {
     if path.split('/').next()?.contains(':') {
         return None;

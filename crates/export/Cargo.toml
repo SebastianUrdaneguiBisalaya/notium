@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 notium-attachments.workspace = true
+notium-canvases.workspace = true
 notium-db.workspace = true
 notium-links.workspace = true
 notium-workspaces.workspace = true

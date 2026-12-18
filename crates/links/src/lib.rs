@@ -16,7 +16,7 @@ use notium_workspaces::workspace_exists;
 
 pub use export::{ExportTarget, Exporter, attachment_references};
 use parse::parse;
-pub use paths::Snapshot;
+pub use paths::{NotePaths, Snapshot};
 use paths::{Resolution, Resolver};
 
 /// How an internal destination resolves in the active workspace.

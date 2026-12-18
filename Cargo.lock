@@ -2620,6 +2620,7 @@ dependencies = [
  "notium-search",
  "notium-workspaces",
  "serde",
+ "serde_json",
  "specta",
  "tempfile",
  "thiserror 2.0.21",
@@ -2670,6 +2671,7 @@ name = "notium-export"
 version = "0.1.0"
 dependencies = [
  "notium-attachments",
+ "notium-canvases",
  "notium-db",
  "notium-links",
  "notium-workspaces",

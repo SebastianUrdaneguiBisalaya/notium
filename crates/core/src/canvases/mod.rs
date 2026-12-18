@@ -1,6 +1,7 @@
 //! Canvas operations coordinated in database transactions.
 
 pub mod history;
+pub mod import;
 pub mod saving;
 
 pub use notium_canvases::{

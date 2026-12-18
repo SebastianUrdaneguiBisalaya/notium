@@ -2,6 +2,7 @@
 
 pub mod content;
 pub mod history;
+pub mod json_canvas;
 pub mod references;
 
 use serde::{Deserialize, Serialize};
@@ -119,6 +120,12 @@ pub enum CanvasError {
     /// The canvas must be in the trash before it can be permanently deleted.
     #[error("Only items in the trash can be permanently deleted")]
     NotInTrash,
+    /// The file to import is not a UTF-8 JSON Canvas file with a `.canvas` extension.
+    #[error("Only UTF-8 JSON Canvas files with a .canvas extension can be imported")]
+    UnsupportedImport,
+    /// The file to import cannot be read.
+    #[error("Source file is unavailable: {0}")]
+    SourceUnavailable(String),
     /// A queued save ended before it could report a result.
     #[error("Queued canvas save was interrupted")]
     SaveInterrupted,

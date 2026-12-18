@@ -4,9 +4,11 @@ pub mod attachments;
 pub mod canvases;
 pub mod documents;
 pub mod maintenance;
-/// Portable Markdown exports of notes and workspaces.
+/// Portable exports of notes, canvases, and workspaces.
 pub mod export {
-    pub use notium_export::{ExportError, ExportSummary, export_document, export_workspace};
+    pub use notium_export::{
+        ExportError, ExportSummary, export_canvas, export_document, export_workspace,
+    };
 }
 /// Queries for document links and the workspace graph.
 pub mod links {

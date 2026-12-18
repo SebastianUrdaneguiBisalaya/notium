@@ -5,8 +5,9 @@
 Notium is a desktop notes app inspired by Obsidian. Your notes live on your machine in a local
 [Turso](https://turso.tech) database that is the single source of truth for every Markdown
 document and its complete revision history. Notes link to each other with wikilinks or regular
-Markdown links, Notium keeps those links working when notes are renamed or moved, and any note or
-workspace can be exported as plain `.md` files that work in any other editor.
+Markdown links, Notium keeps those links working when notes are renamed or moved, and any note,
+canvas, or workspace can be exported as plain `.md` and JSON Canvas files that work in any other
+editor.
 
 > **Status:** the Rust backend, Tauri commands, and TypeScript SDK described below are
 > implemented and tested. The desktop user interface is in early development.
@@ -27,7 +28,7 @@ workspace can be exported as plain `.md` files that work in any other editor.
   - [Search](#search)
   - [Attachments](#attachments)
   - [Markdown import](#markdown-import)
-  - [Markdown export](#markdown-export)
+  - [Export](#export)
   - [Trash, permanent deletion, and compaction](#trash-permanent-deletion-and-compaction)
 - [IPC API](#ipc-api)
 - [Local data](#local-data)
@@ -65,8 +66,8 @@ workspace can be exported as plain `.md` files that work in any other editor.
 | Canvases | Boards of text cards, notes, attachments, other canvases, links, and groups connected by edges, saved as full revisions like notes. |
 | Search | Finds notes and canvases by title and content in one ranked search that ignores case and accents. |
 | Attachments | Copies files into app storage, references them by ID from Markdown, and keeps them available to the revisions that use them. |
-| Import | Imports a `.md` file as an editable note with an initial revision. |
-| Export | Exports a note or a whole workspace as `.md` files with relative links and copied attachments. |
+| Import | Imports a `.md` file as an editable note and a `.canvas` file as a canvas, each with an initial revision. |
+| Export | Exports a note, a canvas, or a whole workspace as `.md` and `.canvas` files with relative links and copied attachments. |
 | Trash | Recoverable deletion for workspaces, folders, notes, canvases, and attachments, plus permanent deletion and database compaction. |
 
 ## Architecture
@@ -106,11 +107,11 @@ frontend and backend cannot drift apart.
 | `notium-db` | Opens the local Turso database, configures connections, applies versioned migrations, and compacts the file. |
 | `notium-workspaces` | Workspaces and nested folders, including trash visibility and permanent deletion. |
 | `notium-documents` | Notes and their immutable revisions, history queries, and line-based comparison. |
-| `notium-canvases` | Canvases of connected nodes, content validation, immutable revisions, history queries, and the saved viewport. |
+| `notium-canvases` | Canvases of connected nodes, content validation, immutable revisions, history queries, the saved viewport, and JSON Canvas mapping. |
 | `notium-search` | Normalizes and indexes the current text of notes and canvases, and ranks search results. |
 | `notium-links` | Parses and resolves internal links, maintains the link index, preserves links on renames and moves, and rewrites links for export. |
 | `notium-attachments` | Stores attachment files safely, records their metadata, controls access, and recovers from interrupted copies. |
-| `notium-export` | Builds portable Markdown exports of a note or a workspace. |
+| `notium-export` | Builds portable Markdown and JSON Canvas exports of a note, a canvas, or a workspace. |
 | `notium-preferences` | Stores the interface preferences: theme mode, language, IANA time zone, and color palette. |
 | `notium-core` | The application API. Coordinates operations that span several domains in a single transaction. |
 | `notium-desktop` | Tauri app wiring, commands, permissions, and the TypeScript binding exporter. |
@@ -128,6 +129,7 @@ flowchart LR
     core --> preferences[notium-preferences]
     core --> db[notium-db]
     export --> links
+    export --> canvases
     export --> attachments
     export --> workspaces
     links --> documents
@@ -396,6 +398,22 @@ revision shows, including group backgrounds.
 - Attachments shown by any revision of a canvas, including group backgrounds, stay available and
   cannot be permanently deleted, exactly as with notes.
 
+**JSON Canvas files.** Canvases are exported as JSON Canvas 1.0 `.canvas` files (see
+[Export](#export)) and `.canvas` files can be imported into a chosen folder.
+
+- Note, attachment, and canvas nodes become `file` nodes whose path is relative to the export
+  directory, such as `Projects/Plan.md`, `attachments/diagram.png`, or `Ideas.canvas`. A note
+  subpath becomes the `subpath` of the file node, and a group background becomes the relative
+  path of the attachment. Text, link, and group nodes and every edge keep their content.
+- A node whose target is not exported becomes a text node that says it is unavailable, and a
+  group background that is not exported is left out.
+- An import is titled after the file name. A `file` node whose path names an active note from the
+  workspace root becomes a note node with its subpath; any other `file` node becomes a text node
+  that shows the path. A group background such as `attachments/diagram.png` keeps the workspace
+  attachment with that file name, if only one has it.
+- A file that is not valid JSON Canvas, or whose content fails canvas validation, is rejected and
+  nothing is created.
+
 ### Search
 
 One search finds the active notes and canvases of a workspace.
@@ -457,17 +475,20 @@ revision. The note is titled after the file name without its extension, and a le
 mark is removed. Only UTF-8 files with a `.md` extension are accepted. A `.md` file can also be
 attached as a regular file instead.
 
-### Markdown export
+### Export
 
-A single note or an entire workspace can be exported. Notium creates a new directory inside the
-directory you choose, named after the note or workspace (`Research`, then `Research 2`, and so on).
+A single note, a single canvas, or an entire workspace can be exported. Notium creates a new
+directory inside the directory you choose, named after the note, canvas, or workspace (`Research`,
+then `Research 2`, and so on).
 
 ```text
 Research/
 ├── Index.md
 ├── Meeting notes.md
+├── Ideas.canvas
 ├── Projects/
 │   ├── Plan.md
+│   ├── Board.canvas
 │   └── Alpha/
 │       └── Spec.md
 ├── Empty folder/
@@ -476,7 +497,10 @@ Research/
     └── report.pdf
 ```
 
-- A workspace export mirrors the active folder tree, including empty folders.
+- A workspace export mirrors the active folder tree, including empty folders, with every active
+  note and canvas.
+- A canvas export contains the canvas and the notes, attachments, and canvases it shows,
+  including those shown by the exported canvases in turn, all at the top of the export directory.
 - Links between exported notes become relative Markdown paths, such as `../Index.md#goals`.
   Wikilinks become Markdown links that keep their label, so `[[Plan|the plan]]` becomes
   `[the plan](Projects/Plan.md)`.
@@ -529,9 +553,9 @@ All commands are available as typed functions in `@notium/ipc` (for example
 | History | `list_document_revisions`, `get_document_revision`, `compare_document_revisions`, `restore_document_revision` |
 | Links | `get_document_links`, `get_workspace_graph` |
 | Search | `search_workspace` |
-| Canvases | `create_canvas`, `list_canvases`, `get_canvas`, `list_referencing_canvases`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
+| Canvases | `create_canvas`, `import_canvas`, `list_canvases`, `get_canvas`, `list_referencing_canvases`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
 | Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
-| Import and export | `import_markdown`, `export_document`, `export_workspace` |
+| Import and export | `import_markdown`, `export_document`, `export_canvas`, `export_workspace` |
 | Trash and maintenance | `permanently_delete_document`, `permanently_delete_canvas`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |
 | Preferences | `get_preferences`, `update_preferences` |
 
