@@ -9,11 +9,14 @@ import { Placeholder } from "@tiptap/extensions";
 import { Markdown } from "@tiptap/markdown";
 import { StarterKit } from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
+import type { MessageKey } from "@notium/i18n";
+import { slashMenu } from "./slash/extension";
+import type { SlashStore } from "./slash/store";
 
 const lowlight = createLowlight(common);
 
 /** Every extension here has a Markdown form, so saving never drops content. */
-export function editorExtensions(placeholder: string) {
+export function editorExtensions(store: SlashStore, t: (key: MessageKey) => string) {
   return [
     // Underline has no Markdown syntax that other apps understand.
     StarterKit.configure({
@@ -28,8 +31,22 @@ export function editorExtensions(placeholder: string) {
     Image,
     Highlight,
     Typography,
-    Mathematics,
-    Placeholder.configure({ placeholder }),
+    Mathematics.configure({
+      inlineOptions: {
+        onClick: (node, pos) =>
+          store.setState({
+            formula: { kind: "inline", latex: String(node.attrs.latex), pos },
+          }),
+      },
+      blockOptions: {
+        onClick: (node, pos) =>
+          store.setState({
+            formula: { kind: "block", latex: String(node.attrs.latex), pos },
+          }),
+      },
+    }),
+    Placeholder.configure({ placeholder: t("editor.placeholder") }),
+    slashMenu(store, t),
     Markdown,
   ];
 }

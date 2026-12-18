@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@floating-ui/dom": "catalog:",
     "@notium/i18n": "workspace:*",
     "@notium/ipc": "workspace:*",
     "@notium/query": "workspace:*",
@@ -27,6 +28,7 @@
     "@tiptap/pm": "catalog:",
     "@tiptap/react": "catalog:",
     "@tiptap/starter-kit": "catalog:",
+    "@tiptap/suggestion": "catalog:",
     "@usehotkeys/core": "catalog:",
     "@usehotkeys/react": "catalog:",
     "cn": "catalog:",
