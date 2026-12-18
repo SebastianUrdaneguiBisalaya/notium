@@ -102,8 +102,12 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
 /// Returns an error if Tauri cannot initialize or run the app.
 pub fn run() -> tauri::Result<()> {
     let ipc = ipc();
-    tauri::Builder::default()
-        .plugin(tauri_plugin_updater::Builder::new().build())
+    let context = tauri::generate_context!();
+    let mut builder = tauri::Builder::default();
+    if context.config().plugins.0.contains_key("updater") {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .invoke_handler(ipc.invoke_handler())
         .setup(move |app| {
             let app_data_dir = app.path().app_data_dir()?;
@@ -117,5 +121,5 @@ pub fn run() -> tauri::Result<()> {
             ipc.mount_events(app)?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
 }
