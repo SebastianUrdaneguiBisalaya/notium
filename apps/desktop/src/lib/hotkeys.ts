@@ -9,4 +9,11 @@ export const appHotkeys = {
   newCanvas: "mod+alt+n",
   addCanvasCard: "mod+shift+a",
   fitCanvas: "shift+1",
+  canvasText: "t",
+  canvasCard: "c",
+  canvasSquare: "r",
+  canvasCircle: "o",
+  canvasDiamond: "d",
+  canvasArrow: "a",
+  canvasFile: "i",
 } as const;

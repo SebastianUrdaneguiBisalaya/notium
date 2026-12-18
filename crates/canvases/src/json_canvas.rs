@@ -10,6 +10,7 @@ use super::{
     CanvasContent,
     content::{
         BackgroundStyle, CanvasColor, CanvasEdge, CanvasNode, EdgeEnd, NodeContent, NodeSide,
+        ShapeKind,
     },
     references::CanvasTarget,
 };
@@ -52,6 +53,9 @@ struct JsonNode {
 enum JsonNodeKind {
     Text {
         text: String,
+        /// What Notium draws instead of a card. Other apps ignore it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        notium: Option<Element>,
     },
     File {
         file: String,
@@ -69,6 +73,19 @@ enum JsonNodeKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         background_style: Option<BackgroundStyle>,
     },
+}
+
+/// A Notium element that JSON Canvas has no node type for.
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum Element {
+    FreeText,
+    Shape { shape: ShapeKind },
+    Arrow { reverse_x: bool, reverse_y: bool },
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -107,7 +124,23 @@ impl JsonCanvas {
             .iter()
             .map(|node| {
                 let kind = match &node.content {
-                    NodeContent::Text { text } => JsonNodeKind::Text { text: text.clone() },
+                    NodeContent::Text { text } => text_node(text.clone(), None),
+                    NodeContent::FreeText { text } => {
+                        text_node(text.clone(), Some(Element::FreeText))
+                    }
+                    NodeContent::Shape { shape } => {
+                        text_node(String::new(), Some(Element::Shape { shape: *shape }))
+                    }
+                    NodeContent::Arrow {
+                        reverse_x,
+                        reverse_y,
+                    } => text_node(
+                        String::new(),
+                        Some(Element::Arrow {
+                            reverse_x: *reverse_x,
+                            reverse_y: *reverse_y,
+                        }),
+                    ),
                     NodeContent::Note { note_id, subpath } => file_node(
                         path(&CanvasTarget::Note(note_id.clone())),
                         subpath.clone(),
@@ -207,7 +240,18 @@ impl JsonCanvas {
             .into_iter()
             .map(|node| {
                 let content = match node.kind {
-                    JsonNodeKind::Text { text } => NodeContent::Text { text },
+                    JsonNodeKind::Text { text, notium } => match notium {
+                        None => NodeContent::Text { text },
+                        Some(Element::FreeText) => NodeContent::FreeText { text },
+                        Some(Element::Shape { shape }) => NodeContent::Shape { shape },
+                        Some(Element::Arrow {
+                            reverse_x,
+                            reverse_y,
+                        }) => NodeContent::Arrow {
+                            reverse_x,
+                            reverse_y,
+                        },
+                    },
                     JsonNodeKind::File { file, subpath } => match target(&file) {
                         Some(CanvasTarget::Note(note_id)) => NodeContent::Note {
                             note_id,
@@ -276,10 +320,12 @@ impl JsonCanvas {
 fn file_node(file: Option<String>, subpath: Option<String>, missing: &str) -> JsonNodeKind {
     match file {
         Some(file) => JsonNodeKind::File { file, subpath },
-        None => JsonNodeKind::Text {
-            text: missing.to_owned(),
-        },
+        None => text_node(missing.to_owned(), None),
     }
+}
+
+fn text_node(text: String, notium: Option<Element>) -> JsonNodeKind {
+    JsonNodeKind::Text { text, notium }
 }
 
 #[cfg(test)]
@@ -473,5 +519,45 @@ mod tests {
         ] {
             assert!(JsonCanvas::parse(invalid).is_err(), "{invalid}");
         }
+    }
+
+    #[test]
+    fn drawn_elements_survive_a_round_trip_as_text_nodes() {
+        let elements = [
+            NodeContent::FreeText {
+                text: "Idea".to_owned(),
+            },
+            NodeContent::Shape {
+                shape: ShapeKind::Diamond,
+            },
+            NodeContent::Arrow {
+                reverse_x: true,
+                reverse_y: false,
+            },
+        ];
+        let content = CanvasContent {
+            nodes: elements
+                .into_iter()
+                .enumerate()
+                .map(|(index, content)| CanvasNode {
+                    id: index.to_string(),
+                    x: 0,
+                    y: 0,
+                    width: 20,
+                    height: 20,
+                    color: None,
+                    content,
+                })
+                .collect(),
+            edges: Vec::new(),
+        };
+
+        let json = JsonCanvas::from_content(&content, |_| None)
+            .to_json()
+            .expect("canvas should serialize");
+
+        assert_eq!(json.matches(r#""type": "text""#).count(), 3);
+        let parsed = JsonCanvas::parse(&json).expect("canvas should parse");
+        assert_eq!(parsed.into_content(|_| None), content);
     }
 }

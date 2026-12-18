@@ -61,7 +61,12 @@ import type { CardEdge, CardNode } from "../content";
 import { CanvasWorkspace, libraryDragType } from "../context";
 import { useCanvasEditing } from "../editing";
 import { useCanvasAutosave } from "../use-canvas-autosave";
+import { ArrowOverlay } from "./arrow-overlay";
+import type { Point } from "./arrow-overlay";
+import { CanvasToolbar } from "./canvas-toolbar";
+import type { CanvasTool } from "./canvas-toolbar";
 import { CardNodeView } from "./card-node";
+import { arrowPadding } from "./figures";
 import { ItemPicker } from "./item-picker";
 import { TextDialog } from "./text-dialog";
 import "@xyflow/react/dist/style.css";
@@ -80,6 +85,9 @@ const sizes = {
   attachment: [320, 240],
   link: [280, 60],
   group: [480, 320],
+  freeText: [240, 60],
+  shape: [160, 160],
+  arrow: [180, 20],
 } as const;
 
 type CardContent = CardNode["data"]["content"];
@@ -129,6 +137,8 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
   const carried = useRef(new Map<string, { x: number; y: number }>());
   const edit = useCanvasEditing((state) => state.edit);
   const board = useRef<HTMLDivElement>(null);
+  const pointer = useRef<Point | null>(null);
+  const [drawing, setDrawing] = useState(false);
   const { workspaceId, id: canvasId } = canvas.summary;
   const content = useMemo(() => fromFlow(nodes, edges), [nodes, edges]);
   useCanvasAutosave(workspaceId, canvasId, content);
@@ -273,15 +283,76 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
     );
   }
 
-  function addCardAtCenter(): void {
+  /** Where an element goes to be centered on the pointer, or else on the canvas. */
+  function spot(type: CardContent["type"]): Point | undefined {
     const area = board.current?.getBoundingClientRect();
-    if (!area) return;
-    addCard({ x: area.x + area.width / 2 - 120, y: area.y + area.height / 2 - 60 });
+    if (!area) return undefined;
+    const at = pointer.current ?? {
+      x: area.x + area.width / 2,
+      y: area.y + area.height / 2,
+    };
+    const [width, height] = sizes[type];
+    const zoom = flow.getZoom();
+    return { x: at.x - (width * zoom) / 2, y: at.y - (height * zoom) / 2 };
   }
 
-  useHotkeys(appHotkeys.addCanvasCard, addCardAtCenter, {
-    label: t("shortcuts.addCanvasCard"),
-  });
+  function place(card: CardContent): string | undefined {
+    const screen = spot(card.type);
+    return screen && add(card, screen);
+  }
+
+  function pick(tool: CanvasTool): void {
+    setDrawing(tool === "arrow" && !drawing);
+    if (tool === "text" || tool === "card") {
+      const type = tool === "text" ? "freeText" : "text";
+      const id = place({ type, text: "" });
+      if (id) edit(id);
+    } else if (tool === "file") {
+      const screen = spot("attachment");
+      if (screen) pickFileCard(screen);
+    } else if (tool !== "arrow") {
+      place({ type: "shape", shape: tool });
+    }
+  }
+
+  function drawArrow(from: Point, to: Point): void {
+    setDrawing(false);
+    const start = flow.screenToFlowPosition(from);
+    let end = flow.screenToFlowPosition(to);
+    // A click without a drag still leaves an arrow, pointing right.
+    if (Math.hypot(end.x - start.x, end.y - start.y) < 8) {
+      end = { x: start.x + 160, y: start.y };
+    }
+    const node: CardNode = {
+      id: crypto.randomUUID(),
+      type: "card",
+      position: {
+        x: Math.min(start.x, end.x) - arrowPadding,
+        y: Math.min(start.y, end.y) - arrowPadding,
+      },
+      width: Math.abs(end.x - start.x) + arrowPadding * 2,
+      height: Math.abs(end.y - start.y) + arrowPadding * 2,
+      data: {
+        content: { type: "arrow", reverseX: end.x < start.x, reverseY: end.y < start.y },
+        color: null,
+      },
+    };
+    setNodes((current) => [...current, node]);
+  }
+
+  // Single letters must not add elements behind an open dialog or menu.
+  const enabled = () =>
+    dialog === null && !document.querySelector('[role="dialog"], [role="menu"]');
+  const option = (tool: CanvasTool) => ({ label: t(`canvas.${tool}`), enabled });
+  useHotkeys(appHotkeys.addCanvasCard, () => pick("card"), { enabled });
+  useHotkeys(appHotkeys.canvasText, () => pick("text"), option("text"));
+  useHotkeys(appHotkeys.canvasCard, () => pick("card"), option("card"));
+  useHotkeys(appHotkeys.canvasSquare, () => pick("rectangle"), option("rectangle"));
+  useHotkeys(appHotkeys.canvasCircle, () => pick("ellipse"), option("ellipse"));
+  useHotkeys(appHotkeys.canvasDiamond, () => pick("diamond"), option("diamond"));
+  useHotkeys(appHotkeys.canvasArrow, () => pick("arrow"), option("arrow"));
+  useHotkeys(appHotkeys.canvasFile, () => pick("file"), option("file"));
+  useHotkeys("escape", () => setDrawing(false), { enabled: drawing });
   useHotkeys(appHotkeys.fitCanvas, () => void flow.fitView(), {
     label: t("shortcuts.fitCanvas"),
   });
@@ -338,7 +409,16 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
   return (
     <ContextMenu>
       <ContextMenuTrigger
-        render={<div ref={board} className="size-full" />}
+        render={<div ref={board} className="relative size-full" />}
+        onPointerMove={(event) => {
+          // Over the toolbar, new elements go to the middle instead.
+          const toolbar =
+            event.target instanceof Element && event.target.closest('[role="toolbar"]');
+          pointer.current = toolbar ? null : { x: event.clientX, y: event.clientY };
+        }}
+        onPointerLeave={() => {
+          pointer.current = null;
+        }}
         onDragOver={(event) => {
           const { types } = event.dataTransfer;
           if (types.includes(libraryDragType) || types.includes("Files")) {
@@ -394,6 +474,8 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
           <Background size={1.5} />
           <Controls showInteractive={false} />
         </ReactFlow>
+        {drawing && <ArrowOverlay onDraw={drawArrow} />}
+        <CanvasToolbar drawing={drawing} onPick={pick} />
         {nodes.length === 0 && (
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
             {t("canvas.emptyHint")}
@@ -444,6 +526,12 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
               {t("canvas.fitView")}
             </ContextMenuItem>
           </>
+        )}
+        {targetNode?.data.content.type === "freeText" && (
+          <ContextMenuItem onClick={() => edit(targetNode.id)}>
+            <PencilIcon />
+            {t("canvas.editCard")}
+          </ContextMenuItem>
         )}
         {targetNode?.data.content.type === "text" && (
           <>
