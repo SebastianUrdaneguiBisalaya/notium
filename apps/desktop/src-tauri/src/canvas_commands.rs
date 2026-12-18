@@ -1,7 +1,7 @@
 use notium_core::{
     Database,
     canvases::{
-        self, Canvas, CanvasContent, CanvasError, CanvasSummary, Viewport,
+        self, Canvas, CanvasContent, CanvasError, CanvasSummary, CanvasTarget, Viewport,
         history::{self, CanvasRevision, CanvasRevisionSummary},
         saving::{CanvasDraft, CanvasSaveOutcome, CanvasSaveQueue, CanvasSaveTarget},
     },
@@ -43,6 +43,15 @@ pub async fn get_canvas(
     canvas_id: String,
 ) -> Result<Canvas, CanvasError> {
     canvases::get(&database, &workspace_id, &canvas_id).await
+}
+
+#[tauri::command]
+pub async fn list_referencing_canvases(
+    database: State<'_, Database>,
+    workspace_id: String,
+    target: CanvasTarget,
+) -> Result<Vec<CanvasSummary>, CanvasError> {
+    canvases::referencing(&database, &workspace_id, &target).await
 }
 
 #[tauri::command]

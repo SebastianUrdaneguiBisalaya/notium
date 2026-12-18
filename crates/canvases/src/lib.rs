@@ -2,6 +2,7 @@
 
 pub mod content;
 pub mod history;
+pub mod references;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -79,6 +80,9 @@ pub struct Canvas {
     pub content: CanvasContent,
     /// The last saved viewport, if any.
     pub viewport: Option<Viewport>,
+    /// Nodes whose referenced note, attachment, or canvas is missing or not
+    /// active in the workspace, in node ID order.
+    pub unavailable_node_ids: Vec<String>,
 }
 
 /// A failure from a canvas operation.
@@ -240,9 +244,14 @@ pub async fn read_active(
         (Some(x), Some(y), Some(zoom_percent)) => Some(Viewport { x, y, zoom_percent }),
         _ => None,
     };
+    let summary = CanvasSummary::from_row(&row)?;
+    let content = parse_content(&row.get::<String>(8)?)?;
+    drop(rows);
     Ok(Canvas {
-        summary: CanvasSummary::from_row(&row)?,
-        content: parse_content(&row.get::<String>(8)?)?,
+        unavailable_node_ids: references::unavailable_nodes(connection, workspace_id, canvas_id)
+            .await?,
+        summary,
+        content,
         viewport,
     })
 }
@@ -406,7 +415,8 @@ pub async fn ids(
     Ok(ids)
 }
 
-/// Permanently deletes canvases, all of their revisions, and their search entries.
+/// Permanently deletes canvases, all of their revisions, and their search and
+/// reference index entries.
 ///
 /// # Errors
 ///
@@ -418,6 +428,7 @@ pub async fn purge(
 ) -> turso::Result<()> {
     notium_search::remove(transaction, SearchItemKind::Canvas, canvas_ids).await?;
     for canvas_id in canvas_ids {
+        references::remove(transaction, canvas_id).await?;
         transaction
             .execute(
                 "DELETE FROM canvas_revisions WHERE canvas_id = ?1
@@ -530,7 +541,8 @@ async fn insert_revision(
             params![canvas_id, revision, title, content.json.as_str()],
         )
         .await?;
-    index(connection, canvas_id, title, content.content).await
+    index(connection, canvas_id, title, content.content).await?;
+    references::replace(connection, canvas_id, content.content).await
 }
 
 /// Indexes a canvas title, text cards, group labels, and edge labels for search.
@@ -565,6 +577,27 @@ async fn index(
 ///
 /// Returns an error if stored content cannot be read or storage fails.
 pub async fn reindex(connection: &Connection) -> turso::Result<()> {
+    for (id, title, content) in current_revisions(connection).await? {
+        index(connection, &id, &title, &content).await?;
+    }
+    Ok(())
+}
+
+/// Indexes the references in the current revision of every canvas.
+///
+/// # Errors
+///
+/// Returns an error if stored content cannot be read or storage fails.
+pub async fn backfill_references(connection: &Connection) -> turso::Result<()> {
+    for (id, _, content) in current_revisions(connection).await? {
+        references::replace(connection, &id, &content).await?;
+    }
+    Ok(())
+}
+
+async fn current_revisions(
+    connection: &Connection,
+) -> turso::Result<Vec<(String, String, CanvasContent)>> {
     let canvases = {
         let mut rows = connection
             .query(
@@ -583,13 +616,17 @@ pub async fn reindex(connection: &Connection) -> turso::Result<()> {
         }
         canvases
     };
-    for (id, title, json) in canvases {
-        let content = content::parse(&json).map_err(|error| {
-            turso::Error::ConversionFailure(format!("Stored canvas content is invalid: {error}"))
-        })?;
-        index(connection, &id, &title, &content).await?;
-    }
-    Ok(())
+    canvases
+        .into_iter()
+        .map(|(id, title, json)| {
+            let content = content::parse(&json).map_err(|error| {
+                turso::Error::ConversionFailure(format!(
+                    "Stored canvas content is invalid: {error}"
+                ))
+            })?;
+            Ok((id, title, content))
+        })
+        .collect()
 }
 
 async fn require_active_location(

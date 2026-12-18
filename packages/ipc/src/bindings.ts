@@ -33,6 +33,7 @@ export const commands = {
 	createCanvas: (workspaceId: string, folderId: string | null, title: string, content: CanvasContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("create_canvas", { workspaceId, folderId, title, content }, options),
 	listCanvases: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSummary_Serialize[]>("list_canvases", { workspaceId, view }, options),
 	getCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("get_canvas", { workspaceId, canvasId }, options),
+	listReferencingCanvases: (workspaceId: string, target: CanvasTarget, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSummary_Serialize[]>("list_referencing_canvases", { workspaceId, target }, options),
 	saveCanvas: (workspaceId: string, canvasId: string, expectedRevision: number, title: string, content: CanvasContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("save_canvas", { workspaceId, canvasId, expectedRevision, title, content }, options),
 	moveCanvas: (workspaceId: string, canvasId: string, folderId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_canvas", { workspaceId, canvasId, folderId }, options),
 	deleteCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_canvas", { workspaceId, canvasId }, options),
@@ -112,7 +113,7 @@ export type AttachmentError =
 { code: "attachmentNotFound" } |
 /**  The attachment must be in the trash before it can be permanently deleted. */
 { code: "notInTrash" } |
-/**  A revision of a remaining note still references the attachment. */
+/**  A revision of a remaining note or canvas still references the attachment. */
 { code: "inUse" } |
 /**  The source is not a readable file. */
 { code: "sourceUnavailable"; detail: string } |
@@ -457,6 +458,15 @@ export type CanvasSummary_Serialize = {
 	deletedAt: string | null,
 };
 
+/**  An item that a canvas node can reference. */
+export type CanvasTarget =
+/**  A note, by ID. */
+{ kind: "note"; id: string } |
+/**  An attachment, by ID, shown in a node or as a group background. */
+{ kind: "attachment"; id: string } |
+/**  Another canvas, by ID. */
+{ kind: "canvas"; id: string };
+
 /**  The current canvas metadata, content, and last viewport. */
 export type Canvas_Deserialize = {
 	/**  Metadata for the current revision and location. */
@@ -465,6 +475,11 @@ export type Canvas_Deserialize = {
 	content: CanvasContent_Deserialize,
 	/**  The last saved viewport, if any. */
 	viewport?: Viewport | null,
+	/**
+	 *  Nodes whose referenced note, attachment, or canvas is missing or not
+	 *  active in the workspace, in node ID order.
+	 */
+	unavailableNodeIds: string[],
 };
 
 /**  The current canvas metadata, content, and last viewport. */
@@ -475,6 +490,11 @@ export type Canvas_Serialize = {
 	content: CanvasContent_Serialize,
 	/**  The last saved viewport, if any. */
 	viewport: Viewport | null,
+	/**
+	 *  Nodes whose referenced note, attachment, or canvas is missing or not
+	 *  active in the workspace, in node ID order.
+	 */
+	unavailableNodeIds: string[],
 };
 
 /**  The current document metadata and full Markdown content. */

@@ -44,6 +44,9 @@ pub async fn initialize(app_data_dir: &Path) -> io::Result<Database> {
             notium_documents::reindex(transaction).await?;
             notium_canvases::reindex(transaction).await?;
         }
+        if version == 10 {
+            notium_canvases::backfill_references(transaction).await?;
+        }
         Ok(())
     })
     .await

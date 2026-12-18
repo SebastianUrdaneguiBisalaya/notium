@@ -57,6 +57,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         create_canvas,
         list_canvases,
         get_canvas,
+        list_referencing_canvases,
         save_canvas,
         move_canvas,
         delete_canvas,

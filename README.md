@@ -234,6 +234,8 @@ erDiagram
 - A **canvas** works the same way: `canvases` stores its location, revision pointer, deletion
   state, and last viewport, and each **canvas revision** stores the title and the nodes and edges
   as JSON.
+- The **canvas reference index** (`canvas_references`) records which note, attachment, or canvas
+  each node of a canvas's current revision shows. It is derived data as well.
 - The **search index** (`search_entries`) holds normalized copies of the current title and text
   of every note and canvas. Like the link index, it is derived data.
 - The **link index** (`document_links`) is derived data: it can always be rebuilt from the current
@@ -383,6 +385,17 @@ A canvas is a board of nodes connected by edges, like Obsidian Canvas. Its model
 - The viewport (pan and zoom from 1% to 10,000%) is saved separately and does not create
   revisions.
 
+**References.** Notium indexes the note, attachment, or canvas that each node of the current
+revision shows, including group backgrounds.
+
+- For any note, attachment, or canvas, Notium lists the active canvases that show it.
+- Reading a canvas also returns the IDs of nodes whose target is unavailable: a note or canvas
+  that is missing, in the trash, hidden, or in another workspace, or an attachment that no longer
+  exists. The canvas itself still opens.
+- Nodes refer to notes and canvases by ID, so renaming or moving them never changes a canvas.
+- Attachments shown by any revision of a canvas, including group backgrounds, stay available and
+  cannot be permanently deleted, exactly as with notes.
+
 ### Search
 
 One search finds the active notes and canvases of a workspace.
@@ -435,7 +448,7 @@ flowchart TD
 - At startup, Notium removes leftover staging files and any stored file that has no metadata.
 - Attachments can be deleted to the trash and restored. Deleting never removes the file.
 - An active attachment can always be opened. A deleted attachment can still be opened while a
-  revision of a note in its workspace references it, so old versions of notes keep working.
+  revision of a note or canvas in its workspace references it, so old versions keep working.
 
 ### Markdown import
 
@@ -494,7 +507,7 @@ Only items already in the trash can be permanently deleted. Active items are rej
 | Canvas | The canvas and all of its revisions. |
 | Folder | The folder, its subfolders, and all of their notes and canvases. |
 | Workspace | Every folder, note, canvas, revision, link, and attachment in the workspace, including attachment files. |
-| Attachment | Its metadata and its file. It is refused while a revision of a remaining note references it. |
+| Attachment | Its metadata and its file. It is refused while a revision of a remaining note or canvas references it. |
 
 Each permanent deletion runs in a single transaction, and attachment files are removed only after
 it commits. Deleted rows leave free space that the database reuses, but the file only shrinks
@@ -516,7 +529,7 @@ All commands are available as typed functions in `@notium/ipc` (for example
 | History | `list_document_revisions`, `get_document_revision`, `compare_document_revisions`, `restore_document_revision` |
 | Links | `get_document_links`, `get_workspace_graph` |
 | Search | `search_workspace` |
-| Canvases | `create_canvas`, `list_canvases`, `get_canvas`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
+| Canvases | `create_canvas`, `list_canvases`, `get_canvas`, `list_referencing_canvases`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
 | Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
 | Import and export | `import_markdown`, `export_document`, `export_workspace` |
 | Trash and maintenance | `permanently_delete_document`, `permanently_delete_canvas`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |
