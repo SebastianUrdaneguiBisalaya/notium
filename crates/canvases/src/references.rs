@@ -53,7 +53,12 @@ pub fn targets(content: &CanvasContent) -> Vec<(&str, CanvasTarget)> {
                     background: Some(attachment_id),
                     ..
                 } => CanvasTarget::Attachment(attachment_id.clone()),
-                NodeContent::Text { .. } | NodeContent::Link { .. } | NodeContent::Group { .. } => {
+                NodeContent::Text { .. }
+                | NodeContent::Link { .. }
+                | NodeContent::Group { .. }
+                | NodeContent::FreeText { .. }
+                | NodeContent::Shape { .. }
+                | NodeContent::Arrow { .. } => {
                     return None;
                 }
             };

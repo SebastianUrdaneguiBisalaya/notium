@@ -14,10 +14,11 @@ import {
   NoteCard,
   Unavailable,
 } from "./card-content";
+import { ArrowFigure, ShapeFigure } from "./figures";
 
 const sides = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
-export function CardNodeView({ id, data, selected }: NodeProps<CardNode>) {
+export function CardNodeView({ id, data, selected, width, height }: NodeProps<CardNode>) {
   const t = useTranslation();
   const flow = useReactFlow<CardNode>();
   const editing = useCanvasEditing((state) => state.cardId === id);
@@ -27,25 +28,49 @@ export function CardNodeView({ id, data, selected }: NodeProps<CardNode>) {
   const focus = useCallback((field: HTMLTextAreaElement | null) => field?.focus(), []);
 
   const group = content.type === "group";
+  const arrow = content.type === "arrow";
+  const freeText = content.type === "freeText";
+  // Cards have a box around them; drawn elements only show themselves.
+  const drawn = arrow || freeText || content.type === "shape";
 
   return (
     <div
       className={cn(
-        "relative size-full rounded-xl border-2 text-sm text-card-foreground",
-        group ? "border-dashed" : "bg-card shadow-sm",
+        "relative size-full text-sm text-card-foreground",
+        !drawn && "rounded-xl border-2",
+        !drawn && (group ? "border-dashed" : "bg-card shadow-sm"),
       )}
-      style={{
-        borderColor: color,
-        backgroundColor:
-          color &&
-          `color-mix(in oklab, ${color} 10%, ${group ? "transparent" : "var(--card)"})`,
-      }}
-      onDoubleClick={() => content.type === "text" && edit(id)}
+      style={
+        drawn
+          ? { color }
+          : {
+              borderColor: color,
+              backgroundColor:
+                color &&
+                `color-mix(in oklab, ${color} 10%, ${group ? "transparent" : "var(--card)"})`,
+            }
+      }
+      onDoubleClick={() => (content.type === "text" || freeText) && edit(id)}
     >
-      <NodeResizer isVisible={selected} minWidth={120} minHeight={60} />
-      {sides.map((side) => (
-        <Handle key={side} id={side} type="source" position={side} />
-      ))}
+      <NodeResizer
+        isVisible={selected}
+        minWidth={drawn ? 20 : 120}
+        minHeight={drawn ? 20 : 60}
+      />
+      {!arrow &&
+        !freeText &&
+        sides.map((side) => (
+          <Handle key={side} id={side} type="source" position={side} />
+        ))}
+      {content.type === "shape" && <ShapeFigure shape={content.shape} color={color} />}
+      {content.type === "arrow" && (
+        <ArrowFigure
+          width={width ?? 0}
+          height={height ?? 0}
+          reverseX={content.reverseX}
+          reverseY={content.reverseY}
+        />
+      )}
       {data.unavailable && <Unavailable />}
       {content.type === "note" && <NoteCard noteId={content.noteId} />}
       {content.type === "canvas" && <CanvasCard canvasId={content.canvasId} />}
@@ -58,20 +83,26 @@ export function CardNodeView({ id, data, selected }: NodeProps<CardNode>) {
           {content.label}
         </span>
       )}
-      {content.type === "text" &&
+      {(content.type === "text" || content.type === "freeText") &&
         (editing ? (
           <Textarea
             ref={focus}
             aria-label={t("canvas.cardText")}
             className="nodrag nowheel size-full resize-none rounded-xl border-0 bg-transparent dark:bg-transparent"
             defaultValue={content.text}
-            onBlur={() => edit(null)}
+            onBlur={(event) => {
+              edit(null);
+              // Text with nothing written would be invisible on the canvas.
+              if (freeText && !event.currentTarget.value.trim()) {
+                void flow.deleteElements({ nodes: [{ id }] });
+              }
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape") event.currentTarget.blur();
             }}
             onChange={(event) =>
               flow.updateNodeData(id, {
-                content: { type: "text", text: event.target.value },
+                content: { type: content.type, text: event.target.value },
               })
             }
           />

@@ -938,7 +938,25 @@ label?: string | null;
 /**  An attachment shown as the group background. */
 background?: string | null;
 /**  How the background fills the group. Requires a background. */
-backgroundStyle?: BackgroundStyle | null };
+backgroundStyle?: BackgroundStyle | null } |
+/**  Text written straight on the canvas, without a card around it. */
+{ type: "freeText";
+/**  The written text. */
+text: string } |
+/**  An outlined figure. */
+{ type: "shape";
+/**  The figure to draw. */
+shape: ShapeKind } |
+/**
+ *  An arrow across the node, not attached to other nodes.
+ *
+ *  It points from the top left to the bottom right unless reversed.
+ */
+{ type: "arrow";
+/**  The arrow starts on the right and points left. */
+reverseX: boolean;
+/**  The arrow starts at the bottom and points up. */
+reverseY: boolean };
 
 /**  What a canvas node shows. */
 export type NodeContent_Serialize =
@@ -971,7 +989,25 @@ label: string | null;
 /**  An attachment shown as the group background. */
 background: string | null;
 /**  How the background fills the group. Requires a background. */
-backgroundStyle: BackgroundStyle | null };
+backgroundStyle: BackgroundStyle | null } |
+/**  Text written straight on the canvas, without a card around it. */
+{ type: "freeText";
+/**  The written text. */
+text: string } |
+/**  An outlined figure. */
+{ type: "shape";
+/**  The figure to draw. */
+shape: ShapeKind } |
+/**
+ *  An arrow across the node, not attached to other nodes.
+ *
+ *  It points from the top left to the bottom right unless reversed.
+ */
+{ type: "arrow";
+/**  The arrow starts on the right and points left. */
+reverseX: boolean;
+/**  The arrow starts at the bottom and points up. */
+reverseY: boolean };
 
 /**  A side of a node where an edge connects. */
 export type NodeSide =
@@ -1175,6 +1211,15 @@ export type SearchResult_Serialize = {
 	/**  The parts that contain at least one query word, title first. */
 	matches: SearchPart[],
 };
+
+/**  The figure of a shape node. */
+export type ShapeKind =
+/**  A rectangle or square. */
+"rectangle" |
+/**  An ellipse or circle. */
+"ellipse" |
+/**  A rhombus. */
+"diamond";
 
 /**  How the interface chooses between light and dark colors. */
 export type ThemeMode =

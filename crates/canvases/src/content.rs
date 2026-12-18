@@ -96,6 +96,37 @@ pub enum NodeContent {
         /// How the background fills the group. Requires a background.
         background_style: Option<BackgroundStyle>,
     },
+    /// Text written straight on the canvas, without a card around it.
+    FreeText {
+        /// The written text.
+        text: String,
+    },
+    /// An outlined figure.
+    Shape {
+        /// The figure to draw.
+        shape: ShapeKind,
+    },
+    /// An arrow across the node, not attached to other nodes.
+    ///
+    /// It points from the top left to the bottom right unless reversed.
+    Arrow {
+        /// The arrow starts on the right and points left.
+        reverse_x: bool,
+        /// The arrow starts at the bottom and points up.
+        reverse_y: bool,
+    },
+}
+
+/// The figure of a shape node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ShapeKind {
+    /// A rectangle or square.
+    Rectangle,
+    /// An ellipse or circle.
+    Ellipse,
+    /// A rhombus.
+    Diamond,
 }
 
 /// How a group background image fills the group.
@@ -242,7 +273,10 @@ pub fn parse(json: &str) -> serde_json::Result<CanvasContent> {
 
 fn validate_node_content(node: &CanvasNode, canvas_id: Option<&str>) -> Result<(), String> {
     match &node.content {
-        NodeContent::Text { .. } => {}
+        NodeContent::Text { .. }
+        | NodeContent::FreeText { .. }
+        | NodeContent::Shape { .. }
+        | NodeContent::Arrow { .. } => {}
         NodeContent::Note { note_id, subpath } => {
             require_id(note_id, "Note ID")?;
             if subpath
