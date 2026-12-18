@@ -7,7 +7,7 @@ import {
   SearchIcon,
   SettingsIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { cloneElement, useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { Workspace_Serialize } from "@notium/ipc";
 import { documentsQueryOptions, useQuery, workspacesQueryOptions } from "@notium/query";
@@ -48,29 +48,30 @@ interface IconActionProps {
   icon: "plus" | "edit" | "settings" | "help";
   onClick(): void;
   disabled?: boolean;
+  tooltip?: boolean;
 }
 
-function IconAction({ label, icon, onClick, disabled }: IconActionProps) {
+function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActionProps) {
   const Icon = {
     plus: PlusIcon,
     edit: PencilIcon,
     settings: SettingsIcon,
     help: CircleHelpIcon,
   }[icon];
+  const button = (
+    <Button
+      type="button"
+      size="icon-sm"
+      variant="ghost"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+    />
+  );
+  if (!tooltip) return cloneElement(button, undefined, <Icon />);
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={label}
-            onClick={onClick}
-            disabled={disabled}
-          />
-        }
-      >
+      <TooltipTrigger render={button}>
         <Icon />
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
@@ -94,11 +95,13 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
         <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
           <IconAction
             label={t("library.editWorkspace")}
+            tooltip={false}
             icon="edit"
             onClick={() => setEditing(true)}
           />
           <IconAction
             label={t("library.createDocument")}
+            tooltip={false}
             icon="plus"
             onClick={() => create.createDocument(workspace.id)}
             disabled={create.isPending}
