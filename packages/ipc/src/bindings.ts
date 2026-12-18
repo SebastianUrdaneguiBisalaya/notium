@@ -36,6 +36,7 @@ export const commands = {
 	getCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("get_canvas", { workspaceId, canvasId }, options),
 	listReferencingCanvases: (workspaceId: string, target: CanvasTarget, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSummary_Serialize[]>("list_referencing_canvases", { workspaceId, target }, options),
 	saveCanvas: (workspaceId: string, canvasId: string, expectedRevision: number, title: string, content: CanvasContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("save_canvas", { workspaceId, canvasId, expectedRevision, title, content }, options),
+	convertCanvasCard: (workspaceId: string, canvasId: string, nodeId: string, expectedRevision: number, title: string, options?: InvokeOptions) => __TAURI_INVOKE<CardConversion_Serialize>("convert_canvas_card", { workspaceId, canvasId, nodeId, expectedRevision, title }, options),
 	moveCanvas: (workspaceId: string, canvasId: string, folderId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_canvas", { workspaceId, canvasId, folderId }, options),
 	deleteCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_canvas", { workspaceId, canvasId }, options),
 	restoreCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_canvas", { workspaceId, canvasId }, options),
@@ -45,7 +46,8 @@ export const commands = {
 	listCanvasRevisions: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<CanvasRevisionSummary[]>("list_canvas_revisions", { workspaceId, canvasId }, options),
 	getCanvasRevision: (workspaceId: string, canvasId: string, revision: number, options?: InvokeOptions) => __TAURI_INVOKE<CanvasRevision_Serialize>("get_canvas_revision", { workspaceId, canvasId, revision }, options),
 	restoreCanvasRevision: (workspaceId: string, canvasId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("restore_canvas_revision", { workspaceId, canvasId, sourceRevision, expectedRevision }, options),
-	getDocumentLinks: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<DocumentLinks_Serialize>("get_document_links", { workspaceId, documentId }, options),
+	getDocumentLinks: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<ItemLinks_Serialize>("get_document_links", { workspaceId, documentId }, options),
+	getCanvasLinks: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<ItemLinks_Serialize>("get_canvas_links", { workspaceId, canvasId }, options),
 	getWorkspaceGraph: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceGraph_Serialize>("get_workspace_graph", { workspaceId }, options),
 	searchWorkspace: (workspaceId: string, query: string, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<SearchResult_Serialize[]>("search_workspace", { workspaceId, query, limit }, options),
 	attachFile: (workspaceId: string, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize>("attach_file", { workspaceId, sourcePath }, options),
@@ -314,6 +316,8 @@ export type CanvasError =
 { code: "locationUnavailable" } |
 /**  The canvas was revised since the caller loaded it. */
 { code: "revisionConflict"; detail: number } |
+/**  The node is missing from the canvas or is not a text card. */
+{ code: "cardNotFound" } |
 /**  The revision number can no longer be incremented. */
 { code: "revisionLimitReached" } |
 /**  The canvas must be in the trash before it can be permanently deleted. */
@@ -504,6 +508,25 @@ export type Canvas_Serialize = {
 	unavailableNodeIds: string[],
 };
 
+/**  The note created from a text card and the canvas that now shows it. */
+export type CardConversion = CardConversion_Serialize | CardConversion_Deserialize;
+
+/**  The note created from a text card and the canvas that now shows it. */
+export type CardConversion_Deserialize = {
+	/**  The canvas, whose new revision shows the note in place of the card. */
+	canvas: Canvas_Deserialize,
+	/**  The note created with the card's text. */
+	document: Document_Deserialize,
+};
+
+/**  The note created from a text card and the canvas that now shows it. */
+export type CardConversion_Serialize = {
+	/**  The canvas, whose new revision shows the note in place of the card. */
+	canvas: Canvas_Serialize,
+	/**  The note created with the card's text. */
+	document: Document_Serialize,
+};
+
 /**  The current document metadata and full Markdown content. */
 export type Document = Document_Serialize | Document_Deserialize;
 
@@ -545,56 +568,6 @@ export type DocumentError =
 { code: "saveInterrupted" } |
 /**  Turso could not complete the operation. */
 { code: "database"; detail: string };
-
-/**  An individual internal link in the current Markdown of a note. */
-export type DocumentLink = DocumentLink_Serialize | DocumentLink_Deserialize;
-
-/**  An individual internal link in the current Markdown of a note. */
-export type DocumentLink_Deserialize = {
-	/**  The note containing the link. */
-	sourceId: string,
-	/**  The destination note, when the link resolves uniquely. */
-	targetId?: string | null,
-	/**  The link destination as parsed from the source Markdown. */
-	destination: string,
-	/**  Whether the source uses wikilink syntax. */
-	wikilink: boolean,
-	/**  Resolution status in the active workspace. */
-	status: LinkStatus,
-};
-
-/**  An individual internal link in the current Markdown of a note. */
-export type DocumentLink_Serialize = {
-	/**  The note containing the link. */
-	sourceId: string,
-	/**  The destination note, when the link resolves uniquely. */
-	targetId: string | null,
-	/**  The link destination as parsed from the source Markdown. */
-	destination: string,
-	/**  Whether the source uses wikilink syntax. */
-	wikilink: boolean,
-	/**  Resolution status in the active workspace. */
-	status: LinkStatus,
-};
-
-/**  Incoming and outgoing internal links for an active note. */
-export type DocumentLinks = DocumentLinks_Serialize | DocumentLinks_Deserialize;
-
-/**  Incoming and outgoing internal links for an active note. */
-export type DocumentLinks_Deserialize = {
-	/**  Resolved links that point to this note. */
-	incoming: DocumentLink_Deserialize[],
-	/**  Internal links written in this note, including unresolved destinations. */
-	outgoing: DocumentLink_Deserialize[],
-};
-
-/**  Incoming and outgoing internal links for an active note. */
-export type DocumentLinks_Serialize = {
-	/**  Resolved links that point to this note. */
-	incoming: DocumentLink_Serialize[],
-	/**  Internal links written in this note, including unresolved destinations. */
-	outgoing: DocumentLink_Serialize[],
-};
 
 /**  A revision with its original Markdown contents. */
 export type DocumentRevision = {
@@ -732,32 +705,36 @@ export type Folder_Serialize = {
 	deletedAt: string | null,
 };
 
-/**  A directed connection in the graph, deduplicated by note pair. */
+/**  A directed connection in the graph, deduplicated by source and target. */
 export type GraphEdge = {
-	/**  The note containing at least one matching link. */
+	/**  The note or canvas containing at least one matching link. */
 	sourceId: string,
-	/**  The resolved destination note. */
+	/**  The resolved destination note or canvas. */
 	targetId: string,
 };
 
-/**  An active note in the workspace graph. */
+/**  An active note or canvas in the workspace graph. */
 export type GraphNode = GraphNode_Serialize | GraphNode_Deserialize;
 
-/**  An active note in the workspace graph. */
+/**  An active note or canvas in the workspace graph. */
 export type GraphNode_Deserialize = {
-	/**  Stable note identifier. */
+	/**  Stable note or canvas identifier. */
 	id: string,
-	/**  Current note title. */
+	/**  Whether the node is a note or a canvas. */
+	kind: LinkItemKind,
+	/**  Current title. */
 	title: string,
 	/**  The containing folder, if any. */
 	folderId?: string | null,
 };
 
-/**  An active note in the workspace graph. */
+/**  An active note or canvas in the workspace graph. */
 export type GraphNode_Serialize = {
-	/**  Stable note identifier. */
+	/**  Stable note or canvas identifier. */
 	id: string,
-	/**  Current note title. */
+	/**  Whether the node is a note or a canvas. */
+	kind: LinkItemKind,
+	/**  Current title. */
 	title: string,
 	/**  The containing folder, if any. */
 	folderId: string | null,
@@ -795,6 +772,68 @@ export type ImportSummary = {
 	attachments: number,
 };
 
+/**  An individual internal link in the current revision of a note or canvas. */
+export type ItemLink = ItemLink_Serialize | ItemLink_Deserialize;
+
+/**  An individual internal link in the current revision of a note or canvas. */
+export type ItemLink_Deserialize = {
+	/**  Whether a note or a canvas contains the link. */
+	sourceKind: LinkItemKind,
+	/**  The note or canvas containing the link. */
+	sourceId: string,
+	/**  The text card containing the link, when the source is a canvas. */
+	nodeId?: string | null,
+	/**  Whether the destination is a note or a canvas, when the link resolves uniquely. */
+	targetKind?: LinkItemKind | null,
+	/**  The destination note or canvas, when the link resolves uniquely. */
+	targetId?: string | null,
+	/**  The link destination as parsed from the source Markdown. */
+	destination: string,
+	/**  Whether the source uses wikilink syntax. */
+	wikilink: boolean,
+	/**  Resolution status in the active workspace. */
+	status: LinkStatus,
+};
+
+/**  An individual internal link in the current revision of a note or canvas. */
+export type ItemLink_Serialize = {
+	/**  Whether a note or a canvas contains the link. */
+	sourceKind: LinkItemKind,
+	/**  The note or canvas containing the link. */
+	sourceId: string,
+	/**  The text card containing the link, when the source is a canvas. */
+	nodeId: string | null,
+	/**  Whether the destination is a note or a canvas, when the link resolves uniquely. */
+	targetKind: LinkItemKind | null,
+	/**  The destination note or canvas, when the link resolves uniquely. */
+	targetId: string | null,
+	/**  The link destination as parsed from the source Markdown. */
+	destination: string,
+	/**  Whether the source uses wikilink syntax. */
+	wikilink: boolean,
+	/**  Resolution status in the active workspace. */
+	status: LinkStatus,
+};
+
+/**  Incoming and outgoing internal links for an active note or canvas. */
+export type ItemLinks = ItemLinks_Serialize | ItemLinks_Deserialize;
+
+/**  Incoming and outgoing internal links for an active note or canvas. */
+export type ItemLinks_Deserialize = {
+	/**  Resolved links in notes and canvases that point to this item. */
+	incoming: ItemLink_Deserialize[],
+	/**  Internal links written in this item, including unresolved destinations. */
+	outgoing: ItemLink_Deserialize[],
+};
+
+/**  Incoming and outgoing internal links for an active note or canvas. */
+export type ItemLinks_Serialize = {
+	/**  Resolved links in notes and canvases that point to this item. */
+	incoming: ItemLink_Serialize[],
+	/**  Internal links written in this item, including unresolved destinations. */
+	outgoing: ItemLink_Serialize[],
+};
+
 /**  The interface language. */
 export type Language =
 /**  English. */
@@ -809,13 +848,20 @@ export type LibraryView =
 /**  Items that were individually moved to the trash. */
 "trash";
 
+/**  The kind of item that writes or receives links. */
+export type LinkItemKind =
+/**  A note, whose Markdown contains links. */
+"note" |
+/**  A canvas, whose text cards contain links. */
+"canvas";
+
 /**  How an internal destination resolves in the active workspace. */
 export type LinkStatus =
-/**  The destination identifies a unique active note. */
+/**  The destination identifies a unique active note or canvas. */
 "resolved" |
 /**  The destination has no active match. */
 "unresolved" |
-/**  The destination matches more than one active note. */
+/**  The destination matches more than one active note or canvas. */
 "ambiguous";
 
 /**  A failure from a maintenance operation. */
@@ -1139,20 +1185,20 @@ export type WorkspaceError =
 /**  Turso could not complete the operation. */
 { code: "database"; detail: string };
 
-/**  Active notes and their directed connections. */
+/**  Active notes and canvases and their directed connections. */
 export type WorkspaceGraph = WorkspaceGraph_Serialize | WorkspaceGraph_Deserialize;
 
-/**  Active notes and their directed connections. */
+/**  Active notes and canvases and their directed connections. */
 export type WorkspaceGraph_Deserialize = {
-	/**  All active notes, including notes with no connections. */
+	/**  All active notes and canvases, including those with no connections. */
 	nodes: GraphNode_Deserialize[],
 	/**  Connections derived from uniquely resolved links. */
 	edges: GraphEdge[],
 };
 
-/**  Active notes and their directed connections. */
+/**  Active notes and canvases and their directed connections. */
 export type WorkspaceGraph_Serialize = {
-	/**  All active notes, including notes with no connections. */
+	/**  All active notes and canvases, including those with no connections. */
 	nodes: GraphNode_Serialize[],
 	/**  Connections derived from uniquely resolved links. */
 	edges: GraphEdge[],

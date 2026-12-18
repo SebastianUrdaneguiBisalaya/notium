@@ -17,6 +17,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0008_canvases.sql"),
     include_str!("../migrations/0009_search.sql"),
     include_str!("../migrations/0010_canvas_references.sql"),
+    include_str!("../migrations/0011_links.sql"),
 ];
 
 pub(crate) async fn apply(

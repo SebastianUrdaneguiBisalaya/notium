@@ -1,5 +1,6 @@
-//! Canvas operations coordinated in database transactions.
+//! Canvas operations coordinated with the link index in database transactions.
 
+pub mod cards;
 pub mod history;
 pub mod import;
 pub mod saving;
@@ -19,13 +20,14 @@ use notium_canvases::{
     ValidatedContent, read_active, require_current_revision, validate_content, validate_title,
     write_revision,
 };
+use notium_links as links;
 use turso::transaction::Transaction;
 
 use crate::{Database, write};
 
 type Result<T> = std::result::Result<T, CanvasError>;
 
-/// Creates a canvas and records its initial revision.
+/// Creates a canvas, records its initial revision, and indexes its links.
 ///
 /// # Errors
 ///
@@ -38,15 +40,19 @@ pub async fn create(
     content: &CanvasContent,
 ) -> Result<Canvas> {
     write(database, async |transaction| {
-        notium_canvases::create(transaction, workspace_id, folder_id, title, content).await
+        let canvas =
+            notium_canvases::create(transaction, workspace_id, folder_id, title, content).await?;
+        links::rebuild(transaction, workspace_id).await?;
+        Ok(canvas)
     })
     .await
 }
 
 /// Saves the full title and content based on the current revision.
 ///
-/// Saving a new title renames the canvas. Identical title and content keep
-/// the current revision.
+/// Saving a new title renames the canvas and rewrites links to it in other
+/// notes and canvases, and in its own text cards, so they keep resolving.
+/// Identical title and content keep the current revision.
 ///
 /// # Errors
 ///
@@ -68,12 +74,13 @@ pub async fn save(
         if current.summary.title == title && current.content == *content {
             return Ok(current);
         }
-        append_revision(transaction, &current, title, &stored).await
+        append_revision(transaction, &current, title, &stored, RevisionKind::Edit).await
     })
     .await
 }
 
-/// Moves an active canvas to another folder or the workspace root.
+/// Moves an active canvas to another folder or the workspace root and
+/// preserves links to and from it.
 ///
 /// # Errors
 ///
@@ -85,31 +92,39 @@ pub async fn move_to(
     folder_id: Option<&str>,
 ) -> Result<()> {
     write(database, async |transaction| {
-        notium_canvases::move_to(transaction, workspace_id, canvas_id, folder_id).await
+        let before = links::Snapshot::load(transaction, workspace_id).await?;
+        notium_canvases::move_to(transaction, workspace_id, canvas_id, folder_id).await?;
+        links::reconcile_locations(transaction, workspace_id, &before).await?;
+        Ok(())
     })
     .await
 }
 
-/// Moves a canvas to the trash.
+/// Moves a canvas to the trash and updates active links.
 ///
 /// # Errors
 ///
 /// Returns an error if the canvas is unavailable or storage fails.
 pub async fn delete(database: &Database, workspace_id: &str, canvas_id: &str) -> Result<()> {
     write(database, async |transaction| {
-        notium_canvases::delete(transaction, workspace_id, canvas_id).await
+        notium_canvases::delete(transaction, workspace_id, canvas_id).await?;
+        links::rebuild(transaction, workspace_id).await?;
+        Ok(())
     })
     .await
 }
 
-/// Restores a canvas from the trash to its original location.
+/// Restores a canvas from the trash to its original location and indexes
+/// its links again.
 ///
 /// # Errors
 ///
 /// Returns an error if the canvas or its location is unavailable or storage fails.
 pub async fn restore(database: &Database, workspace_id: &str, canvas_id: &str) -> Result<()> {
     write(database, async |transaction| {
-        notium_canvases::restore(transaction, workspace_id, canvas_id).await
+        notium_canvases::restore(transaction, workspace_id, canvas_id).await?;
+        links::rebuild(transaction, workspace_id).await?;
+        Ok(())
     })
     .await
 }
@@ -122,19 +137,59 @@ pub async fn restore(database: &Database, workspace_id: &str, canvas_id: &str) -
 pub async fn purge(database: &Database, workspace_id: &str, canvas_id: &str) -> Result<()> {
     write(database, async |transaction| {
         notium_canvases::require_trashed(transaction, workspace_id, canvas_id).await?;
+        links::clear(transaction, workspace_id).await?;
         notium_canvases::purge(transaction, workspace_id, &[canvas_id.to_owned()]).await?;
+        links::rebuild(transaction, workspace_id).await?;
         Ok(())
     })
     .await
 }
 
+enum RevisionKind {
+    Edit,
+    Restore,
+}
+
+/// Appends a revision and updates links. A new title rewrites links to the
+/// canvas elsewhere and, for an edit, in its own text cards.
 async fn append_revision(
     transaction: &Transaction<'_>,
     current: &Canvas,
     title: &str,
     content: &ValidatedContent<'_>,
+    kind: RevisionKind,
 ) -> Result<Canvas> {
     let summary = &current.summary;
+    let title_changed = summary.title != title;
+    let rewritten = if title_changed {
+        let renamed =
+            links::rewrite_title(transaction, &summary.workspace_id, &summary.id, title).await?;
+        match kind {
+            RevisionKind::Edit => renamed.rewrite_canvas(&summary.id, content.content()),
+            RevisionKind::Restore => None,
+        }
+    } else {
+        None
+    };
+    let validated;
+    let content = match &rewritten {
+        Some(rewritten) => {
+            validated = validate_content(rewritten, Some(&summary.id))?;
+            &validated
+        }
+        None => content,
+    };
     write_revision(transaction, &summary.id, summary.revision, title, content).await?;
+    if title_changed {
+        links::rebuild(transaction, &summary.workspace_id).await?;
+    } else {
+        links::refresh_canvas(
+            transaction,
+            &summary.workspace_id,
+            &summary.id,
+            content.content(),
+        )
+        .await?;
+    }
     read_active(transaction, &summary.workspace_id, &summary.id).await
 }

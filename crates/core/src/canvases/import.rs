@@ -36,7 +36,10 @@ pub async fn import_canvas(
     write(database, async |transaction| {
         let paths = workspace_paths(transaction, workspace_id).await?;
         let content = file.into_content(|path| paths.find(path).cloned());
-        notium_canvases::create(transaction, workspace_id, folder_id, title, &content).await
+        let canvas =
+            notium_canvases::create(transaction, workspace_id, folder_id, title, &content).await?;
+        notium_links::rebuild(transaction, workspace_id).await?;
+        Ok(canvas)
     })
     .await
 }

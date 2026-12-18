@@ -62,8 +62,8 @@ editor.
 | Editing | Saves the full title and Markdown of a note as a new revision, with optimistic concurrency checks. |
 | Save policy | Groups rapid edits per editor session within a configurable window before saving. |
 | History | Lists revisions, reads any snapshot, compares two revisions line by line, and restores old versions. |
-| Links | Supports wikilinks and Markdown links, resolves them by title or path, and exposes backlinks and a workspace graph. |
-| Link maintenance | Rewrites links in other notes when a note or folder is renamed or moved, so they keep resolving. |
+| Links | Supports wikilinks and Markdown links in notes and canvas text cards, resolves them to notes or canvases by title or path, and exposes backlinks and a workspace graph. |
+| Link maintenance | Rewrites links in notes and text cards when a note, canvas, or folder is renamed or moved, so they keep resolving. |
 | Canvases | Boards of text cards, notes, attachments, other canvases, links, and groups connected by edges, saved as full revisions like notes. |
 | Search | Finds notes and canvases by title and content in one ranked search that ignores case and accents. |
 | Attachments | Copies files into app storage, references them by ID from Markdown, and keeps them available to the revisions that use them. |
@@ -110,7 +110,7 @@ frontend and backend cannot drift apart.
 | `notium-documents` | Notes and their immutable revisions, history queries, and line-based comparison. |
 | `notium-canvases` | Canvases of connected nodes, content validation, immutable revisions, history queries, the saved viewport, and JSON Canvas mapping. |
 | `notium-search` | Normalizes and indexes the current text of notes and canvases, and ranks search results. |
-| `notium-links` | Parses and resolves internal links, maintains the link index, preserves links on renames and moves, and rewrites links for export. |
+| `notium-links` | Parses and resolves internal links in notes and canvas text cards, maintains the link index, preserves links on renames and moves, and rewrites links for export and import. |
 | `notium-attachments` | Stores attachment files safely, records their metadata, controls access, and recovers from interrupted copies. |
 | `notium-export` | Builds portable Markdown and JSON Canvas exports of a note, a canvas, or a workspace, and finds items by the paths exports give them. |
 | `notium-preferences` | Stores the interface preferences: theme mode, language, IANA time zone, and color palette. |
@@ -134,6 +134,7 @@ flowchart LR
     export --> attachments
     export --> workspaces
     links --> documents
+    links --> canvases
     links --> attachments
     links --> workspaces
     documents --> workspaces
@@ -321,32 +322,37 @@ sequenceDiagram
 
 ### Internal links, backlinks, and the graph
 
-Notium understands several link syntaxes. Links with another scheme, such as `https:`, are
-ignored.
+Notium understands several link syntaxes, in notes and in the text cards of canvases. Links with
+another scheme, such as `https:`, are ignored. A note is named by its title and a canvas by its
+title with the `.canvas` extension, as in Obsidian, so `[[Board]]` names a note and
+`[[Board.canvas]]` a canvas.
 
 | Syntax | Example | Resolves to |
 | --- | --- | --- |
-| Wikilink by title | `[[Meeting notes]]` | The active note with that exact title. |
+| Wikilink by title | `[[Meeting notes]]`, `[[Board.canvas]]` | The active note or canvas with that exact name. |
 | Wikilink with heading or alias | `[[Plan#Goals\|the plan]]` | The note titled `Plan`. The fragment and label are kept. |
-| Wikilink by path | `[[Projects/Plan]]`, `[[/Projects/Plan]]` | The note at that path from the workspace root. |
-| Relative wikilink | `[[../Plan]]` | The note at that path from the linking note's folder. |
-| Markdown link | `[Plan](../Projects/Plan.md)` | The note at that path from the linking note's folder. A leading `/` starts at the workspace root. |
-| Stable reference | `[Plan](notium:document/<id>)` | The note with that ID, wherever it is. |
+| Wikilink by path | `[[Projects/Plan]]`, `[[/Projects/Board.canvas]]` | The note or canvas at that path from the workspace root. |
+| Relative wikilink | `[[../Plan]]` | The note at that path from the linking item's folder. |
+| Markdown link | `[Plan](../Projects/Plan.md)`, `[Board](Board.canvas)` | The note or canvas at that path from the linking item's folder. A leading `/` starts at the workspace root. |
+| Stable reference | `[Plan](notium:document/<id>)`, `[Board](notium:canvas/<id>)` | The note or canvas with that ID, wherever it is. |
 
-Each link resolves to one of three states:
+Links in a text card resolve from the canvas's folder. Each link resolves to one of three states:
 
-- **Resolved:** it matches exactly one active note.
-- **Unresolved:** it matches no active note.
-- **Ambiguous:** it matches more than one active note, for example two notes with the same title.
+- **Resolved:** it matches exactly one active note or canvas.
+- **Unresolved:** it matches none.
+- **Ambiguous:** it matches more than one, for example two notes with the same title.
 
-From the index, Notium provides each note's **outgoing links** (including unresolved ones), its
-**backlinks** (resolved links pointing to it), and the **workspace graph**: every active note as a
-node, and one directed edge per pair of notes connected by at least one resolved link.
+From the index, Notium provides the **outgoing links** of each note and canvas (including
+unresolved ones, and the text card of each canvas link), its **backlinks** (resolved links in notes
+and text cards pointing to it), and the **workspace graph**: every active note and canvas as a
+node, and one directed edge per pair connected by at least one resolved link. Links in trashed
+notes and canvases are not indexed.
 
-**Links survive renames and moves.** When a note is renamed, or a note or folder is moved or
-renamed, Notium finds every link that resolved to an affected note before the change and would
-stop resolving after it. It rewrites those links in the other notes, as new revisions, to the new
-title or path. When no unambiguous path exists, it uses a stable `notium:document/<id>` reference.
+**Links survive renames and moves.** When a note or canvas is renamed, or a note, canvas, or folder
+is moved or renamed, Notium finds every link that resolved to an affected item before the change
+and would stop resolving after it. It rewrites those links in notes and text cards, as new
+revisions, to the new title or path. When no unambiguous path exists, it uses a stable
+`notium:document/<id>` or `notium:canvas/<id>` reference.
 
 ```mermaid
 flowchart LR
@@ -387,6 +393,9 @@ A canvas is a board of nodes connected by edges, like Obsidian Canvas. Its model
   and a canvas can hold at most 10,000 nodes, 20,000 edges, and 8 MiB of content.
 - The viewport (pan and zoom from 1% to 10,000%) is saved separately and does not create
   revisions.
+- A text card can be converted into a note in one step: the note is created in the canvas's
+  folder with the title you choose and the card's text, and the card becomes a node that shows the
+  note, with the same ID, position, size, color, and edges, in a new canvas revision.
 
 **References.** Notium indexes the note, attachment, or canvas that each node of the current
 revision shows, including group backgrounds.
@@ -506,7 +515,9 @@ Research/
   note and canvas.
 - A canvas export contains the canvas and the notes, attachments, and canvases it shows,
   including those shown by the exported canvases in turn, all at the top of the export directory.
-- Links between exported notes become relative Markdown paths, such as `../Index.md#goals`.
+- Links between exported notes and canvases become relative Markdown paths, such as
+  `../Index.md#goals` or `Projects/Board.canvas`. Links in canvas text cards become relative to the
+  exported `.canvas` file.
   Wikilinks become Markdown links that keep their label, so `[[Plan|the plan]]` becomes
   `[the plan](Projects/Plan.md)`.
 - Referenced attachments are copied into `attachments/`, and their references become relative
@@ -574,9 +585,9 @@ All commands are available as typed functions in `@notium/ipc` (for example
 | Notes | `create_document`, `list_documents`, `get_document`, `save_document`, `move_document`, `delete_document`, `restore_document` |
 | Save queue | `submit_document_save`, `flush_document_save` |
 | History | `list_document_revisions`, `get_document_revision`, `compare_document_revisions`, `restore_document_revision` |
-| Links | `get_document_links`, `get_workspace_graph` |
+| Links | `get_document_links`, `get_canvas_links`, `get_workspace_graph` |
 | Search | `search_workspace` |
-| Canvases | `create_canvas`, `import_canvas`, `list_canvases`, `get_canvas`, `list_referencing_canvases`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
+| Canvases | `create_canvas`, `import_canvas`, `list_canvases`, `get_canvas`, `list_referencing_canvases`, `save_canvas`, `convert_canvas_card`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
 | Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
 | Import and export | `import_markdown`, `import_folder`, `export_document`, `export_canvas`, `export_workspace` |
 | Trash and maintenance | `permanently_delete_document`, `permanently_delete_canvas`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |

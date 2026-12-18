@@ -4,6 +4,7 @@ use notium_core::{
     Database,
     canvases::{
         self, Canvas, CanvasContent, CanvasError, CanvasSummary, CanvasTarget, Viewport,
+        cards::{self, CardConversion},
         history::{self, CanvasRevision, CanvasRevisionSummary},
         import,
         saving::{CanvasDraft, CanvasSaveOutcome, CanvasSaveQueue, CanvasSaveTarget},
@@ -83,6 +84,26 @@ pub async fn save_canvas(
         expected_revision,
         &title,
         &content,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn convert_canvas_card(
+    database: State<'_, Database>,
+    workspace_id: String,
+    canvas_id: String,
+    node_id: String,
+    expected_revision: i32,
+    title: String,
+) -> Result<CardConversion, CanvasError> {
+    cards::convert_card(
+        &database,
+        &workspace_id,
+        &canvas_id,
+        &node_id,
+        expected_revision,
+        &title,
     )
     .await
 }

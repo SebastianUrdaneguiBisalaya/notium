@@ -7,11 +7,12 @@ use notium_canvases::{
 
 use crate::{Database, write};
 
-use super::{Canvas, Result, append_revision};
+use super::{Canvas, Result, RevisionKind, append_revision};
 
-/// Appends a historical snapshot as a new revision.
+/// Appends a historical snapshot as a new revision and updates links.
 ///
-/// Newer revisions stay in the history.
+/// Newer revisions stay in the history. Restoring an older title rewrites
+/// links to the canvas in other notes and canvases.
 ///
 /// # Errors
 ///
@@ -29,7 +30,14 @@ pub async fn restore(
         require_current_revision(current.summary.revision, expected_revision)?;
         let source = read_revision(transaction, canvas_id, source_revision).await?;
         let stored = validate_content(&source.content, Some(canvas_id))?;
-        append_revision(transaction, &current, &source.summary.title, &stored).await
+        append_revision(
+            transaction,
+            &current,
+            &source.summary.title,
+            &stored,
+            RevisionKind::Restore,
+        )
+        .await
     })
     .await
 }
