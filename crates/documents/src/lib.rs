@@ -24,9 +24,11 @@ pub struct DocumentSummary {
     pub title: String,
     /// The current revision number, starting at one.
     pub revision: i32,
-    /// UTC timestamp of the current revision.
+    /// ISO 8601 UTC timestamp of the first revision.
+    pub created_at: String,
+    /// ISO 8601 UTC timestamp of the current revision.
     pub saved_at: String,
-    /// UTC timestamp of an explicit deletion, if any.
+    /// ISO 8601 UTC timestamp of an explicit deletion, if any.
     pub deleted_at: Option<String>,
 }
 
@@ -38,8 +40,9 @@ impl DocumentSummary {
             folder_id: row.get(2)?,
             title: row.get(3)?,
             revision: row.get(4)?,
-            saved_at: row.get(5)?,
-            deleted_at: row.get(6)?,
+            created_at: row.get(5)?,
+            saved_at: row.get(6)?,
+            deleted_at: row.get(7)?,
         })
     }
 }
@@ -148,7 +151,9 @@ pub async fn list(
     }
     let mut rows = connection
         .query(
-            "SELECT d.id, d.workspace_id, d.folder_id, r.title, r.revision, r.saved_at, d.deleted_at
+            "SELECT d.id, d.workspace_id, d.folder_id, r.title, r.revision,
+                 (SELECT c.saved_at FROM document_revisions c WHERE c.document_id = d.id ORDER BY c.revision LIMIT 1),
+                 r.saved_at, d.deleted_at
              FROM documents d
              JOIN document_revisions r ON r.document_id = d.id AND r.revision = d.current_revision
              WHERE d.workspace_id = ?1 AND (
@@ -348,7 +353,9 @@ pub async fn read_active(
 ) -> Result<Document> {
     let mut rows = connection
         .query(
-            "SELECT d.id, d.workspace_id, d.folder_id, r.title, r.revision, r.saved_at, d.deleted_at, r.markdown
+            "SELECT d.id, d.workspace_id, d.folder_id, r.title, r.revision,
+                 (SELECT c.saved_at FROM document_revisions c WHERE c.document_id = d.id ORDER BY c.revision LIMIT 1),
+                 r.saved_at, d.deleted_at, r.markdown
              FROM active_documents d
              JOIN document_revisions r ON r.document_id = d.id AND r.revision = d.current_revision
              WHERE d.workspace_id = ?1 AND d.id = ?2",
@@ -358,7 +365,7 @@ pub async fn read_active(
     let row = rows.next().await?.ok_or(DocumentError::DocumentNotFound)?;
     Ok(Document {
         summary: DocumentSummary::from_row(&row)?,
-        markdown: row.get(7)?,
+        markdown: row.get(8)?,
     })
 }
 

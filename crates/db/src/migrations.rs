@@ -12,6 +12,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0003_documents_and_revisions.sql"),
     include_str!("../migrations/0004_document_links.sql"),
     include_str!("../migrations/0005_attachments.sql"),
+    include_str!("../migrations/0006_utc_timestamps.sql"),
 ];
 
 pub(crate) async fn apply(

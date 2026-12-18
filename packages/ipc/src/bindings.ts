@@ -270,9 +270,11 @@ export type DocumentSummary_Deserialize = {
 	title: string,
 	/**  The current revision number, starting at one. */
 	revision: number,
-	/**  UTC timestamp of the current revision. */
+	/**  ISO 8601 UTC timestamp of the first revision. */
+	createdAt: string,
+	/**  ISO 8601 UTC timestamp of the current revision. */
 	savedAt: string,
-	/**  UTC timestamp of an explicit deletion, if any. */
+	/**  ISO 8601 UTC timestamp of an explicit deletion, if any. */
 	deletedAt?: string | null,
 };
 
@@ -288,9 +290,11 @@ export type DocumentSummary_Serialize = {
 	title: string,
 	/**  The current revision number, starting at one. */
 	revision: number,
-	/**  UTC timestamp of the current revision. */
+	/**  ISO 8601 UTC timestamp of the first revision. */
+	createdAt: string,
+	/**  ISO 8601 UTC timestamp of the current revision. */
 	savedAt: string,
-	/**  UTC timestamp of an explicit deletion, if any. */
+	/**  ISO 8601 UTC timestamp of an explicit deletion, if any. */
 	deletedAt: string | null,
 };
 
@@ -346,7 +350,9 @@ export type Folder_Deserialize = {
 	parentId?: string | null,
 	/**  User-facing folder name. */
 	name: string,
-	/**  UTC deletion time when this folder itself is in the trash. */
+	/**  ISO 8601 UTC creation time. */
+	createdAt: string,
+	/**  ISO 8601 UTC deletion time when this folder itself is in the trash. */
 	deletedAt?: string | null,
 };
 
@@ -360,7 +366,9 @@ export type Folder_Serialize = {
 	parentId: string | null,
 	/**  User-facing folder name. */
 	name: string,
-	/**  UTC deletion time when this folder itself is in the trash. */
+	/**  ISO 8601 UTC creation time. */
+	createdAt: string,
+	/**  ISO 8601 UTC deletion time when this folder itself is in the trash. */
 	deletedAt: string | null,
 };
 
@@ -517,7 +525,9 @@ export type Workspace_Deserialize = {
 	id: string,
 	/**  User-facing workspace name. */
 	name: string,
-	/**  UTC deletion time when the workspace is in the trash. */
+	/**  ISO 8601 UTC creation time. */
+	createdAt: string,
+	/**  ISO 8601 UTC deletion time when the workspace is in the trash. */
 	deletedAt?: string | null,
 };
 
@@ -527,7 +537,9 @@ export type Workspace_Serialize = {
 	id: string,
 	/**  User-facing workspace name. */
 	name: string,
-	/**  UTC deletion time when the workspace is in the trash. */
+	/**  ISO 8601 UTC creation time. */
+	createdAt: string,
+	/**  ISO 8601 UTC deletion time when the workspace is in the trash. */
 	deletedAt: string | null,
 };
 
