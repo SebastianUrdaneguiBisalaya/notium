@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { ComponentProps, FormEvent } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { DocumentSummary_Serialize } from "@notium/ipc";
 import {
@@ -137,7 +137,16 @@ function DeleteDocumentDialog({ document, onClose }: DocumentDialogProps) {
 }
 
 /** A sidebar document that opens in a tab and offers its actions on right click. */
-export function DocumentMenuItem({ document }: { document: DocumentSummary_Serialize }) {
+export function DocumentMenuItem({
+  document,
+  itemProps,
+  indent,
+}: {
+  document: DocumentSummary_Serialize;
+  /** The tree behavior of the row: focus, keyboard and dragging. */
+  itemProps: ComponentProps<"a">;
+  indent: number;
+}) {
   const t = useTranslation();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const openDocument = useTabs((state) => state.openDocument);
@@ -150,10 +159,18 @@ export function DocumentMenuItem({ document }: { document: DocumentSummary_Seria
         <ContextMenuTrigger>
           <SidebarMenuButton
             render={
-              <Link to="/documents/$documentId" params={{ documentId: document.id }} />
+              <Link
+                {...itemProps}
+                to="/documents/$documentId"
+                params={{ documentId: document.id }}
+              />
             }
+            style={{ paddingLeft: indent }}
+            onKeyDown={(event) => {
+              if (event.key === "F2") setDialog("rename");
+              if (event.key === "Delete") setDialog("delete");
+            }}
             isActive={pathname === `/documents/${document.id}`}
-            tooltip={document.title}
             onClick={(event) => {
               // A secondary click (including Control-click on macOS) only opens the menu.
               if (event.button !== 0 || event.ctrlKey) {

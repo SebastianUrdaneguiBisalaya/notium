@@ -1,7 +1,9 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { formatHotkey } from "@usehotkeys/core";
+import { useHotkeys } from "@usehotkeys/react";
 import {
   CircleHelpIcon,
+  FolderPlusIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -11,7 +13,7 @@ import {
 import { cloneElement, useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { Workspace_Serialize } from "@notium/ipc";
-import { documentsQueryOptions, useQuery, workspacesQueryOptions } from "@notium/query";
+import { useQuery, workspacesQueryOptions } from "@notium/query";
 import { Button } from "@notium/ui/components/button";
 import { Empty, EmptyDescription } from "@notium/ui/components/empty";
 import { Kbd } from "@notium/ui/components/kbd";
@@ -23,24 +25,25 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
-  SidebarMenu,
 } from "@notium/ui/components/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@notium/ui/components/tooltip";
 import logo from "../../../../../../public/notium-logo.png";
 import { appHotkeys } from "../../../lib/hotkeys";
 import { libraryTransport } from "../../../lib/transport";
 import { useLibraryUi } from "../../../stores/library-ui";
+import { FolderDialog } from "../../folders/components/folder-dialog";
+import { WorkspaceTree } from "../../folders/components/workspace-tree";
 import { SettingsDialog } from "../../preferences/components/settings-dialog";
 import { SearchDialog } from "../../search/components/search-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
+import { useTabs } from "../../tabs/store";
 import { useCreateDocument } from "../use-create-document";
-import { DocumentMenuItem } from "./document-menu-item";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
 
 interface IconActionProps {
   label: string;
-  icon: "plus" | "edit" | "settings" | "help" | "trash";
+  icon: "plus" | "edit" | "settings" | "help" | "trash" | "folder";
   onClick(): void;
   disabled?: boolean;
   tooltip?: boolean;
@@ -53,6 +56,7 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
     settings: SettingsIcon,
     help: CircleHelpIcon,
     trash: Trash2Icon,
+    folder: FolderPlusIcon,
   }[icon];
   const button = (
     <Button
@@ -77,48 +81,49 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
 
 function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const t = useTranslation();
-  const documents = useQuery(documentsQueryOptions(libraryTransport, workspace.id));
   const create = useCreateDocument();
   const [editing, setEditing] = useState(false);
+  const [addingFolder, setAddingFolder] = useState(false);
 
   return (
     <SidebarGroup className="px-0">
-      <div className="group/workspace relative">
-        <SidebarGroupLabel className="pr-16" title={workspace.name}>
-          {workspace.name}
-        </SidebarGroupLabel>
-        {/* Shown on row hover, and on keyboard focus so they stay reachable. */}
-        <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
-          <IconAction
-            label={t("library.editWorkspace")}
-            tooltip={false}
-            icon="edit"
-            onClick={() => setEditing(true)}
-          />
-          <IconAction
-            label={t("library.createDocument")}
-            tooltip={false}
-            icon="plus"
-            onClick={() => create.createDocument(workspace.id)}
-            disabled={create.isPending}
-          />
-        </div>
-      </div>
       <SidebarGroupContent>
-        <SidebarMenu>
-          {documents.data?.map((document) => (
-            <DocumentMenuItem key={document.id} document={document} />
-          ))}
-        </SidebarMenu>
-        {documents.isPending && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">…</p>
-        )}
-        {documents.data?.length === 0 && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">
-            {t("library.noDocuments")}
-          </p>
-        )}
+        <WorkspaceTree
+          workspaceId={workspace.id}
+          header={
+            <div className="group/workspace relative">
+              <SidebarGroupLabel className="pr-24" title={workspace.name}>
+                {workspace.name}
+              </SidebarGroupLabel>
+              {/* Shown on row hover, and on keyboard focus so they stay reachable. */}
+              <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
+                <IconAction
+                  label={t("library.editWorkspace")}
+                  tooltip={false}
+                  icon="edit"
+                  onClick={() => setEditing(true)}
+                />
+                <IconAction
+                  label={t("folders.new")}
+                  tooltip={false}
+                  icon="folder"
+                  onClick={() => setAddingFolder(true)}
+                />
+                <IconAction
+                  label={t("library.createDocument")}
+                  tooltip={false}
+                  icon="plus"
+                  onClick={() => create.createDocument(workspace.id)}
+                  disabled={create.isPending}
+                />
+              </div>
+            </div>
+          }
+        />
       </SidebarGroupContent>
+      {addingFolder && (
+        <FolderDialog workspaceId={workspace.id} onClose={() => setAddingFolder(false)} />
+      )}
       {editing && (
         <WorkspaceDialog
           key={workspace.id}
@@ -141,6 +146,25 @@ export function LibrarySidebar() {
   const shortcutsOpen = useLibraryUi((state) => state.shortcutsOpen);
   const setShortcutsOpen = useLibraryUi((state) => state.setShortcutsOpen);
   const setSearchOpen = useLibraryUi((state) => state.setSearchOpen);
+  const create = useCreateDocument();
+  const [folderWorkspace, setFolderWorkspace] = useState<string | null>(null);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const openTab = useTabs((state) =>
+    state.tabs.find((tab) => tab && pathname === `/documents/${tab.documentId}`),
+  );
+  // Shortcuts act on the workspace of the note on screen, or else the first one.
+  const target = openTab?.workspaceId ?? workspaces.data?.[0]?.id;
+
+  useHotkeys(
+    appHotkeys.newDocument,
+    () => {
+      if (target) create.createDocument(target);
+    },
+    { label: t("shortcuts.newDocument") },
+  );
+  useHotkeys(appHotkeys.newFolder, () => setFolderWorkspace(target ?? null), {
+    label: t("shortcuts.newFolder"),
+  });
 
   return (
     <>
@@ -214,6 +238,12 @@ export function LibrarySidebar() {
         <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       )}
       <SearchDialog />
+      {folderWorkspace && (
+        <FolderDialog
+          workspaceId={folderWorkspace}
+          onClose={() => setFolderWorkspace(null)}
+        />
+      )}
     </>
   );
 }

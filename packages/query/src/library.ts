@@ -8,6 +8,7 @@ import type {
   SearchResult_Serialize,
   RevisionComparison,
   RevisionSummary,
+  Folder_Serialize,
   DocumentSummary_Serialize,
   Workspace_Serialize,
 } from "@notium/ipc";
@@ -18,7 +19,30 @@ export interface LibraryTransport {
   listDocuments(workspaceId: string): Promise<DocumentSummary_Serialize[]>;
   createWorkspace(name: string): Promise<Workspace_Serialize>;
   renameWorkspace(workspaceId: string, name: string): Promise<null>;
-  createDocument(workspaceId: string, title: string): Promise<Document_Serialize>;
+  createDocument(
+    workspaceId: string,
+    title: string,
+    folderId: string | null,
+  ): Promise<Document_Serialize>;
+  listFolders(workspaceId: string): Promise<Folder_Serialize[]>;
+  createFolder(
+    workspaceId: string,
+    parentId: string | null,
+    name: string,
+  ): Promise<Folder_Serialize>;
+  renameFolder(workspaceId: string, folderId: string, name: string): Promise<null>;
+  moveFolder(
+    workspaceId: string,
+    folderId: string,
+    parentId: string | null,
+  ): Promise<null>;
+  moveDocument(
+    workspaceId: string,
+    documentId: string,
+    folderId: string | null,
+  ): Promise<null>;
+  /** Moves a folder and everything inside it to the trash. */
+  deleteFolder(workspaceId: string, folderId: string): Promise<null>;
   renameDocument(
     workspaceId: string,
     documentId: string,
@@ -211,10 +235,19 @@ async function availableTitle(
 export const createDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
   mutationOptions({
     mutationKey: ["documents", "create"],
-    mutationFn: async ({ workspaceId, title }: { workspaceId: string; title: string }) =>
+    mutationFn: async ({
+      workspaceId,
+      title,
+      folderId = null,
+    }: {
+      workspaceId: string;
+      title: string;
+      folderId?: string | null;
+    }) =>
       transport.createDocument(
         workspaceId,
         await availableTitle(transport, client, workspaceId, title),
+        folderId,
       ),
     onSuccess: (document) => {
       const summary = document.summary;
@@ -431,4 +464,88 @@ export const restoreRevisionOptions = (
       await client.resetQueries({ queryKey: documentKey(documentId) });
       await reloadRewritten(transport, client);
     },
+  });
+
+const foldersKey = (workspaceId: string) => ["folders", workspaceId] as const;
+
+export const foldersQueryOptions = (transport: LibraryTransport, workspaceId: string) =>
+  queryOptions({
+    queryKey: foldersKey(workspaceId),
+    queryFn: () => transport.listFolders(workspaceId),
+  });
+
+/**
+ * Folders decide what is listed and where links point, so a change to one reads
+ * both lists again and reloads the notes whose links were rewritten.
+ */
+async function refreshTree(
+  transport: LibraryTransport,
+  client: QueryClient,
+  workspaceId: string,
+): Promise<void> {
+  refreshLinks(client);
+  await Promise.all([
+    client.invalidateQueries({ queryKey: foldersKey(workspaceId) }),
+    client.invalidateQueries({ queryKey: documentsKey(workspaceId) }),
+  ]);
+  await reloadRewritten(transport, client);
+}
+
+export const createFolderOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["folders", "create"],
+    mutationFn: ({
+      workspaceId,
+      parentId,
+      name,
+    }: {
+      workspaceId: string;
+      parentId: string | null;
+      name: string;
+    }) => transport.createFolder(workspaceId, parentId, name),
+    onSuccess: (_, { workspaceId }) =>
+      client.invalidateQueries({ queryKey: foldersKey(workspaceId) }),
+  });
+
+export const renameFolderOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["folders", "rename"],
+    mutationFn: ({
+      workspaceId,
+      folderId,
+      name,
+    }: {
+      workspaceId: string;
+      folderId: string;
+      name: string;
+    }) => transport.renameFolder(workspaceId, folderId, name),
+    onSuccess: (_, { workspaceId }) => refreshTree(transport, client, workspaceId),
+  });
+
+export const moveItemOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["folders", "move"],
+    mutationFn: ({
+      workspaceId,
+      kind,
+      id,
+      folderId,
+    }: {
+      workspaceId: string;
+      kind: "folder" | "document";
+      id: string;
+      folderId: string | null;
+    }) =>
+      kind === "folder"
+        ? transport.moveFolder(workspaceId, id, folderId)
+        : transport.moveDocument(workspaceId, id, folderId),
+    onSuccess: (_, { workspaceId }) => refreshTree(transport, client, workspaceId),
+  });
+
+export const deleteFolderOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["folders", "delete"],
+    mutationFn: ({ workspaceId, folderId }: { workspaceId: string; folderId: string }) =>
+      transport.deleteFolder(workspaceId, folderId),
+    onSuccess: (_, { workspaceId }) => refreshTree(transport, client, workspaceId),
   });

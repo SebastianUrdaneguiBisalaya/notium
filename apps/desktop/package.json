@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@floating-ui/dom": "catalog:",
+    "@headless-tree/core": "catalog:",
+    "@headless-tree/react": "catalog:",
     "@notium/i18n": "workspace:*",
     "@notium/ipc": "workspace:*",
     "@notium/query": "workspace:*",

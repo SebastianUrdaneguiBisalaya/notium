@@ -63,8 +63,18 @@ export const libraryTransport: LibraryTransport = {
   listDocuments: (workspaceId) => commands.listDocuments(workspaceId, "active"),
   createWorkspace: (name) => commands.createWorkspace(name),
   renameWorkspace: (workspaceId, name) => commands.renameWorkspace(workspaceId, name),
-  createDocument: (workspaceId, title) =>
-    commands.createDocument(workspaceId, null, title, ""),
+  createDocument: (workspaceId, title, folderId) =>
+    commands.createDocument(workspaceId, folderId, title, ""),
+  listFolders: (workspaceId) => commands.listFolders(workspaceId, "active"),
+  createFolder: (workspaceId, parentId, name) =>
+    commands.createFolder(workspaceId, parentId, name),
+  renameFolder: (workspaceId, folderId, name) =>
+    commands.renameFolder(workspaceId, folderId, name),
+  moveFolder: (workspaceId, folderId, parentId) =>
+    commands.moveFolder(workspaceId, folderId, parentId),
+  moveDocument: (workspaceId, documentId, folderId) =>
+    commands.moveDocument(workspaceId, documentId, folderId),
+  deleteFolder: (workspaceId, folderId) => commands.deleteFolder(workspaceId, folderId),
   renameDocument: (workspaceId, documentId, title) =>
     updateDocument(workspaceId, documentId, { title }),
   saveDocument: (workspaceId, documentId, markdown) =>
