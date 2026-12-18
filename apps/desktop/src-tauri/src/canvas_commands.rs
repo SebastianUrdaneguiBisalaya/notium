@@ -1,8 +1,11 @@
+use std::path::PathBuf;
+
 use notium_core::{
     Database,
     canvases::{
         self, Canvas, CanvasContent, CanvasError, CanvasSummary, CanvasTarget, Viewport,
         history::{self, CanvasRevision, CanvasRevisionSummary},
+        import,
         saving::{CanvasDraft, CanvasSaveOutcome, CanvasSaveQueue, CanvasSaveTarget},
     },
     workspaces::LibraryView,
@@ -25,6 +28,16 @@ pub async fn create_canvas(
         &content,
     )
     .await
+}
+
+#[tauri::command]
+pub async fn import_canvas(
+    database: State<'_, Database>,
+    workspace_id: String,
+    folder_id: Option<String>,
+    source_path: PathBuf,
+) -> Result<Canvas, CanvasError> {
+    import::import_canvas(&database, &workspace_id, folder_id.as_deref(), &source_path).await
 }
 
 #[tauri::command]

@@ -1,4 +1,4 @@
 [[permission]]
 identifier = "export-markdown"
-description = "Allows exporting notes and workspaces as portable Markdown with their attachments."
-commands.allow = ["export_document", "export_workspace"]
+description = "Allows exporting notes, canvases, and workspaces as portable Markdown and JSON Canvas files with their attachments."
+commands.allow = ["export_document", "export_canvas", "export_workspace"]

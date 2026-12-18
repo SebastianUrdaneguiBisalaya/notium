@@ -31,6 +31,7 @@ export const commands = {
 	compareDocumentRevisions: (workspaceId: string, documentId: string, fromRevision: number, toRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<RevisionComparison>("compare_document_revisions", { workspaceId, documentId, fromRevision, toRevision }, options),
 	restoreDocumentRevision: (workspaceId: string, documentId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("restore_document_revision", { workspaceId, documentId, sourceRevision, expectedRevision }, options),
 	createCanvas: (workspaceId: string, folderId: string | null, title: string, content: CanvasContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("create_canvas", { workspaceId, folderId, title, content }, options),
+	importCanvas: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("import_canvas", { workspaceId, folderId, sourcePath }, options),
 	listCanvases: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSummary_Serialize[]>("list_canvases", { workspaceId, view }, options),
 	getCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("get_canvas", { workspaceId, canvasId }, options),
 	listReferencingCanvases: (workspaceId: string, target: CanvasTarget, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSummary_Serialize[]>("list_referencing_canvases", { workspaceId, target }, options),
@@ -53,7 +54,9 @@ export const commands = {
 	deleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_attachment", { workspaceId, attachmentId }, options),
 	restoreAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_attachment", { workspaceId, attachmentId }, options),
 	importMarkdown: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("import_markdown", { workspaceId, folderId, sourcePath }, options),
+	importFolder: (workspaceId: string, folderId: string | null, sourceDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("import_folder", { workspaceId, folderId, sourceDirectory }, options),
 	exportDocument: (workspaceId: string, documentId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_document", { workspaceId, documentId, parentDirectory }, options),
+	exportCanvas: (workspaceId: string, canvasId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_canvas", { workspaceId, canvasId, parentDirectory }, options),
 	exportWorkspace: (workspaceId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_workspace", { workspaceId, parentDirectory }, options),
 	permanentlyDeleteDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_document", { workspaceId, documentId }, options),
 	permanentlyDeleteCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_canvas", { workspaceId, canvasId }, options),
@@ -315,6 +318,10 @@ export type CanvasError =
 { code: "revisionLimitReached" } |
 /**  The canvas must be in the trash before it can be permanently deleted. */
 { code: "notInTrash" } |
+/**  The file to import is not a UTF-8 JSON Canvas file with a `.canvas` extension. */
+{ code: "unsupportedImport" } |
+/**  The file to import cannot be read. */
+{ code: "sourceUnavailable"; detail: string } |
 /**  A queued save ended before it could report a result. */
 { code: "saveInterrupted" } |
 /**  Turso could not complete the operation. */
@@ -669,6 +676,8 @@ export type ExportError =
 { code: "workspaceNotFound" } |
 /**  The note is missing or unavailable. */
 { code: "documentNotFound" } |
+/**  The canvas is missing or unavailable. */
+{ code: "canvasNotFound" } |
 /**  The parent directory is unavailable. */
 { code: "destinationUnavailable"; detail: string } |
 /**  Files could not be written or copied. */
@@ -682,6 +691,8 @@ export type ExportSummary = {
 	directory: string,
 	/**  Number of exported notes. */
 	notes: number,
+	/**  Number of exported canvases. */
+	canvases: number,
 	/**  Number of copied attachments. */
 	attachments: number,
 };
@@ -750,6 +761,38 @@ export type GraphNode_Serialize = {
 	title: string,
 	/**  The containing folder, if any. */
 	folderId: string | null,
+};
+
+/**  A failure from a folder import. Nothing is imported when one occurs. */
+export type ImportError =
+/**  The source folder or one of its files cannot be read. */
+{ code: "sourceUnavailable"; detail: string } |
+/**  A `.md` file, by its path in the source folder, is not UTF-8 or has a blank name. */
+{ code: "invalidNote"; detail: string } |
+/**  A `.canvas` file is not a valid JSON Canvas file. */
+{ code: "invalidCanvas"; detail: {
+	/**  The path of the file in the source folder. */
+	path: string,
+	/**  What is wrong with the file. */
+	reason: string,
+} } |
+/**  The workspace or target folder is unavailable. */
+{ code: "locationUnavailable" } |
+/**  Files could not be copied into the attachment store. */
+{ code: "storage"; detail: string } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  The result of a completed folder import. */
+export type ImportSummary = {
+	/**  Number of created folders. */
+	folders: number,
+	/**  Number of imported notes. */
+	notes: number,
+	/**  Number of imported canvases. */
+	canvases: number,
+	/**  Number of imported attachments. */
+	attachments: number,
 };
 
 /**  The interface language. */

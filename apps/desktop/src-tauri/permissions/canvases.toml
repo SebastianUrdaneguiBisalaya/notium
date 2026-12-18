@@ -1,8 +1,9 @@
 [[permission]]
 identifier = "manage-canvases"
-description = "Allows managing canvases, their trash, viewports, grouped saves, revisions, and references."
+description = "Allows managing and importing canvases, their trash, viewports, grouped saves, revisions, and references."
 commands.allow = [
     "create_canvas",
+    "import_canvas",
     "list_canvases",
     "get_canvas",
     "list_referencing_canvases",

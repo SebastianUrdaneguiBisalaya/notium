@@ -14,7 +14,7 @@ const MAX_NAME_ATTEMPTS: u32 = 1000;
 pub(crate) struct Plan {
     /// Folder paths to create, including empty folders.
     pub directories: Vec<Vec<String>>,
-    /// Note paths and their exported Markdown.
+    /// Note and canvas paths and their exported contents.
     pub files: Vec<(Vec<String>, String)>,
     /// Attachment file names and the stored files to copy.
     pub attachments: Vec<(String, PathBuf)>,
@@ -39,12 +39,12 @@ pub(crate) fn write_plan(parent: &Path, name: &str, plan: Plan) -> Result<PathBu
     for directory in &plan.directories {
         fs::create_dir_all(join(root, directory)).map_err(storage)?;
     }
-    for (path, markdown) in &plan.files {
+    for (path, contents) in &plan.files {
         let path = join(root, path);
         if let Some(directory) = path.parent() {
             fs::create_dir_all(directory).map_err(storage)?;
         }
-        fs::write(path, markdown).map_err(storage)?;
+        fs::write(path, contents).map_err(storage)?;
     }
     if !plan.attachments.is_empty() {
         let directory = root.join(ATTACHMENTS_DIR);

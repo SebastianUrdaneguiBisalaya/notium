@@ -44,12 +44,29 @@ pub async fn create(
     parent_id: Option<&str>,
     name: &str,
 ) -> Result<Folder> {
-    let name = validate_name(name)?;
     let mut connection = connect(database).await?;
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
-    require_available_parent(&transaction, workspace_id, parent_id).await?;
+    let folder = insert(&transaction, workspace_id, parent_id, name).await?;
+    transaction.commit().await?;
+    Ok(folder)
+}
+
+/// Creates a folder within the caller's transaction.
+///
+/// # Errors
+///
+/// Returns an error if the name is blank, the workspace or parent is
+/// unavailable, or storage fails.
+pub async fn insert(
+    transaction: &Transaction<'_>,
+    workspace_id: &str,
+    parent_id: Option<&str>,
+    name: &str,
+) -> Result<Folder> {
+    let name = validate_name(name)?;
+    require_available_parent(transaction, workspace_id, parent_id).await?;
 
     let id = Uuid::new_v4().to_string();
     let created_at = transaction
@@ -64,7 +81,6 @@ pub async fn create(
         .await?
         .ok_or(WorkspaceError::FolderNotFound)?
         .get(0)?;
-    transaction.commit().await?;
     Ok(Folder {
         id,
         workspace_id: workspace_id.to_owned(),

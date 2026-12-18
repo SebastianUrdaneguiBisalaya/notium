@@ -1,6 +1,6 @@
 [[permission]]
 identifier = "manage-attachments"
-description = "Allows storing, reading, and recovering local attachments and importing Markdown notes."
+description = "Allows storing, reading, and recovering local attachments, importing Markdown notes, and importing folders of notes, canvases, and attachments."
 commands.allow = [
     "attach_file",
     "list_attachments",
@@ -8,4 +8,5 @@ commands.allow = [
     "delete_attachment",
     "restore_attachment",
     "import_markdown",
+    "import_folder",
 ]
