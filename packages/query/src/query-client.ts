@@ -1,5 +1,5 @@
 import {
-  isCancelledError,
+  CancelledError,
   MutationCache,
   QueryCache,
   QueryClient,
@@ -37,7 +37,7 @@ export function createAppQueryClient({
   language,
 }: QueryClientOptions): QueryClient {
   function notifyError(error: unknown, id: string): void {
-    if (!isCancelledError(error)) {
+    if (!(error instanceof CancelledError)) {
       notify({ id, type: "error", title: ipcErrorMessage(error, language()) });
     }
   }

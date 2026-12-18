@@ -1,1 +1,33 @@
 @import "@notium/ui/globals.css";
+
+/* Keep the default dark sidebar in the same neutral scale as the rest of the app. */
+.dark {
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+}
+
+/* Reset light preview tokens so they never inherit the surrounding palette. */
+:where(.interface-preview:not(.dark)) {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --secondary: oklch(0.97 0 0);
+  --accent: oklch(0.97 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-primary: var(--primary);
+  --sidebar-accent: var(--accent);
+  --border: oklch(0.922 0 0);
+}
+
+/* Both the document and each preview set their own color and appearance. */
+.interface-palette {
+  --primary: var(--palette-color);
+  --primary-foreground: oklch(0.22 0 0);
+  --secondary: color-mix(in oklab, var(--palette-color) 24%, var(--background));
+  --accent: color-mix(in oklab, var(--palette-color) 38%, var(--background));
+  --ring: color-mix(in oklab, var(--palette-color) 44%, var(--foreground));
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-ring: var(--ring);
+}

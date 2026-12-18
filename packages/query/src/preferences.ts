@@ -13,7 +13,26 @@ export interface PreferencesTransport {
   updatePreferences(input: PreferencesInput_Deserialize): Promise<Preferences_Serialize>;
 }
 
+/** A platform commits setup and its preferences together. */
+export interface OnboardingTransport {
+  completeOnboarding(input: PreferencesInput_Deserialize): Promise<Preferences_Serialize>;
+}
+
 export const preferencesKey = ["preferences"] as const;
+
+export function completeOnboardingOptions(
+  transport: OnboardingTransport,
+  client: QueryClient,
+): UseMutationOptions<Preferences_Serialize, unknown, PreferencesInput_Deserialize> {
+  return mutationOptions({
+    mutationKey: ["preferences", "complete-onboarding"],
+    mutationFn: (input: PreferencesInput_Deserialize) =>
+      transport.completeOnboarding(input),
+    onSuccess: (preferences) => {
+      client.setQueryData(preferencesKey, preferences);
+    },
+  });
+}
 
 /** Reads preferences through an injected transport and the shared error handler. */
 export function preferencesQueryOptions(

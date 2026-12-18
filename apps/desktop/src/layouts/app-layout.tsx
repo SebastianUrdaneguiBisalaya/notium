@@ -15,13 +15,6 @@ export function AppLayout() {
         >
           {t("navigation.home")}
         </Link>
-        <Link
-          to="/onboarding"
-          className="rounded-sm focus-visible:outline-2"
-          activeProps={{ className: "font-semibold" }}
-        >
-          {t("navigation.getStarted")}
-        </Link>
       </nav>
       <main className="grid flex-1 place-items-center p-6">
         <Outlet />

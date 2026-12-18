@@ -44,10 +44,12 @@ impl ThemeMode {
 #[serde(rename_all = "camelCase")]
 pub enum Language {
     /// English.
-    #[default]
     En,
     /// Spanish.
     Es,
+    /// Follow the operating system language.
+    #[default]
+    System,
 }
 
 impl Language {
@@ -55,6 +57,7 @@ impl Language {
         match self {
             Self::En => "en",
             Self::Es => "es",
+            Self::System => "system",
         }
     }
 
@@ -62,6 +65,7 @@ impl Language {
         match value {
             "en" => Ok(Self::En),
             "es" => Ok(Self::Es),
+            "system" => Ok(Self::System),
             other => Err(unexpected("language", other)),
         }
     }
@@ -82,6 +86,8 @@ pub struct Preferences {
     pub palette: String,
     /// ISO 8601 UTC time of the last update.
     pub updated_at: String,
+    /// Whether the user has finished first-run setup.
+    pub onboarding_completed: bool,
 }
 
 /// The complete set of preferences to store.
@@ -133,7 +139,7 @@ const MAX_PALETTE_LENGTH: usize = 64;
 pub async fn get(connection: &Connection) -> Result<Preferences> {
     let mut rows = connection
         .query(
-            "SELECT theme_mode, language, time_zone, palette, updated_at
+            "SELECT theme_mode, language, time_zone, palette, updated_at, onboarding_completed
              FROM preferences WHERE id = 1",
             (),
         )
@@ -148,6 +154,7 @@ pub async fn get(connection: &Connection) -> Result<Preferences> {
         time_zone: row.get(2)?,
         palette: row.get(3)?,
         updated_at: row.get(4)?,
+        onboarding_completed: row.get::<i64>(5)? != 0,
     })
 }
 
@@ -163,6 +170,25 @@ pub async fn update(
     transaction: &Transaction<'_>,
     input: &PreferencesInput,
 ) -> Result<Preferences> {
+    store(transaction, input, false).await
+}
+
+/// Stores the chosen preferences and marks onboarding complete in the same transaction.
+///
+/// # Errors
+/// Returns an error if validation or storage fails.
+pub async fn complete_onboarding(
+    transaction: &Transaction<'_>,
+    input: &PreferencesInput,
+) -> Result<Preferences> {
+    store(transaction, input, true).await
+}
+
+async fn store(
+    transaction: &Transaction<'_>,
+    input: &PreferencesInput,
+    complete: bool,
+) -> Result<Preferences> {
     let time_zone = input
         .time_zone
         .as_deref()
@@ -173,13 +199,15 @@ pub async fn update(
         .execute(
             "UPDATE preferences
              SET theme_mode = ?1, language = ?2, time_zone = ?3, palette = ?4,
+                 onboarding_completed = CASE WHEN ?5 THEN 1 ELSE onboarding_completed END,
                  updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
              WHERE id = 1",
             params![
                 input.theme_mode.as_str(),
                 input.language.as_str(),
                 time_zone.as_deref(),
-                palette
+                palette,
+                i64::from(complete)
             ],
         )
         .await?;
