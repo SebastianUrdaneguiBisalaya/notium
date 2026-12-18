@@ -8,6 +8,7 @@ import { createSlashStore } from "../slash/store";
 import { useAutosave } from "../use-autosave";
 import { FormulaDialog } from "./formula-dialog";
 import { NoteTitle } from "./note-title";
+import { SelectionMenu } from "./selection-menu";
 import { SlashMenu } from "./slash-menu";
 import "katex/dist/katex.min.css";
 
@@ -38,6 +39,7 @@ export function NoteEditor({ document }: { document: Document_Serialize }) {
       <NoteTitle summary={summary} />
       <EditorContent editor={editor} className="flex flex-1 flex-col" />
       <SlashMenu editor={editor} store={slash} />
+      <SelectionMenu editor={editor} />
       <FormulaDialog editor={editor} store={slash} />
     </article>
   );
