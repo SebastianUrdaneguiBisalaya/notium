@@ -82,7 +82,8 @@ flowchart TD
     CORE --> LNK["notium-links"]
     CORE --> ATT["notium-attachments"]
     CORE --> EXP["notium-export"]
-    WS & DOC & LNK & ATT & EXP --> DB["notium-db<br/>connections and migrations"]
+    CORE --> PRF["notium-preferences"]
+    WS & DOC & LNK & ATT & EXP & PRF --> DB["notium-db<br/>connections and migrations"]
     DB --> TURSO[("notium.db<br/>local Turso database")]
     ATT --> FILES[("attachments/<br/>app data directory")]
     EXP --> OUT[("Exported .md files<br/>chosen directory")]
@@ -102,6 +103,7 @@ frontend and backend cannot drift apart.
 | `notium-links` | Parses and resolves internal links, maintains the link index, preserves links on renames and moves, and rewrites links for export. |
 | `notium-attachments` | Stores attachment files safely, records their metadata, controls access, and recovers from interrupted copies. |
 | `notium-export` | Builds portable Markdown exports of a note or a workspace. |
+| `notium-preferences` | Stores the interface preferences: theme mode, language, IANA time zone, and color palette. |
 | `notium-core` | The application API. Coordinates operations that span several domains in a single transaction. |
 | `notium-desktop` | Tauri app wiring, commands, permissions, and the TypeScript binding exporter. |
 
@@ -113,6 +115,7 @@ flowchart LR
     core --> documents[notium-documents]
     core --> attachments[notium-attachments]
     core --> workspaces[notium-workspaces]
+    core --> preferences[notium-preferences]
     core --> db[notium-db]
     export --> links
     export --> attachments
@@ -412,6 +415,7 @@ All commands are available as typed functions in `@notium/ipc` (for example
 | Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
 | Import and export | `import_markdown`, `export_document`, `export_workspace` |
 | Trash and maintenance | `permanently_delete_document`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |
+| Preferences | `get_preferences`, `update_preferences` |
 
 Each group is granted to the main window through its own Tauri permission in
 `apps/desktop/src-tauri/permissions`.
@@ -423,7 +427,7 @@ Notium keeps its data in the operating system's application data directory for
 
 | Path | Contents |
 | --- | --- |
-| `notium.db` | The Turso database (and its write-ahead log) with all workspaces, folders, notes, revisions, link index entries, and attachment metadata. |
+| `notium.db` | The Turso database (and its write-ahead log) with all workspaces, folders, notes, revisions, link index entries, attachment metadata, and interface preferences. |
 | `attachments/<id>` | The bytes of each attachment, named by attachment ID. |
 | `attachments/.staging/` | Temporary files for copies in progress, cleaned at startup. |
 
@@ -463,6 +467,7 @@ notium/
 │   ├── documents/          # notium-documents
 │   ├── export/             # notium-export
 │   ├── links/              # notium-links
+│   ├── preferences/        # notium-preferences
 │   └── workspaces/         # notium-workspaces
 ├── packages/
 │   └── ipc/                # @notium/ipc, generated TypeScript bindings

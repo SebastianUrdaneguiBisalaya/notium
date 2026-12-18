@@ -5,6 +5,7 @@ mod document_commands;
 mod export_commands;
 mod history_commands;
 mod link_commands;
+mod preference_commands;
 mod trash_commands;
 mod workspace_commands;
 
@@ -18,6 +19,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use export_commands::*;
     use history_commands::*;
     use link_commands::*;
+    use preference_commands::*;
     use trash_commands::*;
     use workspace_commands::*;
 
@@ -61,6 +63,8 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         permanently_delete_workspace,
         permanently_delete_attachment,
         compact_database,
+        get_preferences,
+        update_preferences,
     ])
 }
 

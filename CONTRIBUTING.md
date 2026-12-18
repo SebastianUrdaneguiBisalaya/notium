@@ -236,7 +236,8 @@ git branch -d feat/42-tag-notes
 
 - Keep domain logic in its crate: connections and migrations in `crates/db`, workspaces and
   folders in `crates/workspaces`, notes and revisions in `crates/documents`, links in
-  `crates/links`, attachments in `crates/attachments`, and exports in `crates/export`.
+  `crates/links`, attachments in `crates/attachments`, exports in `crates/export`, and interface
+  preferences in `crates/preferences`.
 - Coordinate operations that span several domains in `crates/core`. Domain crates may use
   lower-level crates but never depend on `notium-core`.
 - Keep Tauri commands thin: they call the core API and nothing else.

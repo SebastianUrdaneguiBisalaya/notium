@@ -13,6 +13,7 @@
     "manage-attachments",
     "export-markdown",
     "permanently-delete",
-    "compact-database"
+    "compact-database",
+    "manage-preferences"
   ]
 }

@@ -14,6 +14,7 @@ pub mod links {
         document_links, workspace_graph,
     };
 }
+pub mod preferences;
 pub mod workspaces;
 
 use std::{io, path::Path};
