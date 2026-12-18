@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{io::Cursor, path::PathBuf};
 
 use notium_core::{
     Database,
@@ -17,6 +17,18 @@ pub async fn attach_file(
     source_path: PathBuf,
 ) -> Result<Attachment, AttachmentError> {
     attachments::attach(&database, &store, &workspace_id, &source_path).await
+}
+
+#[tauri::command]
+pub async fn attach_bytes(
+    database: State<'_, Database>,
+    store: State<'_, AttachmentStore>,
+    workspace_id: String,
+    file_name: String,
+    bytes: Vec<u8>,
+) -> Result<Attachment, AttachmentError> {
+    let content = Cursor::new(bytes);
+    attachments::attach_reader(&database, &store, &workspace_id, &file_name, content).await
 }
 
 #[tauri::command]

@@ -28,6 +28,8 @@ export interface LibraryTransport {
   ): Promise<AttachmentFile_Serialize>;
   /** Asks for a file and stores it. Resolves `null` if none is chosen. */
   attachFile(workspaceId: string): Promise<Attachment_Serialize | null>;
+  /** Stores a dropped or pasted file. */
+  attachContent(workspaceId: string, file: File): Promise<Attachment_Serialize>;
   saveDocument(
     workspaceId: string,
     documentId: string,
@@ -237,4 +239,11 @@ export const attachFileOptions = (transport: LibraryTransport) =>
   mutationOptions({
     mutationKey: ["attachments", "attach"],
     mutationFn: (workspaceId: string) => transport.attachFile(workspaceId),
+  });
+
+export const attachContentOptions = (transport: LibraryTransport) =>
+  mutationOptions({
+    mutationKey: ["attachments", "content"],
+    mutationFn: ({ workspaceId, file }: { workspaceId: string; file: File }) =>
+      transport.attachContent(workspaceId, file),
   });

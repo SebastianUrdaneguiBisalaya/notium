@@ -22,6 +22,7 @@ export {
   documentQueryOptions,
   attachmentQueryOptions,
   attachFileOptions,
+  attachContentOptions,
 } from "./library";
 export type { LibraryTransport } from "./library";
 export {

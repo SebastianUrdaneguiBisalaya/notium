@@ -1,7 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { Editor } from "@tiptap/core";
-import type { DocumentSummary_Serialize } from "@notium/ipc";
+import type { Attachment_Serialize, DocumentSummary_Serialize } from "@notium/ipc";
 import {
+  attachContentOptions,
   attachFileOptions,
   documentsKey,
   documentsQueryOptions,
@@ -15,6 +16,26 @@ import { attachmentPrefix } from "./components/attachment-image";
 
 const imageFile = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
 
+/** Embeds an image, or links any other file. */
+function insertAttachment(
+  editor: Editor,
+  attachment: Attachment_Serialize,
+  position?: number,
+): void {
+  if (editor.isDestroyed) return;
+  const target = `${attachmentPrefix}${attachment.id}`;
+  const name = attachment.fileName;
+  const content = imageFile.test(name)
+    ? { type: "image", attrs: { src: target, alt: name } }
+    : { type: "text", text: name, marks: [{ type: "link", attrs: { href: target } }] };
+  // The document can have changed while the file was being stored.
+  const at = Math.min(
+    position ?? editor.state.selection.to,
+    editor.state.doc.content.size,
+  );
+  editor.chain().focus().insertContentAt(at, content).run();
+}
+
 /** What the editor needs from the app: other notes and file attachments. */
 export function useNoteHost(workspaceId: string) {
   const client = useQueryClient();
@@ -22,6 +43,9 @@ export function useNoteHost(workspaceId: string) {
   const openDocument = useTabs((state) => state.openDocument);
   const { createDocument } = useCreateDocument();
   const { mutate: attach } = useMutation(attachFileOptions(libraryTransport));
+  const { mutateAsync: attachContent } = useMutation(
+    attachContentOptions(libraryTransport),
+  );
 
   return {
     titles: (): string[] =>
@@ -47,23 +71,27 @@ export function useNoteHost(workspaceId: string) {
     attachFile(editor: Editor): void {
       attach(workspaceId, {
         onSuccess: (attachment) => {
-          if (!attachment || editor.isDestroyed) return;
-          const target = `${attachmentPrefix}${attachment.id}`;
-          const name = attachment.fileName;
-          const chain = editor.chain().focus();
-          if (imageFile.test(name)) {
-            chain.setImage({ src: target, alt: name }).run();
-          } else {
-            chain
-              .insertContent({
-                type: "text",
-                text: name,
-                marks: [{ type: "link", attrs: { href: target } }],
-              })
-              .run();
-          }
+          if (attachment) insertAttachment(editor, attachment);
         },
       });
+    },
+    /** Stores dropped or pasted files and embeds them, in order, at `position`. */
+    attachContent(editor: Editor, files: File[], position?: number): void {
+      // One at a time, so the files appear in the order they were given.
+      void files
+        .reduce(
+          (previous, file) =>
+            previous.then(async (next) => {
+              const attachment = await attachContent({ workspaceId, file });
+              insertAttachment(editor, attachment, next);
+              // Following files go after this one instead of replacing it.
+              return editor.isDestroyed ? next : editor.state.selection.to;
+            }),
+          Promise.resolve(position),
+        )
+        .catch(() => {
+          // The query client already reported the failure.
+        });
     },
   };
 }

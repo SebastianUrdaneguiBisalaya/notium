@@ -51,6 +51,7 @@ export const commands = {
 	getWorkspaceGraph: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceGraph_Serialize>("get_workspace_graph", { workspaceId }, options),
 	searchWorkspace: (workspaceId: string, query: string, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<SearchResult_Serialize[]>("search_workspace", { workspaceId, query, limit }, options),
 	attachFile: (workspaceId: string, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize>("attach_file", { workspaceId, sourcePath }, options),
+	attachBytes: (workspaceId: string, fileName: string, bytes: number[], options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize>("attach_bytes", { workspaceId, fileName, bytes }, options),
 	listAttachments: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize[]>("list_attachments", { workspaceId, view }, options),
 	openAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentFile_Serialize>("open_attachment", { workspaceId, attachmentId }, options),
 	deleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_attachment", { workspaceId, attachmentId }, options),

@@ -18,6 +18,7 @@
     "@tanstack/react-router": "catalog:",
     "@tiptap/extension-bubble-menu": "catalog:",
     "@tiptap/extension-code-block-lowlight": "catalog:",
+    "@tiptap/extension-file-handler": "catalog:",
     "@tiptap/extension-highlight": "catalog:",
     "@tiptap/extension-image": "catalog:",
     "@tiptap/extension-list": "catalog:",

@@ -192,3 +192,44 @@ fn failed_attachments_and_interrupted_copies_leave_no_files() -> Result<(), Box<
             Ok(())
         })
 }
+
+#[test]
+fn attaches_content_without_a_source_file_under_its_file_name() -> Result<(), Box<dyn Error>> {
+    let directory = tempfile::tempdir()?;
+    let app_data = directory.path().join("app-data");
+    tokio::runtime::Builder::new_current_thread()
+        .build()?
+        .block_on(async {
+            let database = initialize(&app_data).await?;
+            let store = AttachmentStore::new(&app_data)?;
+            let workspace = workspaces::create(&database, "Research").await?;
+
+            let content = std::io::Cursor::new(vec![1_u8, 2, 3]);
+            let attachment = attachments::attach_reader(
+                &database,
+                &store,
+                &workspace.id,
+                "../pasted.png",
+                content,
+            )
+            .await?;
+            assert_eq!(attachment.file_name, "pasted.png");
+            assert_eq!(attachment.size_bytes, 3);
+            let file = attachments::open(&database, &store, &workspace.id, &attachment.id).await?;
+            assert_eq!(fs::read(file.path)?, [1, 2, 3]);
+
+            let unnamed = attachments::attach_reader(
+                &database,
+                &store,
+                &workspace.id,
+                "..",
+                std::io::Cursor::new(Vec::new()),
+            )
+            .await;
+            assert!(matches!(
+                unnamed,
+                Err(AttachmentError::SourceUnavailable(_))
+            ));
+            Ok(())
+        })
+}

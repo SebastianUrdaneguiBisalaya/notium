@@ -1,6 +1,7 @@
 import { generateHTML } from "@tiptap/core";
 import type { Extensions } from "@tiptap/core";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+import { FileHandler } from "@tiptap/extension-file-handler";
 import { Highlight } from "@tiptap/extension-highlight";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Mathematics } from "@tiptap/extension-mathematics";
@@ -42,6 +43,10 @@ export function editorExtensions(
     TaskItem.configure({ nested: true }),
     TableKit,
     attachmentImage(workspaceId),
+    FileHandler.configure({
+      onPaste: (editor, files) => host.attachContent(editor, files),
+      onDrop: (editor, files, position) => host.attachContent(editor, files, position),
+    }),
     obsidianSyntax(host.openNote),
     wikilinkMenu(store, host.titles),
     Highlight,
