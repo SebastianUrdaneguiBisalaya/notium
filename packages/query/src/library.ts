@@ -13,6 +13,8 @@ import type {
   CanvasSummary_Serialize,
   CardConversion_Serialize,
   CanvasRevisionSummary,
+  ExportSummary,
+  ImportSummary,
   WorkspaceGraph_Serialize,
   CanvasRevision_Serialize,
   Canvas_Serialize,
@@ -22,7 +24,21 @@ import type {
 } from "@notium/ipc";
 
 /** Library operations supplied by the app platform. */
+/** What to import, and into which folder. */
+export interface ImportRequest {
+  kind: "notes" | "canvas" | "folder";
+  folderId: string | null;
+}
+
+export type ExportRequest =
+  | { kind: "workspace" }
+  | { kind: "note" | "canvas"; id: string };
+
 export interface LibraryTransport {
+  /** Asks what to import. Resolves `null` if nothing is chosen. */
+  importItems(workspaceId: string, request: ImportRequest): Promise<ImportSummary | null>;
+  /** Asks where to export. Resolves `null` if nothing is chosen. */
+  exportItems(workspaceId: string, request: ExportRequest): Promise<ExportSummary | null>;
   listWorkspaces(): Promise<Workspace_Serialize[]>;
   listDocuments(workspaceId: string): Promise<DocumentSummary_Serialize[]>;
   createWorkspace(name: string): Promise<Workspace_Serialize>;
@@ -856,4 +872,22 @@ export const graphQueryOptions = (transport: LibraryTransport, workspaceId: stri
     queryFn: () => transport.getWorkspaceGraph(workspaceId),
     // Any edit can change it, so it is read again on every visit.
     gcTime: 0,
+  });
+
+export const importOptions = (
+  transport: LibraryTransport,
+  client: QueryClient,
+  workspaceId: string,
+) =>
+  mutationOptions({
+    mutationKey: ["library", "import", workspaceId],
+    mutationFn: (request: ImportRequest) => transport.importItems(workspaceId, request),
+    // Settled, because a failed import can still leave what came before it.
+    onSettled: () => refreshTree(transport, client, workspaceId),
+  });
+
+export const exportOptions = (transport: LibraryTransport, workspaceId: string) =>
+  mutationOptions({
+    mutationKey: ["library", "export", workspaceId],
+    mutationFn: (request: ExportRequest) => transport.exportItems(workspaceId, request),
   });

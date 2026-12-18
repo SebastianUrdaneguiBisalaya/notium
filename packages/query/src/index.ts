@@ -7,6 +7,7 @@ export {
   completeOnboardingOptions,
 } from "./preferences";
 export type { OnboardingTransport, PreferencesTransport } from "./preferences";
+export type { ImportRequest, ExportRequest } from "./library";
 export {
   workspacesKey,
   documentsKey,
@@ -28,6 +29,8 @@ export {
   deleteCanvasOptions,
   convertCardOptions,
   foldersQueryOptions,
+  importOptions,
+  exportOptions,
   graphQueryOptions,
   createFolderOptions,
   renameFolderOptions,

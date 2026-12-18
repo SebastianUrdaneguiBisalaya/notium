@@ -1,5 +1,11 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { FileTextIcon, FrameIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import {
+  FileOutputIcon,
+  FileTextIcon,
+  FrameIcon,
+  PencilIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import type { ComponentProps, FormEvent } from "react";
 import { useTranslation } from "@notium/i18n/react";
@@ -41,6 +47,7 @@ import { libraryTransport } from "../../../lib/transport";
 import { tabPath, tabRoute } from "../../tabs/route";
 import { useTabs } from "../../tabs/store";
 import { useCloseTab } from "../../tabs/use-close-tab";
+import { useTransfer } from "../../transfer/use-transfer";
 
 /** A note or a canvas listed in the sidebar. */
 export interface LibraryItem {
@@ -176,6 +183,7 @@ export function DocumentMenuItem({
   const openDocument = useTabs((state) => state.openDocument);
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const close = () => setDialog(null);
+  const transfer = useTransfer(document.workspaceId);
   const tab = {
     kind: document.kind,
     documentId: document.id,
@@ -212,6 +220,18 @@ export function DocumentMenuItem({
           <ContextMenuItem onClick={() => setDialog("rename")}>
             <PencilIcon />
             {t("library.rename")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={transfer.isPending}
+            onClick={() =>
+              transfer.exportTo({
+                kind: document.kind === "canvas" ? "canvas" : "note",
+                id: document.id,
+              })
+            }
+          >
+            <FileOutputIcon />
+            {t("transfer.export")}
           </ContextMenuItem>
           <ContextMenuItem variant="destructive" onClick={() => setDialog("delete")}>
             <Trash2Icon />
