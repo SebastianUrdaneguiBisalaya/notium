@@ -23,6 +23,7 @@ workspace can be exported as plain `.md` files that work in any other editor.
   - [Save grouping](#save-grouping)
   - [History, comparison, and restoration](#history-comparison-and-restoration)
   - [Internal links, backlinks, and the graph](#internal-links-backlinks-and-the-graph)
+  - [Canvases](#canvases)
   - [Attachments](#attachments)
   - [Markdown import](#markdown-import)
   - [Markdown export](#markdown-export)
@@ -54,16 +55,17 @@ workspace can be exported as plain `.md` files that work in any other editor.
 
 | Area | What Notium does |
 | --- | --- |
-| Organization | Multiple workspaces, each with nested folders and notes. |
+| Organization | Multiple workspaces, each with nested folders, notes, and canvases. |
 | Editing | Saves the full title and Markdown of a note as a new revision, with optimistic concurrency checks. |
 | Save policy | Groups rapid edits per editor session within a configurable window before saving. |
 | History | Lists revisions, reads any snapshot, compares two revisions line by line, and restores old versions. |
 | Links | Supports wikilinks and Markdown links, resolves them by title or path, and exposes backlinks and a workspace graph. |
 | Link maintenance | Rewrites links in other notes when a note or folder is renamed or moved, so they keep resolving. |
+| Canvases | Boards of text cards, notes, attachments, other canvases, links, and groups connected by edges, saved as full revisions like notes. |
 | Attachments | Copies files into app storage, references them by ID from Markdown, and keeps them available to the revisions that use them. |
 | Import | Imports a `.md` file as an editable note with an initial revision. |
 | Export | Exports a note or a whole workspace as `.md` files with relative links and copied attachments. |
-| Trash | Recoverable deletion for workspaces, folders, notes, and attachments, plus permanent deletion and database compaction. |
+| Trash | Recoverable deletion for workspaces, folders, notes, canvases, and attachments, plus permanent deletion and database compaction. |
 
 ## Architecture
 
@@ -79,11 +81,12 @@ flowchart TD
     CMD --> CORE["notium-core<br/>cross-domain transactions"]
     CORE --> WS["notium-workspaces"]
     CORE --> DOC["notium-documents"]
+    CORE --> CNV["notium-canvases"]
     CORE --> LNK["notium-links"]
     CORE --> ATT["notium-attachments"]
     CORE --> EXP["notium-export"]
     CORE --> PRF["notium-preferences"]
-    WS & DOC & LNK & ATT & EXP & PRF --> DB["notium-db<br/>connections and migrations"]
+    WS & DOC & CNV & LNK & ATT & EXP & PRF --> DB["notium-db<br/>connections and migrations"]
     DB --> TURSO[("notium.db<br/>local Turso database")]
     ATT --> FILES[("attachments/<br/>app data directory")]
     EXP --> OUT[("Exported .md files<br/>chosen directory")]
@@ -100,6 +103,7 @@ frontend and backend cannot drift apart.
 | `notium-db` | Opens the local Turso database, configures connections, applies versioned migrations, and compacts the file. |
 | `notium-workspaces` | Workspaces and nested folders, including trash visibility and permanent deletion. |
 | `notium-documents` | Notes and their immutable revisions, history queries, and line-based comparison. |
+| `notium-canvases` | Canvases of connected nodes, content validation, immutable revisions, history queries, and the saved viewport. |
 | `notium-links` | Parses and resolves internal links, maintains the link index, preserves links on renames and moves, and rewrites links for export. |
 | `notium-attachments` | Stores attachment files safely, records their metadata, controls access, and recovers from interrupted copies. |
 | `notium-export` | Builds portable Markdown exports of a note or a workspace. |
@@ -113,6 +117,7 @@ flowchart LR
     core --> export[notium-export]
     core --> links[notium-links]
     core --> documents[notium-documents]
+    core --> canvases[notium-canvases]
     core --> attachments[notium-attachments]
     core --> workspaces[notium-workspaces]
     core --> preferences[notium-preferences]
@@ -124,9 +129,11 @@ flowchart LR
     links --> attachments
     links --> workspaces
     documents --> workspaces
+    canvases --> workspaces
     attachments --> workspaces
     workspaces --> db
     documents --> db
+    canvases --> db
     links --> db
     attachments --> db
     export --> db
@@ -146,6 +153,9 @@ erDiagram
     DOCUMENTS ||--o{ DOCUMENT_LINKS : "is source of"
     DOCUMENTS |o--o{ DOCUMENT_LINKS : "is target of"
     WORKSPACES ||--o{ ATTACHMENTS : stores
+    WORKSPACES ||--o{ CANVASES : owns
+    FOLDERS |o--o{ CANVASES : holds
+    CANVASES ||--|{ CANVAS_REVISIONS : "has history"
 
     WORKSPACES {
         text id PK
@@ -182,6 +192,23 @@ erDiagram
         text target_id FK
         int ambiguous
     }
+    CANVASES {
+        text id PK
+        text workspace_id FK
+        text folder_id FK
+        int current_revision
+        int viewport_x
+        int viewport_y
+        int viewport_zoom_percent
+        text deleted_at
+    }
+    CANVAS_REVISIONS {
+        text canvas_id PK
+        int revision PK
+        text title
+        text content
+        text saved_at
+    }
     ATTACHMENTS {
         text id PK
         text workspace_id FK
@@ -192,10 +219,13 @@ erDiagram
     }
 ```
 
-- A **workspace** is an independent library. Folders, notes, links, and attachments never cross
-  workspace boundaries.
+- A **workspace** is an independent library. Folders, notes, canvases, links, and attachments
+  never cross workspace boundaries.
 - A **note** (`documents`) stores only its location, its current revision number, and its deletion
   state. Its title and Markdown live in **revisions**.
+- A **canvas** works the same way: `canvases` stores its location, revision pointer, deletion
+  state, and last viewport, and each **canvas revision** stores the title and the nodes and edges
+  as JSON.
 - The **link index** (`document_links`) is derived data: it can always be rebuilt from the current
   Markdown of the active notes.
 
@@ -313,6 +343,36 @@ flowchart LR
     D & F --> G["Rebuild the link index"]
 ```
 
+### Canvases
+
+A canvas is a board of nodes connected by edges, like Obsidian Canvas. Its model follows
+[JSON Canvas 1.0](https://jsoncanvas.org), with Notium IDs in place of file paths.
+
+| Node | Shows |
+| --- | --- |
+| `text` | A card with its own Markdown. |
+| `note` | A note, or only part of it with a subpath such as `#Goals`. |
+| `attachment` | An attachment, such as an image or a PDF. |
+| `canvas` | Another canvas. A canvas cannot show itself. |
+| `link` | An external web page. |
+| `group` | A labeled frame, optionally with an attachment as its background (`cover`, `ratio`, or `repeat`). |
+
+- Every node has an ID, a position, a size in whole pixels, and an optional color: a preset from
+  `1` to `6` or a hex color. Nodes are stored from back to front.
+- An edge connects two nodes. It can name the side of each node, show an arrow or nothing at each
+  end, and have a label and a color.
+- Canvases live in folders and follow the same location, trash, and permanent deletion rules as
+  notes. Trashing or deleting a folder or workspace applies to its canvases.
+- Every save sends the full title and content with the expected revision and appends a revision,
+  so conflicts, unchanged saves, history, and restoration work as they do for notes. Saving a new
+  title renames the canvas. The save queue groups canvas drafts per editor session, so the editor
+  can submit a draft whenever a change ends, such as when a node is dropped.
+- Content is validated before anything is stored: IDs must be unique among nodes and edges, edges
+  must connect existing nodes, sizes must be positive, colors and subpaths must be well formed,
+  and a canvas can hold at most 10,000 nodes, 20,000 edges, and 8 MiB of content.
+- The viewport (pan and zoom from 1% to 10,000%) is saved separately and does not create
+  revisions.
+
 ### Attachments
 
 Attachments are files that notes reference by ID with `notium:attachment/<id>`, for example
@@ -389,8 +449,9 @@ Only items already in the trash can be permanently deleted. Active items are rej
 | Item | Permanent deletion removes |
 | --- | --- |
 | Note | The note and all of its revisions. Links to it from other notes become unresolved, and their Markdown is not changed. |
-| Folder | The folder, its subfolders, and all of their notes. |
-| Workspace | Every folder, note, revision, link, and attachment in the workspace, including attachment files. |
+| Canvas | The canvas and all of its revisions. |
+| Folder | The folder, its subfolders, and all of their notes and canvases. |
+| Workspace | Every folder, note, canvas, revision, link, and attachment in the workspace, including attachment files. |
 | Attachment | Its metadata and its file. It is refused while a revision of a remaining note references it. |
 
 Each permanent deletion runs in a single transaction, and attachment files are removed only after
@@ -412,9 +473,10 @@ All commands are available as typed functions in `@notium/ipc` (for example
 | Save queue | `submit_document_save`, `flush_document_save` |
 | History | `list_document_revisions`, `get_document_revision`, `compare_document_revisions`, `restore_document_revision` |
 | Links | `get_document_links`, `get_workspace_graph` |
+| Canvases | `create_canvas`, `list_canvases`, `get_canvas`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
 | Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
 | Import and export | `import_markdown`, `export_document`, `export_workspace` |
-| Trash and maintenance | `permanently_delete_document`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |
+| Trash and maintenance | `permanently_delete_document`, `permanently_delete_canvas`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |
 | Preferences | `get_preferences`, `update_preferences` |
 
 Each group is granted to the main window through its own Tauri permission in
@@ -427,7 +489,7 @@ Notium keeps its data in the operating system's application data directory for
 
 | Path | Contents |
 | --- | --- |
-| `notium.db` | The Turso database (and its write-ahead log) with all workspaces, folders, notes, revisions, link index entries, attachment metadata, and interface preferences. |
+| `notium.db` | The Turso database (and its write-ahead log) with all workspaces, folders, notes, canvases, revisions, link index entries, attachment metadata, and interface preferences. |
 | `attachments/<id>` | The bytes of each attachment, named by attachment ID. |
 | `attachments/.staging/` | Temporary files for copies in progress, cleaned at startup. |
 
@@ -462,6 +524,7 @@ notium/
 │   └── www/                # Next.js landing page
 ├── crates/
 │   ├── attachments/        # notium-attachments
+│   ├── canvases/           # notium-canvases
 │   ├── core/               # notium-core and its integration tests
 │   ├── db/                 # notium-db and SQL migrations
 │   ├── documents/          # notium-documents

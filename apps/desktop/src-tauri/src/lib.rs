@@ -1,6 +1,7 @@
 //! Tauri application wiring and the shared IPC registry.
 
 mod attachment_commands;
+mod canvas_commands;
 mod document_commands;
 mod export_commands;
 mod history_commands;
@@ -9,12 +10,15 @@ mod preference_commands;
 mod trash_commands;
 mod workspace_commands;
 
-use notium_core::{attachments::AttachmentStore, documents::saving::SaveQueue};
+use notium_core::{
+    attachments::AttachmentStore, canvases::saving::CanvasSaveQueue, documents::saving::SaveQueue,
+};
 use tauri::Manager;
 
 /// Builds the IPC registry shared by the app and the TypeScript exporter.
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use attachment_commands::*;
+    use canvas_commands::*;
     use document_commands::*;
     use export_commands::*;
     use history_commands::*;
@@ -48,6 +52,19 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         get_document_revision,
         compare_document_revisions,
         restore_document_revision,
+        create_canvas,
+        list_canvases,
+        get_canvas,
+        save_canvas,
+        move_canvas,
+        delete_canvas,
+        restore_canvas,
+        set_canvas_viewport,
+        submit_canvas_save,
+        flush_canvas_save,
+        list_canvas_revisions,
+        get_canvas_revision,
+        restore_canvas_revision,
         get_document_links,
         get_workspace_graph,
         attach_file,
@@ -59,6 +76,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         export_document,
         export_workspace,
         permanently_delete_document,
+        permanently_delete_canvas,
         permanently_delete_folder,
         permanently_delete_workspace,
         permanently_delete_attachment,
@@ -85,6 +103,7 @@ pub fn run() -> tauri::Result<()> {
             tauri::async_runtime::block_on(notium_core::attachments::recover(&database, &store))?;
             app.manage(store);
             app.manage(SaveQueue::new(database.clone()));
+            app.manage(CanvasSaveQueue::new(database.clone()));
             app.manage(database);
             ipc.mount_events(app)?;
             Ok(())

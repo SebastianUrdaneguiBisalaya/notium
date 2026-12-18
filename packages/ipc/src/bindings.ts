@@ -30,6 +30,19 @@ export const commands = {
 	getDocumentRevision: (workspaceId: string, documentId: string, revision: number, options?: InvokeOptions) => __TAURI_INVOKE<DocumentRevision>("get_document_revision", { workspaceId, documentId, revision }, options),
 	compareDocumentRevisions: (workspaceId: string, documentId: string, fromRevision: number, toRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<RevisionComparison>("compare_document_revisions", { workspaceId, documentId, fromRevision, toRevision }, options),
 	restoreDocumentRevision: (workspaceId: string, documentId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("restore_document_revision", { workspaceId, documentId, sourceRevision, expectedRevision }, options),
+	createCanvas: (workspaceId: string, folderId: string | null, title: string, content: CanvasContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("create_canvas", { workspaceId, folderId, title, content }, options),
+	listCanvases: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSummary_Serialize[]>("list_canvases", { workspaceId, view }, options),
+	getCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("get_canvas", { workspaceId, canvasId }, options),
+	saveCanvas: (workspaceId: string, canvasId: string, expectedRevision: number, title: string, content: CanvasContent_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("save_canvas", { workspaceId, canvasId, expectedRevision, title, content }, options),
+	moveCanvas: (workspaceId: string, canvasId: string, folderId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("move_canvas", { workspaceId, canvasId, folderId }, options),
+	deleteCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_canvas", { workspaceId, canvasId }, options),
+	restoreCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_canvas", { workspaceId, canvasId }, options),
+	setCanvasViewport: (workspaceId: string, canvasId: string, viewport: Viewport, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_canvas_viewport", { workspaceId, canvasId, viewport }, options),
+	submitCanvasSave: (target: CanvasSaveTarget, draft: CanvasDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSaveOutcome_Serialize>("submit_canvas_save", { target, draft }, options),
+	flushCanvasSave: (target: CanvasSaveTarget, options?: InvokeOptions) => __TAURI_INVOKE<CanvasSaveOutcome_Serialize | null>("flush_canvas_save", { target }, options),
+	listCanvasRevisions: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<CanvasRevisionSummary[]>("list_canvas_revisions", { workspaceId, canvasId }, options),
+	getCanvasRevision: (workspaceId: string, canvasId: string, revision: number, options?: InvokeOptions) => __TAURI_INVOKE<CanvasRevision_Serialize>("get_canvas_revision", { workspaceId, canvasId, revision }, options),
+	restoreCanvasRevision: (workspaceId: string, canvasId: string, sourceRevision: number, expectedRevision: number, options?: InvokeOptions) => __TAURI_INVOKE<Canvas_Serialize>("restore_canvas_revision", { workspaceId, canvasId, sourceRevision, expectedRevision }, options),
 	getDocumentLinks: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<DocumentLinks_Serialize>("get_document_links", { workspaceId, documentId }, options),
 	getWorkspaceGraph: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkspaceGraph_Serialize>("get_workspace_graph", { workspaceId }, options),
 	attachFile: (workspaceId: string, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize>("attach_file", { workspaceId, sourcePath }, options),
@@ -41,6 +54,7 @@ export const commands = {
 	exportDocument: (workspaceId: string, documentId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_document", { workspaceId, documentId, parentDirectory }, options),
 	exportWorkspace: (workspaceId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_workspace", { workspaceId, parentDirectory }, options),
 	permanentlyDeleteDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_document", { workspaceId, documentId }, options),
+	permanentlyDeleteCanvas: (workspaceId: string, canvasId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_canvas", { workspaceId, canvasId }, options),
 	permanentlyDeleteFolder: (workspaceId: string, folderId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_folder", { workspaceId, folderId }, options),
 	permanentlyDeleteWorkspace: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_workspace", { workspaceId }, options),
 	permanentlyDeleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_attachment", { workspaceId, attachmentId }, options),
@@ -155,6 +169,311 @@ export type Attachment_Serialize = {
 	createdAt: string,
 	/**  UTC timestamp of an explicit deletion, if any. */
 	deletedAt: string | null,
+};
+
+/**  How a group background image fills the group. */
+export type BackgroundStyle =
+/**  Covers the whole group, cropping the image if needed. */
+"cover" |
+/**  Fits the image inside the group and keeps its aspect ratio. */
+"ratio" |
+/**  Repeats the image to fill the group. */
+"repeat";
+
+/**  The current canvas metadata, content, and last viewport. */
+export type Canvas = Canvas_Serialize | Canvas_Deserialize;
+
+/**  A JSON Canvas color: a preset from `1` to `6`, or a hex color such as `#ff8800`. */
+export type CanvasColor = string;
+
+/**
+ *  The nodes and edges of a canvas.
+ *
+ *  Nodes are listed from back to front: later nodes are drawn above earlier ones.
+ */
+export type CanvasContent = CanvasContent_Serialize | CanvasContent_Deserialize;
+
+/**
+ *  The nodes and edges of a canvas.
+ *
+ *  Nodes are listed from back to front: later nodes are drawn above earlier ones.
+ */
+export type CanvasContent_Deserialize = {
+	/**  Every node on the canvas, from back to front. */
+	nodes: CanvasNode_Deserialize[],
+	/**  Every edge between two nodes. */
+	edges: CanvasEdge_Deserialize[],
+};
+
+/**
+ *  The nodes and edges of a canvas.
+ *
+ *  Nodes are listed from back to front: later nodes are drawn above earlier ones.
+ */
+export type CanvasContent_Serialize = {
+	/**  Every node on the canvas, from back to front. */
+	nodes: CanvasNode_Serialize[],
+	/**  Every edge between two nodes. */
+	edges: CanvasEdge_Serialize[],
+};
+
+/**  A complete canvas draft and the desired save window. */
+export type CanvasDraft = CanvasDraft_Serialize | CanvasDraft_Deserialize;
+
+/**  A complete canvas draft and the desired save window. */
+export type CanvasDraft_Deserialize = {
+	/**  The current revision the draft is based on. */
+	expectedRevision: number,
+	/**  Full title to save. */
+	title: string,
+	/**  Full nodes and edges to save. */
+	content: CanvasContent_Deserialize,
+	/**  Wait after receiving this draft, in milliseconds. Zero saves immediately. */
+	groupingWindowMs: number,
+};
+
+/**  A complete canvas draft and the desired save window. */
+export type CanvasDraft_Serialize = {
+	/**  The current revision the draft is based on. */
+	expectedRevision: number,
+	/**  Full title to save. */
+	title: string,
+	/**  Full nodes and edges to save. */
+	content: CanvasContent_Serialize,
+	/**  Wait after receiving this draft, in milliseconds. Zero saves immediately. */
+	groupingWindowMs: number,
+};
+
+/**  A connection between two nodes. */
+export type CanvasEdge = CanvasEdge_Serialize | CanvasEdge_Deserialize;
+
+/**  A connection between two nodes. */
+export type CanvasEdge_Deserialize = {
+	/**  Identifier that is unique among the nodes and edges of the canvas. */
+	id: string,
+	/**  The node where the edge starts. */
+	fromNode: string,
+	/**  The side of the start node, or a side chosen when drawing. */
+	fromSide?: NodeSide | null,
+	/**  The shape at the start. JSON Canvas shows no shape by default. */
+	fromEnd?: EdgeEnd | null,
+	/**  The node where the edge ends. */
+	toNode: string,
+	/**  The side of the end node, or a side chosen when drawing. */
+	toSide?: NodeSide | null,
+	/**  The shape at the end. JSON Canvas shows an arrow by default. */
+	toEnd?: EdgeEnd | null,
+	/**  Text shown on the edge. */
+	label?: string | null,
+	/**  Optional color. */
+	color?: CanvasColor | null,
+};
+
+/**  A connection between two nodes. */
+export type CanvasEdge_Serialize = {
+	/**  Identifier that is unique among the nodes and edges of the canvas. */
+	id: string,
+	/**  The node where the edge starts. */
+	fromNode: string,
+	/**  The side of the start node, or a side chosen when drawing. */
+	fromSide: NodeSide | null,
+	/**  The shape at the start. JSON Canvas shows no shape by default. */
+	fromEnd: EdgeEnd | null,
+	/**  The node where the edge ends. */
+	toNode: string,
+	/**  The side of the end node, or a side chosen when drawing. */
+	toSide: NodeSide | null,
+	/**  The shape at the end. JSON Canvas shows an arrow by default. */
+	toEnd: EdgeEnd | null,
+	/**  Text shown on the edge. */
+	label: string | null,
+	/**  Optional color. */
+	color: CanvasColor | null,
+};
+
+/**  A failure from a canvas operation. */
+export type CanvasError =
+/**  The title is empty after trimming. */
+{ code: "invalidTitle" } |
+/**  The nodes or edges are inconsistent or too large. */
+{ code: "invalidContent"; detail: string } |
+/**  The viewport zoom is outside the supported range. */
+{ code: "invalidViewport" } |
+/**  The requested workspace does not exist. */
+{ code: "workspaceNotFound" } |
+/**  The canvas is missing or unavailable for the operation. */
+{ code: "canvasNotFound" } |
+/**  The requested revision does not belong to the canvas. */
+{ code: "revisionNotFound" } |
+/**  The workspace root or target folder is unavailable. */
+{ code: "locationUnavailable" } |
+/**  The canvas was revised since the caller loaded it. */
+{ code: "revisionConflict"; detail: number } |
+/**  The revision number can no longer be incremented. */
+{ code: "revisionLimitReached" } |
+/**  The canvas must be in the trash before it can be permanently deleted. */
+{ code: "notInTrash" } |
+/**  A queued save ended before it could report a result. */
+{ code: "saveInterrupted" } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  A positioned element on a canvas. */
+export type CanvasNode = CanvasNode_Serialize | CanvasNode_Deserialize;
+
+/**  A positioned element on a canvas. */
+export type CanvasNode_Deserialize = {
+	/**  Identifier that is unique among the nodes and edges of the canvas. */
+	id: string,
+	/**  Horizontal position of the left edge, in pixels. */
+	x: number,
+	/**  Vertical position of the top edge, in pixels. */
+	y: number,
+	/**  Width in pixels, at least one. */
+	width: number,
+	/**  Height in pixels, at least one. */
+	height: number,
+	/**  Optional color. */
+	color?: CanvasColor | null,
+	/**  What the node shows. */
+	content: NodeContent_Deserialize,
+};
+
+/**  A positioned element on a canvas. */
+export type CanvasNode_Serialize = {
+	/**  Identifier that is unique among the nodes and edges of the canvas. */
+	id: string,
+	/**  Horizontal position of the left edge, in pixels. */
+	x: number,
+	/**  Vertical position of the top edge, in pixels. */
+	y: number,
+	/**  Width in pixels, at least one. */
+	width: number,
+	/**  Height in pixels, at least one. */
+	height: number,
+	/**  Optional color. */
+	color: CanvasColor | null,
+	/**  What the node shows. */
+	content: NodeContent_Serialize,
+};
+
+/**  A revision with its nodes and edges. */
+export type CanvasRevision = CanvasRevision_Serialize | CanvasRevision_Deserialize;
+
+/**  Metadata for one saved canvas revision. */
+export type CanvasRevisionSummary = {
+	/**  The revision number within the canvas. */
+	revision: number,
+	/**  Title captured in this revision. */
+	title: string,
+	/**  UTC timestamp when the revision was recorded. */
+	savedAt: string,
+};
+
+/**  A revision with its nodes and edges. */
+export type CanvasRevision_Deserialize = {
+	/**  Metadata identifying the revision. */
+	summary: CanvasRevisionSummary,
+	/**  Nodes and edges stored in the revision. */
+	content: CanvasContent_Deserialize,
+};
+
+/**  A revision with its nodes and edges. */
+export type CanvasRevision_Serialize = {
+	/**  Metadata identifying the revision. */
+	summary: CanvasRevisionSummary,
+	/**  Nodes and edges stored in the revision. */
+	content: CanvasContent_Serialize,
+};
+
+/**  Outcome of a submitted canvas draft. */
+export type CanvasSaveOutcome = CanvasSaveOutcome_Serialize | CanvasSaveOutcome_Deserialize;
+
+/**  Outcome of a submitted canvas draft. */
+export type CanvasSaveOutcome_Deserialize =
+/**  The database accepted the draft using the canvas revision rules. */
+{ status: "saved"; canvas: Canvas_Deserialize } |
+/**  A more recent draft in the same session replaced this pending draft. */
+{ status: "superseded" };
+
+/**  Outcome of a submitted canvas draft. */
+export type CanvasSaveOutcome_Serialize =
+/**  The database accepted the draft using the canvas revision rules. */
+{ status: "saved"; canvas: Canvas_Serialize } |
+/**  A more recent draft in the same session replaced this pending draft. */
+{ status: "superseded" };
+
+/**  Identifies an editor session for one canvas in a workspace. */
+export type CanvasSaveTarget = {
+	/**  Workspace of the canvas. */
+	workspaceId: string,
+	/**  Canvas being edited. */
+	canvasId: string,
+	/**  Identifier assigned by the caller to this editor session. */
+	sessionId: string,
+};
+
+/**  The current metadata for a canvas in the library or trash. */
+export type CanvasSummary = CanvasSummary_Serialize | CanvasSummary_Deserialize;
+
+/**  The current metadata for a canvas in the library or trash. */
+export type CanvasSummary_Deserialize = {
+	/**  Stable canvas identifier. */
+	id: string,
+	/**  The workspace that owns the canvas. */
+	workspaceId: string,
+	/**  The containing folder, or no folder at the workspace root. */
+	folderId?: string | null,
+	/**  Title recorded in the current revision. */
+	title: string,
+	/**  The current revision number, starting at one. */
+	revision: number,
+	/**  ISO 8601 UTC timestamp of the first revision. */
+	createdAt: string,
+	/**  ISO 8601 UTC timestamp of the current revision. */
+	savedAt: string,
+	/**  ISO 8601 UTC timestamp of an explicit deletion, if any. */
+	deletedAt?: string | null,
+};
+
+/**  The current metadata for a canvas in the library or trash. */
+export type CanvasSummary_Serialize = {
+	/**  Stable canvas identifier. */
+	id: string,
+	/**  The workspace that owns the canvas. */
+	workspaceId: string,
+	/**  The containing folder, or no folder at the workspace root. */
+	folderId: string | null,
+	/**  Title recorded in the current revision. */
+	title: string,
+	/**  The current revision number, starting at one. */
+	revision: number,
+	/**  ISO 8601 UTC timestamp of the first revision. */
+	createdAt: string,
+	/**  ISO 8601 UTC timestamp of the current revision. */
+	savedAt: string,
+	/**  ISO 8601 UTC timestamp of an explicit deletion, if any. */
+	deletedAt: string | null,
+};
+
+/**  The current canvas metadata, content, and last viewport. */
+export type Canvas_Deserialize = {
+	/**  Metadata for the current revision and location. */
+	summary: CanvasSummary_Deserialize,
+	/**  Nodes and edges stored in the current revision. */
+	content: CanvasContent_Deserialize,
+	/**  The last saved viewport, if any. */
+	viewport?: Viewport | null,
+};
+
+/**  The current canvas metadata, content, and last viewport. */
+export type Canvas_Serialize = {
+	/**  Metadata for the current revision and location. */
+	summary: CanvasSummary_Serialize,
+	/**  Nodes and edges stored in the current revision. */
+	content: CanvasContent_Serialize,
+	/**  The last saved viewport, if any. */
+	viewport: Viewport | null,
 };
 
 /**  The current document metadata and full Markdown content. */
@@ -316,6 +635,13 @@ export type Document_Serialize = {
 	markdown: string,
 };
 
+/**  The shape at one end of an edge. */
+export type EdgeEnd =
+/**  No shape. */
+"none" |
+/**  An arrowhead. */
+"arrow";
+
 /**  A failure from an export operation. */
 export type ExportError =
 /**  The workspace is missing or unavailable. */
@@ -441,6 +767,86 @@ export type MarkdownChange =
 { kind: "removed"; text: string } |
 /**  Text added in the destination revision. */
 { kind: "added"; text: string };
+
+/**  What a canvas node shows. */
+export type NodeContent = NodeContent_Serialize | NodeContent_Deserialize;
+
+/**  What a canvas node shows. */
+export type NodeContent_Deserialize =
+/**  A card with its own Markdown. */
+{ type: "text";
+/**  Markdown shown in the card. */
+text: string } |
+/**  A note from the same workspace. */
+{ type: "note";
+/**  The referenced note. */
+noteId: string;
+/**  Part of the note to show, such as `#Heading`, or the whole note. */
+subpath?: string | null } |
+/**  An attachment from the same workspace. */
+{ type: "attachment";
+/**  The referenced attachment. */
+attachmentId: string } |
+/**  Another canvas from the same workspace. */
+{ type: "canvas";
+/**  The referenced canvas, which cannot be the canvas itself. */
+canvasId: string } |
+/**  An external web address. */
+{ type: "link";
+/**  The address to show. */
+url: string } |
+/**  A labeled frame that groups the nodes inside it. */
+{ type: "group";
+/**  Text shown with the group. */
+label?: string | null;
+/**  An attachment shown as the group background. */
+background?: string | null;
+/**  How the background fills the group. Requires a background. */
+backgroundStyle?: BackgroundStyle | null };
+
+/**  What a canvas node shows. */
+export type NodeContent_Serialize =
+/**  A card with its own Markdown. */
+{ type: "text";
+/**  Markdown shown in the card. */
+text: string } |
+/**  A note from the same workspace. */
+{ type: "note";
+/**  The referenced note. */
+noteId: string;
+/**  Part of the note to show, such as `#Heading`, or the whole note. */
+subpath: string | null } |
+/**  An attachment from the same workspace. */
+{ type: "attachment";
+/**  The referenced attachment. */
+attachmentId: string } |
+/**  Another canvas from the same workspace. */
+{ type: "canvas";
+/**  The referenced canvas, which cannot be the canvas itself. */
+canvasId: string } |
+/**  An external web address. */
+{ type: "link";
+/**  The address to show. */
+url: string } |
+/**  A labeled frame that groups the nodes inside it. */
+{ type: "group";
+/**  Text shown with the group. */
+label: string | null;
+/**  An attachment shown as the group background. */
+background: string | null;
+/**  How the background fills the group. Requires a background. */
+backgroundStyle: BackgroundStyle | null };
+
+/**  A side of a node where an edge connects. */
+export type NodeSide =
+/**  The top side. */
+"top" |
+/**  The right side. */
+"right" |
+/**  The bottom side. */
+"bottom" |
+/**  The left side. */
+"left";
 
 /**  The stored interface preferences. */
 export type Preferences = Preferences_Serialize | Preferences_Deserialize;
@@ -582,6 +988,16 @@ export type ThemeMode =
 "dark" |
 /**  Follow the operating system appearance. */
 "system";
+
+/**  The part of a canvas that was last shown, saved without creating revisions. */
+export type Viewport = {
+	/**  Horizontal pan, in canvas pixels. */
+	x: number,
+	/**  Vertical pan, in canvas pixels. */
+	y: number,
+	/**  Zoom level in percent, where 100 shows the canvas at its actual size. */
+	zoomPercent: number,
+};
 
 /**  A workspace and its own deletion state. */
 export type Workspace = Workspace_Serialize | Workspace_Deserialize;

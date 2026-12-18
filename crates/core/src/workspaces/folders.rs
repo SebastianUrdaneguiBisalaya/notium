@@ -80,7 +80,8 @@ pub async fn restore(database: &Database, workspace_id: &str, folder_id: &str) -
     .await
 }
 
-/// Permanently deletes a folder in the trash with its subfolders and their notes.
+/// Permanently deletes a folder in the trash with its subfolders and their
+/// notes and canvases.
 ///
 /// # Errors
 ///
@@ -92,11 +93,14 @@ pub async fn purge(database: &Database, workspace_id: &str, folder_id: &str) -> 
             notium_workspaces::folders::trashed_subtree(transaction, workspace_id, folder_id)
                 .await?;
         let mut documents = Vec::new();
+        let mut canvases = Vec::new();
         for folder in &folders {
             documents.extend(notium_documents::ids(transaction, workspace_id, Some(folder)).await?);
+            canvases.extend(notium_canvases::ids(transaction, workspace_id, Some(folder)).await?);
         }
         links::clear(transaction, workspace_id).await?;
         notium_documents::purge(transaction, workspace_id, &documents).await?;
+        notium_canvases::purge(transaction, workspace_id, &canvases).await?;
         notium_workspaces::folders::purge(transaction, workspace_id, &folders).await?;
         links::rebuild(transaction, workspace_id).await?;
         Ok(())

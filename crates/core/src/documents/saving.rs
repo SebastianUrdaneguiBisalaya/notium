@@ -1,17 +1,12 @@
 //! Session-scoped grouping of document saves.
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
-
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tokio::{
-    sync::{Mutex, watch},
-    task::AbortHandle,
-    time::{Instant, sleep_until},
-};
-use uuid::Uuid;
 
-use crate::Database;
+use crate::{
+    Database,
+    grouping::{Grouped, Grouper, Saver},
+};
 
 use super::{Document, DocumentError, Result, save, validate_title};
 
@@ -51,33 +46,50 @@ pub enum SaveOutcome {
     Superseded,
 }
 
-type SaveResult = Option<Result<SaveOutcome>>;
-
-struct PendingSave {
-    id: Uuid,
-    waiting: Option<WaitingSave>,
-    outcome: watch::Sender<SaveResult>,
+#[derive(Clone)]
+struct DocumentSaver {
+    database: Database,
 }
 
-struct WaitingSave {
-    draft: DocumentDraft,
-    timer: AbortHandle,
+impl Saver for DocumentSaver {
+    type Target = SaveTarget;
+    type Draft = DocumentDraft;
+    type Saved = Document;
+    type Error = DocumentError;
+
+    fn window_ms(draft: &DocumentDraft) -> u32 {
+        draft.grouping_window_ms
+    }
+
+    fn validate(draft: &DocumentDraft) -> Result<()> {
+        validate_title(&draft.title).map(|_| ())
+    }
+
+    fn interrupted() -> DocumentError {
+        DocumentError::SaveInterrupted
+    }
+
+    async fn save(&self, target: &SaveTarget, draft: DocumentDraft) -> Result<Document> {
+        save(
+            &self.database,
+            &target.workspace_id,
+            &target.document_id,
+            draft.expected_revision,
+            &draft.title,
+            &draft.markdown,
+        )
+        .await
+    }
 }
 
 /// Groups pending drafts by document and editor session before saving to Turso.
 #[derive(Clone)]
-pub struct SaveQueue {
-    database: Database,
-    pending: Arc<Mutex<HashMap<SaveTarget, PendingSave>>>,
-}
+pub struct SaveQueue(Grouper<DocumentSaver>);
 
 impl SaveQueue {
     /// Creates an empty queue for a local database.
     pub fn new(database: Database) -> Self {
-        Self {
-            database,
-            pending: Arc::new(Mutex::new(HashMap::new())),
-        }
+        Self(Grouper::new(DocumentSaver { database }))
     }
 
     /// Submits a draft and waits for its save result or supersession.
@@ -90,43 +102,7 @@ impl SaveQueue {
     /// Returns an error if validation or the eventual database save fails,
     /// the revision is stale, or the save is interrupted.
     pub async fn submit(&self, target: SaveTarget, draft: DocumentDraft) -> Result<SaveOutcome> {
-        validate_title(&draft.title)?;
-        let receiver = {
-            let mut pending = self.pending.lock().await;
-            let id = Uuid::new_v4();
-            let (outcome, receiver) = watch::channel(None);
-            let waiting = if draft.grouping_window_ms == 0 {
-                self.spawn_save(target.clone(), id, draft, outcome.clone());
-                None
-            } else {
-                let deadline =
-                    Instant::now() + Duration::from_millis(u64::from(draft.grouping_window_ms));
-                let queue = self.clone();
-                let timer_target = target.clone();
-                let timer = tokio::spawn(async move {
-                    sleep_until(deadline).await;
-                    queue.start(&timer_target, Some(id)).await;
-                })
-                .abort_handle();
-                Some(WaitingSave { draft, timer })
-            };
-            if let Some(previous) = pending.insert(
-                target,
-                PendingSave {
-                    id,
-                    waiting,
-                    outcome,
-                },
-            ) && let Some(waiting) = previous.waiting
-            {
-                waiting.timer.abort();
-                previous
-                    .outcome
-                    .send_replace(Some(Ok(SaveOutcome::Superseded)));
-            }
-            receiver
-        };
-        wait_for_save(receiver).await
+        self.0.submit(target, draft).await.map(SaveOutcome::from)
     }
 
     /// Immediately saves the latest pending draft or awaits its in-progress save.
@@ -137,68 +113,15 @@ impl SaveQueue {
     ///
     /// Returns an error if the draft cannot be saved or the save is interrupted.
     pub async fn flush(&self, target: &SaveTarget) -> Result<Option<SaveOutcome>> {
-        let Some(receiver) = self.start(target, None).await else {
-            return Ok(None);
-        };
-        wait_for_save(receiver).await.map(Some)
-    }
-
-    async fn start(
-        &self,
-        target: &SaveTarget,
-        timer_id: Option<Uuid>,
-    ) -> Option<watch::Receiver<SaveResult>> {
-        let mut pending = self.pending.lock().await;
-        let job = pending.get_mut(target)?;
-        if timer_id.is_some_and(|id| id != job.id) {
-            return None;
-        }
-        let receiver = job.outcome.subscribe();
-        if let Some(waiting) = job.waiting.take() {
-            if timer_id.is_none() {
-                waiting.timer.abort();
-            }
-            self.spawn_save(target.clone(), job.id, waiting.draft, job.outcome.clone());
-        }
-        Some(receiver)
-    }
-
-    fn spawn_save(
-        &self,
-        target: SaveTarget,
-        id: Uuid,
-        draft: DocumentDraft,
-        outcome: watch::Sender<SaveResult>,
-    ) {
-        let queue = self.clone();
-        tokio::spawn(async move {
-            let result = save(
-                &queue.database,
-                &target.workspace_id,
-                &target.document_id,
-                draft.expected_revision,
-                &draft.title,
-                &draft.markdown,
-            )
-            .await
-            .map(SaveOutcome::Saved);
-
-            let mut pending = queue.pending.lock().await;
-            if pending.get(&target).is_some_and(|job| job.id == id) {
-                pending.remove(&target);
-            }
-            outcome.send_replace(Some(result));
-        });
+        Ok(self.0.flush(target).await?.map(SaveOutcome::from))
     }
 }
 
-async fn wait_for_save(mut receiver: watch::Receiver<SaveResult>) -> Result<SaveOutcome> {
-    let outcome = receiver
-        .wait_for(Option::is_some)
-        .await
-        .map_err(|_| DocumentError::SaveInterrupted)?;
-    outcome
-        .as_ref()
-        .cloned()
-        .ok_or(DocumentError::SaveInterrupted)?
+impl From<Grouped<Document>> for SaveOutcome {
+    fn from(outcome: Grouped<Document>) -> Self {
+        match outcome {
+            Grouped::Saved(document) => Self::Saved(document),
+            Grouped::Superseded => Self::Superseded,
+        }
+    }
 }
