@@ -4,6 +4,7 @@ import type {
   Attachment_Serialize,
   AttachmentFile_Serialize,
   Document_Serialize,
+  ItemLinks_Serialize,
   DocumentSummary_Serialize,
   Workspace_Serialize,
 } from "@notium/ipc";
@@ -22,6 +23,7 @@ export interface LibraryTransport {
   ): Promise<Document_Serialize>;
   deleteDocument(workspaceId: string, documentId: string): Promise<null>;
   getDocument(workspaceId: string, documentId: string): Promise<Document_Serialize>;
+  getDocumentLinks(workspaceId: string, documentId: string): Promise<ItemLinks_Serialize>;
   openAttachment(
     workspaceId: string,
     attachmentId: string,
@@ -93,8 +95,26 @@ export const documentQueryOptions = (
     queryFn: () => transport.getDocument(workspaceId, documentId),
   });
 
+const linksKey = ["links"] as const;
+
+export const documentLinksQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  documentId: string,
+) =>
+  queryOptions({
+    queryKey: [...linksKey, documentId],
+    queryFn: () => transport.getDocumentLinks(workspaceId, documentId),
+  });
+
+/** Any change to a note can add, remove, or resolve links elsewhere. */
+function refreshLinks(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: linksKey });
+}
+
 /** Records new metadata without replacing text that may have newer edits. */
 function cacheSummary(client: QueryClient, summary: DocumentSummary_Serialize): void {
+  refreshLinks(client);
   client.setQueryData<DocumentSummary_Serialize[]>(
     documentsKey(summary.workspaceId),
     (current) =>
@@ -177,6 +197,7 @@ export const createDocumentOptions = (transport: LibraryTransport, client: Query
       ),
     onSuccess: (document) => {
       const summary = document.summary;
+      refreshLinks(client);
       client.setQueryData<DocumentSummary_Serialize[]>(
         documentsKey(summary.workspaceId),
         (current) => (current ? [...current, summary] : [summary]),
@@ -218,6 +239,7 @@ export const deleteDocumentOptions = (transport: LibraryTransport, client: Query
       documentId: string;
     }) => transport.deleteDocument(workspaceId, documentId),
     onSuccess: (_, { workspaceId, documentId }) => {
+      refreshLinks(client);
       client.setQueryData<DocumentSummary_Serialize[]>(
         documentsKey(workspaceId),
         (current) => current?.filter((document) => document.id !== documentId),

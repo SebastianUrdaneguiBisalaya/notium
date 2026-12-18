@@ -71,6 +71,8 @@ export const libraryTransport: LibraryTransport = {
     const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
     return commands.attachBytes(workspaceId, file.name, bytes);
   },
+  getDocumentLinks: (workspaceId, documentId) =>
+    commands.getDocumentLinks(workspaceId, documentId),
   getDocument: (workspaceId, documentId) => commands.getDocument(workspaceId, documentId),
   deleteDocument: (workspaceId, documentId) =>
     commands.deleteDocument(workspaceId, documentId),

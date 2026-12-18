@@ -84,6 +84,8 @@ export const es = {
   "format.link": "Enlace",
   "format.linkAddress": "Dirección del enlace",
   "format.clear": "Quitar formato",
+  "backlinks.title": "Enlaces entrantes",
+  "backlinks.empty": "Ninguna nota enlaza aquí todavía.",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",
