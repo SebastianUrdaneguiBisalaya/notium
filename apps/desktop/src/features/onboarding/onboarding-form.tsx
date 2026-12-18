@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, KeyboardEvent } from "react";
 import { translate } from "@notium/i18n";
 import type { Locale, MessageKey } from "@notium/i18n";
@@ -123,6 +123,7 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
   const [zoneChoice, setZoneChoice] = useState(saved.timeZone ?? systemZoneValue);
   const [customZone, setCustomZone] = useState("");
   const [step, setStep] = useState("language");
+  const previousStep = useRef(step);
   const [paletteAppearance, setPaletteAppearance] = useState<Appearance>();
   const [zones] = useState(() =>
     availableTimeZones(currentSystemTimeZone(), saved.timeZone ?? null),
@@ -153,6 +154,13 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
   const progress = t("onboarding.progress")
     .replace("{step}", String(stepIndex + 1))
     .replace("{total}", String(steps.length));
+
+  useLayoutEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    // Questionnaire focuses the new step before this parent layout effect runs.
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
 
   function finish(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
