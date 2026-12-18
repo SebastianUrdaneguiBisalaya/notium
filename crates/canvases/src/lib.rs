@@ -9,9 +9,11 @@ use turso::{Connection, Row, params, transaction::Transaction};
 use uuid::Uuid;
 
 use notium_db::{Database, connect};
+use notium_search::{SearchItemKind, SearchPart};
 use notium_workspaces::{LibraryView, location_is_active, workspace_exists};
 
 pub use content::CanvasContent;
+use content::NodeContent;
 
 /// The smallest stored viewport zoom, in percent.
 pub const MIN_ZOOM_PERCENT: u32 = 1;
@@ -404,7 +406,7 @@ pub async fn ids(
     Ok(ids)
 }
 
-/// Permanently deletes canvases and all of their revisions.
+/// Permanently deletes canvases, all of their revisions, and their search entries.
 ///
 /// # Errors
 ///
@@ -414,6 +416,7 @@ pub async fn purge(
     workspace_id: &str,
     canvas_ids: &[String],
 ) -> turso::Result<()> {
+    notium_search::remove(transaction, SearchItemKind::Canvas, canvas_ids).await?;
     for canvas_id in canvas_ids {
         transaction
             .execute(
@@ -435,7 +438,7 @@ pub async fn purge(
 /// Appends a snapshot and advances the canvas pointer within a write transaction.
 ///
 /// The caller must read and validate the current revision in the same
-/// transaction, and pass content returned by [`validate_content`].
+/// transaction.
 ///
 /// # Errors
 ///
@@ -445,7 +448,7 @@ pub async fn write_revision(
     canvas_id: &str,
     current_revision: i32,
     title: &str,
-    content: &str,
+    content: &ValidatedContent<'_>,
 ) -> Result<()> {
     let revision = current_revision
         .checked_add(1)
@@ -485,13 +488,26 @@ pub fn validate_title(title: &str) -> Result<&str> {
     Ok(title)
 }
 
-/// Checks canvas content and returns its stored JSON form.
+/// Canvas content that passed validation, with its stored JSON form.
+#[derive(Debug)]
+pub struct ValidatedContent<'a> {
+    content: &'a CanvasContent,
+    json: String,
+}
+
+/// Checks canvas content and prepares it for storage.
+///
+/// `canvas_id` is the canvas being saved, if it already exists.
 ///
 /// # Errors
 ///
 /// Returns an error describing the first inconsistency or exceeded limit.
-pub fn validate_content(content: &CanvasContent, canvas_id: Option<&str>) -> Result<String> {
-    content::validate(content, canvas_id).map_err(CanvasError::InvalidContent)
+pub fn validate_content<'a>(
+    content: &'a CanvasContent,
+    canvas_id: Option<&str>,
+) -> Result<ValidatedContent<'a>> {
+    let json = content::validate(content, canvas_id).map_err(CanvasError::InvalidContent)?;
+    Ok(ValidatedContent { content, json })
 }
 
 fn parse_content(json: &str) -> Result<CanvasContent> {
@@ -505,15 +521,74 @@ async fn insert_revision(
     canvas_id: &str,
     revision: i32,
     title: &str,
-    content: &str,
+    content: &ValidatedContent<'_>,
 ) -> turso::Result<()> {
     connection
         .execute(
             "INSERT INTO canvas_revisions (canvas_id, revision, title, content)
              VALUES (?1, ?2, ?3, ?4)",
-            params![canvas_id, revision, title, content],
+            params![canvas_id, revision, title, content.json.as_str()],
         )
         .await?;
+    index(connection, canvas_id, title, content.content).await
+}
+
+/// Indexes a canvas title, text cards, group labels, and edge labels for search.
+async fn index(
+    connection: &Connection,
+    canvas_id: &str,
+    title: &str,
+    content: &CanvasContent,
+) -> turso::Result<()> {
+    let mut parts = vec![(SearchPart::Title, title)];
+    for node in &content.nodes {
+        let text = match &node.content {
+            NodeContent::Text { text } => Some(text.as_str()),
+            NodeContent::Group { label, .. } => label.as_deref(),
+            _ => None,
+        };
+        if let Some(text) = text {
+            parts.push((SearchPart::Node(node.id.clone()), text));
+        }
+    }
+    for edge in &content.edges {
+        if let Some(label) = &edge.label {
+            parts.push((SearchPart::Edge(edge.id.clone()), label.as_str()));
+        }
+    }
+    notium_search::replace(connection, SearchItemKind::Canvas, canvas_id, &parts).await
+}
+
+/// Indexes the current revision of every canvas for search.
+///
+/// # Errors
+///
+/// Returns an error if stored content cannot be read or storage fails.
+pub async fn reindex(connection: &Connection) -> turso::Result<()> {
+    let canvases = {
+        let mut rows = connection
+            .query(
+                "SELECT c.id, r.title, r.content FROM canvases c
+                 JOIN canvas_revisions r ON r.canvas_id = c.id AND r.revision = c.current_revision",
+                (),
+            )
+            .await?;
+        let mut canvases = Vec::new();
+        while let Some(row) = rows.next().await? {
+            canvases.push((
+                row.get::<String>(0)?,
+                row.get::<String>(1)?,
+                row.get::<String>(2)?,
+            ));
+        }
+        canvases
+    };
+    for (id, title, json) in canvases {
+        let content = content::parse(&json).map_err(|error| {
+            turso::Error::ConversionFailure(format!("Stored canvas content is invalid: {error}"))
+        })?;
+        index(connection, &id, &title, &content).await?;
+    }
     Ok(())
 }
 

@@ -8,6 +8,7 @@ use turso::{Connection, Row, params, transaction::Transaction};
 use uuid::Uuid;
 
 use notium_db::{Database, connect};
+use notium_search::{SearchItemKind, SearchPart};
 use notium_workspaces::{LibraryView, location_is_active, workspace_exists};
 
 /// The current metadata for a document in the library or trash.
@@ -310,7 +311,7 @@ pub async fn ids(
     Ok(ids)
 }
 
-/// Permanently deletes documents and all of their revisions.
+/// Permanently deletes documents, all of their revisions, and their search entries.
 ///
 /// The caller must remove link index entries that refer to these documents
 /// first, in the same transaction.
@@ -323,6 +324,7 @@ pub async fn purge(
     workspace_id: &str,
     document_ids: &[String],
 ) -> turso::Result<()> {
+    notium_search::remove(transaction, SearchItemKind::Note, document_ids).await?;
     for document_id in document_ids {
         transaction
             .execute(
@@ -383,6 +385,51 @@ async fn insert_revision(
             params![document_id, revision, title, markdown],
         )
         .await?;
+    index(connection, document_id, title, markdown).await
+}
+
+async fn index(
+    connection: &Connection,
+    document_id: &str,
+    title: &str,
+    markdown: &str,
+) -> turso::Result<()> {
+    notium_search::replace(
+        connection,
+        SearchItemKind::Note,
+        document_id,
+        &[(SearchPart::Title, title), (SearchPart::Content, markdown)],
+    )
+    .await
+}
+
+/// Indexes the current revision of every document for search.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn reindex(connection: &Connection) -> turso::Result<()> {
+    let documents = {
+        let mut rows = connection
+            .query(
+                "SELECT d.id, r.title, r.markdown FROM documents d
+                 JOIN document_revisions r ON r.document_id = d.id AND r.revision = d.current_revision",
+                (),
+            )
+            .await?;
+        let mut documents = Vec::new();
+        while let Some(row) = rows.next().await? {
+            documents.push((
+                row.get::<String>(0)?,
+                row.get::<String>(1)?,
+                row.get::<String>(2)?,
+            ));
+        }
+        documents
+    };
+    for (id, title, markdown) in documents {
+        index(connection, &id, &title, &markdown).await?;
+    }
     Ok(())
 }
 

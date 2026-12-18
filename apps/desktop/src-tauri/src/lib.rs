@@ -7,6 +7,7 @@ mod export_commands;
 mod history_commands;
 mod link_commands;
 mod preference_commands;
+mod search_commands;
 mod trash_commands;
 mod workspace_commands;
 
@@ -24,6 +25,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use history_commands::*;
     use link_commands::*;
     use preference_commands::*;
+    use search_commands::*;
     use trash_commands::*;
     use workspace_commands::*;
 
@@ -67,6 +69,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         restore_canvas_revision,
         get_document_links,
         get_workspace_graph,
+        search_workspace,
         attach_file,
         list_attachments,
         open_attachment,

@@ -12,6 +12,7 @@ notium-documents.workspace = true
 notium-export.workspace = true
 notium-links.workspace = true
 notium-preferences.workspace = true
+notium-search.workspace = true
 notium-workspaces.workspace = true
 serde.workspace = true
 specta.workspace = true

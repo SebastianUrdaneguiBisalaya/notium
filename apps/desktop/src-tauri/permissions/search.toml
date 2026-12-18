@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "search-workspaces"
+description = "Allows searching the notes and canvases of a workspace."
+commands.allow = ["search_workspace"]
