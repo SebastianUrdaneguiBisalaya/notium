@@ -44,7 +44,7 @@ export function LocalGraph({ workspaceId, itemId }: LocalGraphProps) {
   return (
     <section
       aria-label={t("graph.local")}
-      className="relative h-56 shrink-0 overflow-hidden rounded-lg border"
+      className="relative min-h-0 flex-1 overflow-hidden rounded-lg border"
     >
       {graph.order > 1 ? (
         <GraphView graph={graph} palette={palette} search="" onOpen={open} />
