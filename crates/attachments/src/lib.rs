@@ -81,8 +81,8 @@ pub enum AttachmentError {
     /// The attachment must be in the trash before it can be permanently deleted.
     #[error("Only items in the trash can be permanently deleted")]
     NotInTrash,
-    /// A revision of a remaining note still references the attachment.
-    #[error("Attachment is referenced by a note revision")]
+    /// A revision of a remaining note or canvas still references the attachment.
+    #[error("Attachment is referenced by a note or canvas revision")]
     InUse,
     /// The source is not a readable file.
     #[error("Source file is unavailable: {0}")]
@@ -108,6 +108,26 @@ const COLUMNS: &str = "a.id, a.workspace_id, a.file_name, a.size_bytes, a.create
 /// Returns the Markdown destination that references an attachment.
 pub fn reference(attachment_id: &str) -> String {
     format!("{REFERENCE_PREFIX}{attachment_id}")
+}
+
+/// Matches when a revision of a note or canvas in workspace `?1` references
+/// the attachment. `?2` is the note reference, and `?3` and `?4` are the
+/// attachment node and group background keys in stored canvas JSON.
+const REFERENCED_BY_REVISION: &str = "EXISTS(
+         SELECT 1 FROM document_revisions r JOIN documents d ON d.id = r.document_id
+         WHERE d.workspace_id = ?1 AND instr(r.markdown, ?2) > 0
+     ) OR EXISTS(
+         SELECT 1 FROM canvas_revisions r JOIN canvases c ON c.id = r.canvas_id
+         WHERE c.workspace_id = ?1 AND (instr(r.content, ?3) > 0 OR instr(r.content, ?4) > 0)
+     )";
+
+/// The values for the `?2` to `?4` parameters of [`REFERENCED_BY_REVISION`].
+fn revision_patterns(attachment_id: &str) -> [String; 3] {
+    [
+        reference(attachment_id),
+        format!(r#""attachmentId":"{attachment_id}""#),
+        format!(r#""background":"{attachment_id}""#),
+    ]
 }
 
 /// Copies a local file into the attachment store and records its metadata.
@@ -219,7 +239,7 @@ pub async fn list(
 /// Locates an attachment's bytes for reading.
 ///
 /// Active attachments are available, and so is any attachment referenced by a
-/// revision of a document in the workspace, even after it is deleted.
+/// revision of a note or canvas in the workspace, even after it is deleted.
 ///
 /// # Errors
 ///
@@ -236,15 +256,14 @@ pub async fn open(
         .query(
             &format!(
                 "SELECT {COLUMNS} FROM attachments a JOIN workspaces w ON w.id = a.workspace_id
-                 WHERE a.workspace_id = ?1 AND a.id = ?2 AND (
-                     (a.deleted_at IS NULL AND w.deleted_at IS NULL) OR
-                     EXISTS(
-                         SELECT 1 FROM document_revisions r JOIN documents d ON d.id = r.document_id
-                         WHERE d.workspace_id = ?1 AND instr(r.markdown, ?3) > 0
-                     )
+                 WHERE a.workspace_id = ?1 AND a.id = ?5 AND (
+                     (a.deleted_at IS NULL AND w.deleted_at IS NULL) OR {REFERENCED_BY_REVISION}
                  )"
             ),
-            params![workspace_id, attachment_id, reference(attachment_id)],
+            {
+                let [note, node, background] = revision_patterns(attachment_id);
+                params![workspace_id, note, node, background, attachment_id]
+            },
         )
         .await?;
     let row = rows
@@ -305,7 +324,7 @@ pub async fn restore(database: &Database, workspace_id: &str, attachment_id: &st
 /// # Errors
 ///
 /// Returns an error if the attachment is missing, not in the trash, or
-/// referenced by a revision of a remaining note, or storage fails.
+/// referenced by a revision of a remaining note or canvas, or storage fails.
 pub async fn purge(
     transaction: &Transaction<'_>,
     workspace_id: &str,
@@ -315,13 +334,11 @@ pub async fn purge(
     if attachment.deleted_at.is_none() {
         return Err(AttachmentError::NotInTrash);
     }
+    let [note, node, background] = revision_patterns(attachment_id);
     if exists(
         transaction,
-        "SELECT EXISTS(
-             SELECT 1 FROM document_revisions r JOIN documents d ON d.id = r.document_id
-             WHERE d.workspace_id = ?1 AND instr(r.markdown, ?2) > 0
-         )",
-        params![workspace_id, reference(attachment_id)],
+        &format!("SELECT {REFERENCED_BY_REVISION}"),
+        params![workspace_id, note, node, background],
     )
     .await?
     {

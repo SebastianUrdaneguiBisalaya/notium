@@ -10,7 +10,9 @@ pub use notium_canvases::{
         BackgroundStyle, CanvasColor, CanvasEdge, CanvasNode, EdgeEnd, MAX_CONTENT_BYTES,
         MAX_EDGES, MAX_NODES, NodeContent, NodeSide,
     },
-    get, list, set_viewport,
+    get, list,
+    references::{CanvasTarget, referencing},
+    set_viewport,
 };
 use notium_canvases::{
     ValidatedContent, read_active, require_current_revision, validate_content, validate_title,

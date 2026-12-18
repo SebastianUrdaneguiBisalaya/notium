@@ -1,10 +1,11 @@
 [[permission]]
 identifier = "manage-canvases"
-description = "Allows managing canvases, their trash, viewports, grouped saves, and revisions."
+description = "Allows managing canvases, their trash, viewports, grouped saves, revisions, and references."
 commands.allow = [
     "create_canvas",
     "list_canvases",
     "get_canvas",
+    "list_referencing_canvases",
     "save_canvas",
     "move_canvas",
     "delete_canvas",
