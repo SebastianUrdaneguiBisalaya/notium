@@ -83,7 +83,8 @@ pub async fn move_to(
     write(database, async |transaction| {
         let before = links::Snapshot::load(transaction, workspace_id).await?;
         notium_documents::move_to(transaction, workspace_id, document_id, folder_id).await?;
-        links::reconcile_locations(transaction, workspace_id, &before).await
+        links::reconcile_locations(transaction, workspace_id, &before).await?;
+        Ok(())
     })
     .await
 }
@@ -148,14 +149,12 @@ async fn append_revision(
 ) -> Result<Document> {
     let title_changed = current.title != title;
     let rewritten = if title_changed {
-        links::rewrite_title(
-            transaction,
-            &current.workspace_id,
-            &current.id,
-            title,
-            matches!(kind, RevisionKind::Edit).then_some(markdown),
-        )
-        .await?
+        let renamed =
+            links::rewrite_title(transaction, &current.workspace_id, &current.id, title).await?;
+        match kind {
+            RevisionKind::Edit => renamed.rewrite_markdown(&current.id, markdown),
+            RevisionKind::Restore => None,
+        }
     } else {
         None
     };

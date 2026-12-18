@@ -6,6 +6,7 @@ use notium_attachments::REFERENCE_PREFIX;
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
 use super::{
+    LinkItemKind,
     parse::{Link, parse_with_images},
     paths::{Resolution, Resolver, Snapshot, split_destination},
 };
@@ -46,6 +47,8 @@ pub(super) const SUFFIX_ESCAPE: &AsciiSet = &CONTROLS
 pub enum ExportTarget<'a> {
     /// A uniquely resolved active note.
     Note(&'a str),
+    /// A uniquely resolved active canvas.
+    Canvas(&'a str),
     /// An attachment referenced by identifier.
     Attachment(&'a str),
 }
@@ -97,7 +100,10 @@ impl<'a> Exporter<'a> {
                     .resolver
                     .resolve(source, &link.destination, link.wikilink)
                 {
-                    Some(Resolution::Found(id)) => Some(ExportTarget::Note(id)),
+                    Some(Resolution::Found(id)) => match self.resolver.kind(id) {
+                        Some(LinkItemKind::Canvas) => Some(ExportTarget::Canvas(id)),
+                        _ => Some(ExportTarget::Note(id)),
+                    },
                     _ => None,
                 },
             };
@@ -177,7 +183,9 @@ impl Exporter<'_> {
             return None;
         }
         match target? {
-            ExportTarget::Note(id) => self.resolver.title(id).map(str::to_owned),
+            ExportTarget::Note(id) | ExportTarget::Canvas(id) => {
+                self.resolver.title(id).map(str::to_owned)
+            }
             ExportTarget::Attachment(_) => segments?.last().cloned(),
         }
     }

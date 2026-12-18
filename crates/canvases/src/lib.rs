@@ -114,6 +114,9 @@ pub enum CanvasError {
     /// The canvas was revised since the caller loaded it.
     #[error("Canvas has changed. The current revision is {0}")]
     RevisionConflict(i32),
+    /// The node is missing from the canvas or is not a text card.
+    #[error("Text card not found in the canvas")]
+    CardNotFound,
     /// The revision number can no longer be incremented.
     #[error("Canvas revision limit reached")]
     RevisionLimitReached,
@@ -529,6 +532,13 @@ pub fn validate_title(title: &str) -> Result<&str> {
 pub struct ValidatedContent<'a> {
     content: &'a CanvasContent,
     json: String,
+}
+
+impl ValidatedContent<'_> {
+    /// The validated nodes and edges.
+    pub fn content(&self) -> &CanvasContent {
+        self.content
+    }
 }
 
 /// Checks canvas content and prepares it for storage.

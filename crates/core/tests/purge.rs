@@ -238,10 +238,7 @@ fn permanently_deletes_trashed_workspaces_and_compacts_the_database() -> Result<
                     "SELECT COUNT(*) FROM attachments WHERE workspace_id = ?1",
                     id,
                 ),
-                (
-                    "SELECT COUNT(*) FROM document_links WHERE workspace_id = ?1",
-                    id,
-                ),
+                ("SELECT COUNT(*) FROM links WHERE workspace_id = ?1", id),
                 (
                     "SELECT COUNT(*) FROM document_revisions WHERE document_id = ?1",
                     note.summary.id.as_str(),

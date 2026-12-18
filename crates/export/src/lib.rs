@@ -28,6 +28,7 @@ use turso::{Connection, params};
 use notium_attachments::{AttachmentError, AttachmentStore};
 use notium_canvases::{
     CanvasContent,
+    content::NodeContent,
     json_canvas::JsonCanvas,
     references::{CanvasTarget, targets},
 };
@@ -426,10 +427,21 @@ async fn export(
     let mut attachments = HashMap::new();
     let mut copies = Vec::new();
     let attachment_dir = vec![ATTACHMENTS_DIR.to_owned()];
-    let referenced = source
+    let referenced: Vec<String> = source
         .notes
         .iter()
-        .flat_map(|note| attachment_references(&note.markdown))
+        .map(|note| note.markdown.as_str())
+        .chain(source.canvases.iter().flat_map(|canvas| {
+            canvas
+                .content
+                .nodes
+                .iter()
+                .filter_map(|node| match &node.content {
+                    NodeContent::Text { text } => Some(text.as_str()),
+                    _ => None,
+                })
+        }))
+        .flat_map(attachment_references)
         .chain(
             source
                 .canvases
@@ -439,7 +451,9 @@ async fn export(
                     CanvasTarget::Attachment(id) => Some(id),
                     CanvasTarget::Note(_) | CanvasTarget::Canvas(_) => None,
                 }),
-        );
+        )
+        // Collected so that no borrowing iterator is held across the awaits below.
+        .collect::<Vec<_>>();
     for id in referenced {
         if attachments.contains_key(&id) {
             continue;
@@ -456,18 +470,19 @@ async fn export(
     }
 
     let exporter = Exporter::new(&source.snapshot);
+    let targets = Targets {
+        notes: &placed,
+        canvases: &placed_canvases,
+        attachments: &attachments,
+        attachment_dir: &attachment_dir,
+    };
     let mut files = Vec::with_capacity(source.notes.len() + source.canvases.len());
     for note in &source.notes {
         let Some(from) = placed.get(note.id.as_str()) else {
             continue;
         };
-        let markdown = exporter.rewrite(&note.id, &note.markdown, |target| match target {
-            ExportTarget::Note(id) => placed
-                .get(id)
-                .map(|to| relative_path(&from.directory, &to.directory, &to.file)),
-            ExportTarget::Attachment(id) => attachments
-                .get(id)
-                .map(|name| relative_path(&from.directory, &attachment_dir, name)),
+        let markdown = exporter.rewrite(&note.id, &note.markdown, |target| {
+            targets.relative_path(&from.directory, target)
         });
         let mut path = from.directory.clone();
         path.push(from.file.clone());
@@ -479,7 +494,16 @@ async fn export(
         let Some(own) = placed_canvases.get(canvas.id.as_str()) else {
             continue;
         };
-        let file = JsonCanvas::from_content(&canvas.content, |target| {
+        // Links in text cards become relative to the exported canvas file.
+        let mut content = canvas.content.clone();
+        for node in &mut content.nodes {
+            if let NodeContent::Text { text } = &mut node.content {
+                *text = exporter.rewrite(&canvas.id, text, |target| {
+                    targets.relative_path(&own.directory, target)
+                });
+            }
+        }
+        let file = JsonCanvas::from_content(&content, |target| {
             let (directory, file) = match target {
                 CanvasTarget::Note(id) => placed
                     .get(id.as_str())
@@ -519,6 +543,34 @@ async fn export(
         canvases,
         attachments,
     })
+}
+
+/// The exported locations of notes, canvases, and attachments.
+struct Targets<'a> {
+    notes: &'a HashMap<&'a str, Placed>,
+    canvases: &'a HashMap<&'a str, Placed>,
+    attachments: &'a HashMap<String, String>,
+    attachment_dir: &'a [String],
+}
+
+impl Targets<'_> {
+    /// Returns the path segments from a directory to an exported target.
+    fn relative_path(&self, from: &[String], target: ExportTarget<'_>) -> Option<Vec<String>> {
+        match target {
+            ExportTarget::Note(id) => self
+                .notes
+                .get(id)
+                .map(|to| relative_path(from, &to.directory, &to.file)),
+            ExportTarget::Canvas(id) => self
+                .canvases
+                .get(id)
+                .map(|to| relative_path(from, &to.directory, &to.file)),
+            ExportTarget::Attachment(id) => self
+                .attachments
+                .get(id)
+                .map(|name| relative_path(from, self.attachment_dir, name)),
+        }
+    }
 }
 
 /// Assigns each active folder a directory path, parents before children.

@@ -11,11 +11,11 @@ pub mod export {
         ExportError, ExportSummary, export_canvas, export_document, export_workspace,
     };
 }
-/// Queries for document links and the workspace graph.
+/// Queries for links between notes and canvases, backlinks, and the workspace graph.
 pub mod links {
     pub use notium_links::{
-        DocumentLink, DocumentLinks, GraphEdge, GraphNode, LinkStatus, WorkspaceGraph,
-        document_links, workspace_graph,
+        GraphEdge, GraphNode, ItemLink, ItemLinks, LinkItemKind, LinkStatus, WorkspaceGraph,
+        canvas_links, document_links, workspace_graph,
     };
 }
 mod grouping;
@@ -40,15 +40,16 @@ use turso::transaction::{Transaction, TransactionBehavior};
 /// Returns an error if the database cannot be opened or upgraded.
 pub async fn initialize(app_data_dir: &Path) -> io::Result<Database> {
     notium_db::initialize(app_data_dir, async |version, transaction| {
-        if version == 4 {
-            notium_links::backfill(transaction).await?;
-        }
         if version == 9 {
             notium_documents::reindex(transaction).await?;
             notium_canvases::reindex(transaction).await?;
         }
         if version == 10 {
             notium_canvases::backfill_references(transaction).await?;
+        }
+        // The link index of every earlier version is rebuilt with the links table.
+        if version == 11 {
+            notium_links::backfill(transaction).await?;
         }
         Ok(())
     })

@@ -1,6 +1,6 @@
 [[permission]]
 identifier = "manage-canvases"
-description = "Allows managing and importing canvases, their trash, viewports, grouped saves, revisions, and references."
+description = "Allows managing and importing canvases, their trash, viewports, grouped saves, revisions, and references, and converting text cards into notes."
 commands.allow = [
     "create_canvas",
     "import_canvas",
@@ -8,6 +8,7 @@ commands.allow = [
     "get_canvas",
     "list_referencing_canvases",
     "save_canvas",
+    "convert_canvas_card",
     "move_canvas",
     "delete_canvas",
     "restore_canvas",

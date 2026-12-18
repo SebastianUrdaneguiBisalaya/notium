@@ -2689,6 +2689,7 @@ name = "notium-links"
 version = "0.1.0"
 dependencies = [
  "notium-attachments",
+ "notium-canvases",
  "notium-db",
  "notium-documents",
  "notium-workspaces",

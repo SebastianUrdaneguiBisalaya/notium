@@ -5,9 +5,12 @@ use percent_encoding::{
 };
 use turso::{Connection, Result};
 
-use super::parse::Link;
+use super::{LinkItemKind, parse::Link};
 
 const ID_PREFIX: &str = "notium:document/";
+const CANVAS_ID_PREFIX: &str = "notium:canvas/";
+/// The extension that makes a link destination name a canvas.
+const CANVAS_EXTENSION: &str = ".canvas";
 const WIKI_ESCAPE: &AsciiSet = &CONTROLS
     .add(b'%')
     .add(b'/')
@@ -27,26 +30,37 @@ struct Folder {
     active: bool,
 }
 
+/// A note or canvas as seen by links.
 #[derive(Clone)]
-pub(super) struct Note {
+pub(super) struct Item {
+    pub kind: LinkItemKind,
     pub title: String,
     pub revision: i32,
     pub active: bool,
     directory: Vec<String>,
 }
 
-impl Note {
+impl Item {
+    /// The name links use for the item: a note's title, or a canvas title
+    /// with the `.canvas` extension.
+    fn name(&self) -> String {
+        match self.kind {
+            LinkItemKind::Note => self.title.clone(),
+            LinkItemKind::Canvas => format!("{}{CANVAS_EXTENSION}", self.title),
+        }
+    }
+
     fn path(&self) -> Vec<String> {
         let mut path = self.directory.clone();
-        path.push(self.title.clone());
+        path.push(self.name());
         path
     }
 }
 
-/// A workspace's note locations as seen in one transaction.
+/// A workspace's note and canvas locations as seen in one transaction.
 #[derive(Clone)]
 pub struct Snapshot {
-    pub(super) notes: HashMap<String, Note>,
+    pub(super) items: HashMap<String, Item>,
 }
 
 impl Snapshot {
@@ -75,16 +89,60 @@ impl Snapshot {
                 },
             );
         }
-        let mut rows = connection
-            .query(
+        let mut items = HashMap::new();
+        for (kind, sql) in [
+            (
+                LinkItemKind::Note,
                 "SELECT d.id, d.folder_id, r.title, r.revision, d.deleted_at IS NULL
                  FROM documents d JOIN document_revisions r
                     ON r.document_id = d.id AND r.revision = d.current_revision
                  WHERE d.workspace_id = ?1",
-                [workspace_id],
+            ),
+            (
+                LinkItemKind::Canvas,
+                "SELECT c.id, c.folder_id, r.title, r.revision, c.deleted_at IS NULL
+                 FROM canvases c JOIN canvas_revisions r
+                    ON r.canvas_id = c.id AND r.revision = c.current_revision
+                 WHERE c.workspace_id = ?1",
+            ),
+        ] {
+            load_items(
+                connection,
+                workspace_id,
+                workspace_active,
+                &folders,
+                kind,
+                sql,
+                &mut items,
             )
             .await?;
-        let mut notes = HashMap::new();
+        }
+        Ok(Self { items })
+    }
+
+    pub(crate) fn rename(&mut self, id: &str, title: &str) {
+        if let Some(item) = self.items.get_mut(id) {
+            item.title = title.to_owned();
+        }
+    }
+
+    /// The kind of a note or canvas in the snapshot.
+    pub(super) fn kind(&self, id: &str) -> Option<LinkItemKind> {
+        self.items.get(id).map(|item| item.kind)
+    }
+}
+
+async fn load_items(
+    connection: &Connection,
+    workspace_id: &str,
+    workspace_active: bool,
+    folders: &HashMap<String, Folder>,
+    kind: LinkItemKind,
+    sql: &str,
+    items: &mut HashMap<String, Item>,
+) -> Result<()> {
+    let mut rows = connection.query(sql, [workspace_id]).await?;
+    {
         while let Some(row) = rows.next().await? {
             let folder = row.get::<Option<String>>(1)?;
             let mut folder = folder.as_deref();
@@ -92,11 +150,11 @@ impl Snapshot {
             let mut active = workspace_active && row.get::<i64>(4)? != 0;
             while let Some(id) = folder {
                 let entry = folders.get(id).ok_or_else(|| {
-                    turso::Error::Corrupt("Document folder hierarchy is incomplete".into())
+                    turso::Error::Corrupt("Folder hierarchy is incomplete".into())
                 })?;
                 if directory.len() >= folders.len() {
                     return Err(turso::Error::Corrupt(
-                        "Document folder hierarchy contains a cycle".into(),
+                        "Folder hierarchy contains a cycle".into(),
                     ));
                 }
                 active &= entry.active;
@@ -104,9 +162,10 @@ impl Snapshot {
                 folder = entry.parent.as_deref();
             }
             directory.reverse();
-            notes.insert(
+            items.insert(
                 row.get::<String>(0)?,
-                Note {
+                Item {
+                    kind,
                     title: row.get(2)?,
                     revision: row.get(3)?,
                     active,
@@ -114,14 +173,8 @@ impl Snapshot {
                 },
             );
         }
-        Ok(Self { notes })
     }
-
-    pub(crate) fn rename(&mut self, document_id: &str, title: &str) {
-        if let Some(note) = self.notes.get_mut(document_id) {
-            note.title = title.to_owned();
-        }
-    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -133,7 +186,7 @@ pub(super) enum Resolution<'a> {
 
 pub(super) struct Resolver<'a> {
     snapshot: &'a Snapshot,
-    titles: HashMap<&'a str, Resolution<'a>>,
+    titles: HashMap<String, Resolution<'a>>,
     paths: HashMap<Vec<String>, Resolution<'a>>,
 }
 
@@ -141,13 +194,13 @@ impl<'a> Resolver<'a> {
     pub fn new(snapshot: &'a Snapshot) -> Self {
         let mut titles = HashMap::new();
         let mut paths = HashMap::new();
-        for (id, note) in snapshot.notes.iter().filter(|(_, note)| note.active) {
+        for (id, item) in snapshot.items.iter().filter(|(_, item)| item.active) {
             titles
-                .entry(note.title.as_str())
+                .entry(item.name())
                 .and_modify(|entry| *entry = Resolution::Ambiguous)
                 .or_insert(Resolution::Found(id));
             paths
-                .entry(note.path())
+                .entry(item.path())
                 .and_modify(|entry| *entry = Resolution::Ambiguous)
                 .or_insert(Resolution::Found(id));
         }
@@ -166,14 +219,19 @@ impl<'a> Resolver<'a> {
         wikilink: bool,
     ) -> Option<Resolution<'a>> {
         let path = split_destination(destination).0;
-        if let Some(id) = path.strip_prefix(ID_PREFIX) {
-            return Some(
-                self.snapshot
-                    .notes
-                    .get_key_value(id)
-                    .filter(|(_, note)| note.active)
-                    .map_or(Resolution::Missing, |(id, _)| Resolution::Found(id)),
-            );
+        for (prefix, kind) in [
+            (ID_PREFIX, LinkItemKind::Note),
+            (CANVAS_ID_PREFIX, LinkItemKind::Canvas),
+        ] {
+            if let Some(id) = path.strip_prefix(prefix) {
+                return Some(
+                    self.snapshot
+                        .items
+                        .get_key_value(id)
+                        .filter(|(_, item)| item.active && item.kind == kind)
+                        .map_or(Resolution::Missing, |(id, _)| Resolution::Found(id)),
+                );
+            }
         }
         let absolute = path.starts_with('/');
         let relative = path.starts_with("./") || path.starts_with("../");
@@ -198,7 +256,7 @@ impl<'a> Resolver<'a> {
         let mut parts = if absolute || (wikilink && !relative) {
             Vec::new()
         } else {
-            self.snapshot.notes.get(source)?.directory.clone()
+            self.snapshot.items.get(source)?.directory.clone()
         };
         for segment in path.split('/') {
             match segment {
@@ -216,14 +274,19 @@ impl<'a> Resolver<'a> {
         )
     }
 
-    /// Returns the current title of a note in the snapshot.
+    /// Returns the current title of a note or canvas in the snapshot.
     pub fn title(&self, id: &str) -> Option<&'a str> {
-        self.snapshot.notes.get(id).map(|note| note.title.as_str())
+        self.snapshot.items.get(id).map(|item| item.title.as_str())
+    }
+
+    /// Returns the kind of a note or canvas in the snapshot.
+    pub fn kind(&self, id: &str) -> Option<LinkItemKind> {
+        self.snapshot.kind(id)
     }
 
     pub fn replacement(&self, source: &str, link: &Link, target: &str) -> Option<String> {
-        let from = self.snapshot.notes.get(source)?;
-        let to = self.snapshot.notes.get(target)?;
+        let from = self.snapshot.items.get(source)?;
+        let to = self.snapshot.items.get(target)?;
         let path = to.path();
         let candidate = if link.wikilink {
             format!("/{}", encoded_path(&path, WIKI_ESCAPE))
@@ -234,17 +297,28 @@ impl<'a> Resolver<'a> {
                 .zip(&to.directory)
                 .take_while(|(a, b)| a == b)
                 .count();
+            // The extension is added after encoding, so its dot stays readable.
+            let mut segments = to.directory[shared..].to_vec();
+            segments.push(to.title.clone());
+            let extension = match to.kind {
+                LinkItemKind::Note => ".md",
+                LinkItemKind::Canvas => CANVAS_EXTENSION,
+            };
             format!(
-                "{}{}.md",
+                "{}{}{extension}",
                 "../".repeat(from.directory.len() - shared),
-                encoded_path(&path[shared..], NON_ALPHANUMERIC),
+                encoded_path(&segments, NON_ALPHANUMERIC),
             )
         };
         let destination =
             if self.resolve(source, &candidate, link.wikilink) == Some(Resolution::Found(target)) {
                 candidate
             } else {
-                format!("{ID_PREFIX}{target}")
+                let prefix = match to.kind {
+                    LinkItemKind::Note => ID_PREFIX,
+                    LinkItemKind::Canvas => CANVAS_ID_PREFIX,
+                };
+                format!("{prefix}{target}")
             };
         Some(destination + split_destination(&link.destination).1)
     }
@@ -259,6 +333,8 @@ fn markdown_note_path(path: &str) -> Option<&str> {
         Some((_, extension)) if extension.eq_ignore_ascii_case("md") => {
             Some(&path[..path.len() - 3])
         }
+        // Canvas paths keep their extension, which is part of the canvas's link name.
+        Some((_, "canvas")) => Some(path),
         Some(_) => None,
         None => Some(path),
     }
