@@ -156,6 +156,8 @@ export const en = {
   "graph.workspace": "Workspace",
   "graph.empty": "Notes and canvases will appear here.",
   "shortcuts.openGraph": "Open the graph",
+  "graph.local": "Linked notes",
+  "graph.noLinks": "No links yet.",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.toggleSidebar": "Show or hide sidebar",
   "shortcuts.openSearch": "Open search",

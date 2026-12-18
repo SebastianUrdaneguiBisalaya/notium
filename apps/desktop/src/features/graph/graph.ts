@@ -68,3 +68,19 @@ export function buildGraph(
   );
   return graph;
 }
+
+/** The part of a graph made of one item and the items linked with it. */
+export function neighborhood(
+  data: WorkspaceGraph_Serialize,
+  id: string,
+): WorkspaceGraph_Serialize {
+  const ids = new Set([id]);
+  for (const { sourceId, targetId } of data.edges) {
+    if (sourceId === id) ids.add(targetId);
+    if (targetId === id) ids.add(sourceId);
+  }
+  return {
+    nodes: data.nodes.filter((node) => ids.has(node.id)),
+    edges: data.edges.filter((edge) => ids.has(edge.sourceId) && ids.has(edge.targetId)),
+  };
+}
