@@ -26,11 +26,12 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
   const color = cssColor(data.color);
   const { content } = data;
   const resizing = useRef<{ width: number; height: number; scale: number } | null>(null);
-  const scale = (data.scale ?? 100) / 100;
 
   const group = content.type === "group";
   const arrow = content.type === "arrow";
   const freeText = content.type === "freeText";
+  // Resizing a box only rewraps its text; free text grows with its size.
+  const scale = freeText ? (data.scale ?? 100) / 100 : 1;
   // Cards have a box around them; drawn elements only show themselves.
   const drawn = arrow || freeText || content.type === "shape";
 
@@ -130,8 +131,8 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
         }}
         onResize={(_, size) => {
           const start = resizing.current;
-          if (!start || group || arrow) return;
-          // Grows with the smaller side, so widening alone only rewraps.
+          if (!start || !freeText) return;
+          // Grows with the smaller side, as the proportions are kept.
           const grown =
             start.scale * Math.min(size.width / start.width, size.height / start.height);
           flow.updateNodeData(id, {
