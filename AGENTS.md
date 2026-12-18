@@ -22,7 +22,13 @@
 - Compute derived values during render. Use effects to synchronize with external systems and clean up subscriptions.
 - Use `useMemo` for expensive calculations and `useCallback` when a stable callback prevents an avoidable render or effect. Keep dependency lists complete.
 - Use stable keys for lists and keep transient state out of shared context when it only affects one part of the tree.
-- Never edit installed shadcn component implementations by hand. Compose components and apply app-specific behavior or styles in the consuming feature.
+- Search for existing code before adding new logic or UI. When a function or composition has multiple consumers, extract it into a reusable function or feature component at the narrowest shared level.
+
+## UI components
+
+- Check the existing shadcn components in `packages/ui/src/components` before building a screen. Installed components are `Button`, `Input`, `Progress`, `Questionnaire`, `Select`, `Skeleton`, and `Toast`. Keep this inventory current as components are added or removed.
+- If a required UI component is missing, tell the user which official shadcn component is needed and why before adding it.
+- Use official shadcn components directly for UI controls and primitives. Do not create replacement controls, wrap a shadcn primitive with a duplicate API, substitute native controls, or edit installed implementations by hand. Reusable feature components may compose existing shadcn components through their public APIs.
 
 ## Frontend verification
 
