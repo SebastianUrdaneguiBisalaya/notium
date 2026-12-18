@@ -185,7 +185,7 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
       >
         {header}
       </div>
-      <SidebarMenu {...tree.getContainerProps()}>
+      <SidebarMenu {...tree.getContainerProps()} className="gap-0.5">
         {items.map((item) => {
           const entry = item.getItemData();
           const indent = 8 + item.getItemMeta().level * 16;
