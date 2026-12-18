@@ -67,6 +67,10 @@ export const libraryTransport: LibraryTransport = {
     const path = await pickFile();
     return path === null ? null : commands.attachFile(workspaceId, path);
   },
+  attachContent: async (workspaceId, file) => {
+    const bytes = Array.from(new Uint8Array(await file.arrayBuffer()));
+    return commands.attachBytes(workspaceId, file.name, bytes);
+  },
   getDocument: (workspaceId, documentId) => commands.getDocument(workspaceId, documentId),
   deleteDocument: (workspaceId, documentId) =>
     commands.deleteDocument(workspaceId, documentId),

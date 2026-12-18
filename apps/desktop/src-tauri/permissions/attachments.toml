@@ -3,6 +3,7 @@ identifier = "manage-attachments"
 description = "Allows storing, reading, and recovering local attachments, importing Markdown notes, and importing folders of notes, canvases, and attachments."
 commands.allow = [
     "attach_file",
+    "attach_bytes",
     "list_attachments",
     "open_attachment",
     "delete_attachment",

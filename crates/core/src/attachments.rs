@@ -1,8 +1,8 @@
 //! Local attachment storage, access, recovery, and permanent deletion.
 
 pub use notium_attachments::{
-    Attachment, AttachmentError, AttachmentFile, AttachmentStore, REFERENCE_PREFIX, attach, delete,
-    list, open, recover, reference, restore,
+    Attachment, AttachmentError, AttachmentFile, AttachmentStore, REFERENCE_PREFIX, attach,
+    attach_reader, delete, list, open, recover, reference, restore,
 };
 
 use crate::{Database, write};

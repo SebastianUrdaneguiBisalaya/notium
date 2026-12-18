@@ -22,6 +22,7 @@
         "@tanstack/react-router": "catalog:",
         "@tiptap/extension-bubble-menu": "catalog:",
         "@tiptap/extension-code-block-lowlight": "catalog:",
+        "@tiptap/extension-file-handler": "catalog:",
         "@tiptap/extension-highlight": "catalog:",
         "@tiptap/extension-image": "catalog:",
         "@tiptap/extension-list": "catalog:",
@@ -162,6 +163,7 @@
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tiptap/extension-bubble-menu": "3.35.2",
     "@tiptap/extension-code-block-lowlight": "3.35.2",
+    "@tiptap/extension-file-handler": "3.35.2",
     "@tiptap/extension-highlight": "3.35.2",
     "@tiptap/extension-image": "3.35.2",
     "@tiptap/extension-list": "3.35.2",
@@ -661,6 +663,8 @@
     "@tiptap/extension-document": ["@tiptap/extension-document@3.35.2", "", { "peerDependencies": { "@tiptap/core": "3.35.2" } }, "sha512-6AcnXLNrpYuW/xe3JBlbznfnEO8T2gkmkFXm8e8v2MLFIgfE6f8IoRJ0/LGTU7HhePKdlTIdzENSZ1Q1qhjKyg=="],
 
     "@tiptap/extension-dropcursor": ["@tiptap/extension-dropcursor@3.35.2", "", { "peerDependencies": { "@tiptap/extensions": "3.35.2" } }, "sha512-+hk7fREsNa5I3Hxu+F5c+cXlA9iogONk+rNa2w0q7Qha+R0uDgd9VHzWXeqaB+516HF0mKLuY0XzudNXC/THKA=="],
+
+    "@tiptap/extension-file-handler": ["@tiptap/extension-file-handler@3.35.2", "", { "peerDependencies": { "@tiptap/core": "3.35.2", "@tiptap/extension-text-style": "3.35.2", "@tiptap/pm": "3.35.2" } }, "sha512-+2mLCzuNCWHdbBNBWTFxP1D42sdnf87D57wtyRv9bOwSq+FA5cQfM2mHoi9g3IBn4wJimnXDiGuIDpyZGRjqPw=="],
 
     "@tiptap/extension-floating-menu": ["@tiptap/extension-floating-menu@3.35.2", "", { "peerDependencies": { "@floating-ui/dom": "^1.0.0", "@tiptap/core": "3.35.2", "@tiptap/pm": "3.35.2" } }, "sha512-FRsHNpRIiShDONXZVNY+nkbgW49l0Li4YtrCn4DjkKHS6LCA+6vMwisg97wELm62f+wkbr/9tON0OkIpefTnCg=="],
 

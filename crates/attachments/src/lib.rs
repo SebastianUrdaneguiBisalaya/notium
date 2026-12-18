@@ -150,14 +150,25 @@ pub async fn attach(
     attach_pending(database, store, workspace_id, pending).await
 }
 
-#[cfg(test)]
-async fn attach_reader(
+/// Stores content that has no source file, such as a pasted or dropped file.
+///
+/// Only the last component of `file_name` is kept.
+///
+/// # Errors
+///
+/// Returns an error if the name is not a file name, the workspace is
+/// unavailable, or storage fails.
+pub async fn attach_reader(
     database: &Database,
     store: &AttachmentStore,
     workspace_id: &str,
     file_name: &str,
     source: impl Read + Send + 'static,
 ) -> Result<Attachment> {
+    let file_name = Path::new(file_name)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| AttachmentError::SourceUnavailable("Invalid file name".to_owned()))?;
     let pending = stage_reader(store, file_name, source).await?;
     attach_pending(database, store, workspace_id, pending).await
 }

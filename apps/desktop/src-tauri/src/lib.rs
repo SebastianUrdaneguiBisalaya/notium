@@ -75,6 +75,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         get_workspace_graph,
         search_workspace,
         attach_file,
+        attach_bytes,
         list_attachments,
         open_attachment,
         delete_attachment,
