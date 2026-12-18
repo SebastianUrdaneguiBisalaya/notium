@@ -7,7 +7,7 @@ use notium_core::{
         cards::convert_card,
     },
     documents, initialize,
-    links::{self, ItemLink, LinkItemKind, LinkStatus},
+    links::{self, GraphNodeKind, ItemLink, LinkItemKind, LinkStatus},
     workspaces::{self, folders},
 };
 
@@ -136,7 +136,7 @@ fn indexes_and_preserves_links_in_text_cards() -> Result<(), Box<dyn Error>> {
             graph
                 .nodes
                 .iter()
-                .any(|node| node.id == board_id && node.kind == LinkItemKind::Canvas)
+                .any(|node| node.id == board_id && node.kind == GraphNodeKind::Canvas)
         );
         let edges: Vec<_> = graph
             .edges

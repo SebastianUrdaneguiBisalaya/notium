@@ -158,6 +158,8 @@ export const en = {
   "shortcuts.openGraph": "Open the graph",
   "graph.local": "Linked notes",
   "graph.noLinks": "No links yet.",
+  "graph.tags": "Tags",
+  "graph.files": "Files",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.toggleSidebar": "Show or hide sidebar",
   "shortcuts.openSearch": "Open search",

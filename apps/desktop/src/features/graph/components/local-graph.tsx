@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { graphQueryOptions, useQuery } from "@notium/query";
 import { libraryTransport } from "../../../lib/transport";
-import { buildGraph, neighborhood, palettes } from "../graph";
+import { useLibraryUi } from "../../../stores/library-ui";
+import { buildGraph, neighborhood, palettes, visibleGraph } from "../graph";
 import { useDark } from "../use-dark";
 import { useFolderColors, useOpenGraphNode } from "../use-graph";
 import { GraphView } from "./graph-view";
@@ -20,16 +21,22 @@ export function LocalGraph({ workspaceId, itemId }: LocalGraphProps) {
   const data = useQuery(graphQueryOptions(libraryTransport, workspaceId));
   const { colors } = useFolderColors(workspaceId);
   const open = useOpenGraphNode(workspaceId);
+  const tags = useLibraryUi((state) => state.graphTags);
+  const files = useLibraryUi((state) => state.graphFiles);
 
   const graph = useMemo(() => {
     if (!data.data) return undefined;
-    const local = buildGraph(neighborhood(data.data, itemId), colors, palette.node);
+    const local = buildGraph(
+      neighborhood(visibleGraph(data.data, { tags, files }), itemId),
+      colors,
+      palette.node,
+    );
     local.forEachNode((node) => {
       // Big enough for every title to show, and the open one stands out.
       local.setNodeAttribute(node, "size", node === itemId ? 11 : 7);
     });
     return local;
-  }, [data.data, itemId, colors, palette]);
+  }, [data.data, itemId, colors, palette, tags, files]);
 
   if (!graph) return null;
 

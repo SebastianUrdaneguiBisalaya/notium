@@ -5,6 +5,10 @@ interface LibraryUiState {
   searchOpen: boolean;
   searchQuery: string;
   graphWorkspaceId: string | null;
+  graphTags: boolean;
+  graphFiles: boolean;
+  setGraphTags(shown: boolean): void;
+  setGraphFiles(shown: boolean): void;
   setGraphWorkspaceId(workspaceId: string): void;
   settingsOpen: boolean;
   shortcutsOpen: boolean;
@@ -22,6 +26,10 @@ export const useLibraryUi = create<LibraryUiState>((set) => ({
   searchOpen: false,
   searchQuery: "",
   graphWorkspaceId: null,
+  graphTags: true,
+  graphFiles: true,
+  setGraphTags: (graphTags) => set({ graphTags }),
+  setGraphFiles: (graphFiles) => set({ graphFiles }),
   setGraphWorkspaceId: (graphWorkspaceId) => set({ graphWorkspaceId }),
   settingsOpen: false,
   shortcutsOpen: false,

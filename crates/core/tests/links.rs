@@ -1,9 +1,10 @@
 use std::error::Error;
 
 use notium_core::{
+    attachments::{self, AttachmentStore},
     documents::{self, DocumentError, history},
     initialize,
-    links::{self, LinkStatus},
+    links::{self, GraphNodeKind, LinkStatus},
     workspaces::{self, folders},
 };
 
@@ -180,6 +181,49 @@ fn preserves_target_identity_on_collision_and_rebuilds_links_after_recovery()
                 .edges
                 .is_empty()
         );
+        Ok(())
+    })
+}
+
+#[test]
+fn graph_includes_used_tags_and_attachments() -> Result<(), Box<dyn Error>> {
+    let directory = tempfile::tempdir()?;
+    runtime()?.block_on(async {
+        let database = initialize(directory.path()).await?;
+        let workspace = workspaces::create(&database, "Research").await?;
+        let store = AttachmentStore::new(directory.path())?;
+        let source = directory.path().join("plan.pdf");
+        std::fs::write(&source, b"pdf")?;
+        let file = attachments::attach(&database, &store, &workspace.id, &source).await?;
+        let markdown = format!("#Idea [plan](notium:attachment/{})", file.id);
+        let first = documents::create(&database, &workspace.id, None, "First", &markdown).await?;
+        documents::create(&database, &workspace.id, None, "Second", "#idea").await?;
+
+        let graph = links::workspace_graph(&database, &workspace.id).await?;
+        let tags: Vec<_> = graph
+            .nodes
+            .iter()
+            .filter(|node| node.kind == GraphNodeKind::Tag)
+            .collect();
+        assert_eq!(tags.len(), 1);
+        assert_eq!(
+            graph
+                .edges
+                .iter()
+                .filter(|edge| edge.target_id == tags[0].id)
+                .count(),
+            2
+        );
+        assert!(
+            graph
+                .edges
+                .iter()
+                .any(|edge| { edge.source_id == first.summary.id && edge.target_id == file.id })
+        );
+
+        attachments::delete(&database, &workspace.id, &file.id).await?;
+        let graph = links::workspace_graph(&database, &workspace.id).await?;
+        assert!(graph.nodes.iter().all(|node| node.id != file.id));
         Ok(())
     })
 }

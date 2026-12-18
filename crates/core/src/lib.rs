@@ -14,8 +14,8 @@ pub mod export {
 /// Queries for links between notes and canvases, backlinks, and the workspace graph.
 pub mod links {
     pub use notium_links::{
-        GraphEdge, GraphNode, ItemLink, ItemLinks, LinkItemKind, LinkStatus, WorkspaceGraph,
-        canvas_links, document_links, workspace_graph,
+        GraphEdge, GraphNode, GraphNodeKind, ItemLink, ItemLinks, LinkItemKind, LinkStatus,
+        WorkspaceGraph, canvas_links, document_links, workspace_graph,
     };
 }
 mod grouping;

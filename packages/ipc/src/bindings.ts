@@ -709,34 +709,51 @@ export type Folder_Serialize = {
 
 /**  A directed connection in the graph, deduplicated by source and target. */
 export type GraphEdge = {
-	/**  The note or canvas containing at least one matching link. */
+	/**  The note or canvas containing at least one matching link, tag, or file. */
 	sourceId: string,
-	/**  The resolved destination note or canvas. */
+	/**  The resolved destination note or canvas, or the tag or attachment used. */
 	targetId: string,
 };
 
-/**  An active note or canvas in the workspace graph. */
+/**  A note, canvas, tag, or attachment in the workspace graph. */
 export type GraphNode = GraphNode_Serialize | GraphNode_Deserialize;
 
-/**  An active note or canvas in the workspace graph. */
+/**  What a node of the workspace graph stands for. */
+export type GraphNodeKind =
+/**  A note. */
+"note" |
+/**  A canvas. */
+"canvas" |
+/**  A `#tag` used in notes or text cards. */
+"tag" |
+/**  A stored file used in a note or canvas. */
+"attachment";
+
+/**  A note, canvas, tag, or attachment in the workspace graph. */
 export type GraphNode_Deserialize = {
-	/**  Stable note or canvas identifier. */
+	/**
+	 *  The note, canvas, or attachment identifier, or `tag:` and the tag name
+	 *  in lowercase.
+	 */
 	id: string,
-	/**  Whether the node is a note or a canvas. */
-	kind: LinkItemKind,
-	/**  Current title. */
+	/**  What the node stands for. */
+	kind: GraphNodeKind,
+	/**  Current title, file name, or tag with its `#`. */
 	title: string,
 	/**  The containing folder, if any. */
 	folderId?: string | null,
 };
 
-/**  An active note or canvas in the workspace graph. */
+/**  A note, canvas, tag, or attachment in the workspace graph. */
 export type GraphNode_Serialize = {
-	/**  Stable note or canvas identifier. */
+	/**
+	 *  The note, canvas, or attachment identifier, or `tag:` and the tag name
+	 *  in lowercase.
+	 */
 	id: string,
-	/**  Whether the node is a note or a canvas. */
-	kind: LinkItemKind,
-	/**  Current title. */
+	/**  What the node stands for. */
+	kind: GraphNodeKind,
+	/**  Current title, file name, or tag with its `#`. */
 	title: string,
 	/**  The containing folder, if any. */
 	folderId: string | null,
@@ -1193,22 +1210,28 @@ export type WorkspaceError =
 /**  Turso could not complete the operation. */
 { code: "database"; detail: string };
 
-/**  Active notes and canvases and their directed connections. */
+/**  Active notes and canvases, the tags and files they use, and their connections. */
 export type WorkspaceGraph = WorkspaceGraph_Serialize | WorkspaceGraph_Deserialize;
 
-/**  Active notes and canvases and their directed connections. */
+/**  Active notes and canvases, the tags and files they use, and their connections. */
 export type WorkspaceGraph_Deserialize = {
-	/**  All active notes and canvases, including those with no connections. */
+	/**
+	 *  All active notes and canvases, including those with no connections, and
+	 *  the tags and attachments they use.
+	 */
 	nodes: GraphNode_Deserialize[],
-	/**  Connections derived from uniquely resolved links. */
+	/**  Connections derived from uniquely resolved links, tags, and files. */
 	edges: GraphEdge[],
 };
 
-/**  Active notes and canvases and their directed connections. */
+/**  Active notes and canvases, the tags and files they use, and their connections. */
 export type WorkspaceGraph_Serialize = {
-	/**  All active notes and canvases, including those with no connections. */
+	/**
+	 *  All active notes and canvases, including those with no connections, and
+	 *  the tags and attachments they use.
+	 */
 	nodes: GraphNode_Serialize[],
-	/**  Connections derived from uniquely resolved links. */
+	/**  Connections derived from uniquely resolved links, tags, and files. */
 	edges: GraphEdge[],
 };
 
