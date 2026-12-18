@@ -26,6 +26,7 @@ export {
   renameCanvasOptions,
   saveCanvasOptions,
   deleteCanvasOptions,
+  convertCardOptions,
   foldersQueryOptions,
   createFolderOptions,
   renameFolderOptions,

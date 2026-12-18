@@ -59,30 +59,47 @@ function updateDocument(
   return enqueue(documentId, write);
 }
 
-/** Saves the given parts of a canvas on top of its latest revision. */
+/** Writes the given parts of a canvas on top of its latest revision. */
+async function writeCanvas(
+  workspaceId: string,
+  canvasId: string,
+  change: { title?: string; content?: CanvasContent_Deserialize },
+): Promise<Canvas_Serialize> {
+  const { summary, content } = await commands.getCanvas(workspaceId, canvasId);
+  const outcome = await commands.submitCanvasSave(
+    { workspaceId, canvasId, sessionId },
+    {
+      expectedRevision: summary.revision,
+      title: change.title ?? summary.title,
+      content: change.content ?? content,
+      // Changes are already debounced by the board.
+      groupingWindowMs: 0,
+    },
+  );
+  if (outcome.status === "saved") return outcome.canvas;
+  return commands.getCanvas(workspaceId, canvasId);
+}
+
 function updateCanvas(
   workspaceId: string,
   canvasId: string,
   change: { title?: string; content?: CanvasContent_Deserialize },
 ): Promise<Canvas_Serialize> {
-  return enqueue(canvasId, async () => {
-    const { summary, content } = await commands.getCanvas(workspaceId, canvasId);
-    const outcome = await commands.submitCanvasSave(
-      { workspaceId, canvasId, sessionId },
-      {
-        expectedRevision: summary.revision,
-        title: change.title ?? summary.title,
-        content: change.content ?? content,
-        // Changes are already debounced by the board.
-        groupingWindowMs: 0,
-      },
-    );
-    if (outcome.status === "saved") return outcome.canvas;
-    return commands.getCanvas(workspaceId, canvasId);
-  });
+  return enqueue(canvasId, () => writeCanvas(workspaceId, canvasId, change));
 }
 
 export const libraryTransport: LibraryTransport = {
+  convertCard: (workspaceId, canvasId, nodeId, content, title) =>
+    enqueue(canvasId, async () => {
+      const { summary } = await writeCanvas(workspaceId, canvasId, { content });
+      return commands.convertCanvasCard(
+        workspaceId,
+        canvasId,
+        nodeId,
+        summary.revision,
+        title,
+      );
+    }),
   listCanvases: (workspaceId) => commands.listCanvases(workspaceId, "active"),
   // Waits for pending saves, so reopening a canvas never shows an older one.
   getCanvas: (workspaceId, canvasId) => {

@@ -20,6 +20,7 @@ import {
 } from "@notium/query";
 import { SidebarMenu } from "@notium/ui/components/sidebar";
 import { libraryTransport } from "../../../lib/transport";
+import { libraryDragType } from "../../canvas/context";
 import { DocumentMenuItem } from "../../library/components/document-menu-item";
 import type { LibraryItem } from "../../library/components/document-menu-item";
 import { useCreateCanvas, useCreateDocument } from "../../library/use-create-document";
@@ -114,6 +115,17 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
       getChildren: (id) => children.get(id) ?? [],
     },
     canReorder: false,
+    // Lets the canvas take a note or canvas dropped on it.
+    createForeignDragObject: (items) => {
+      const entry = items[0]?.getItemData();
+      const item = entry?.kind === "document" ? entry.document : undefined;
+      return {
+        format: item ? libraryDragType : "text/plain",
+        data: item
+          ? JSON.stringify({ workspaceId, kind: item.kind ?? "document", id: item.id })
+          : "",
+      };
+    },
     canDrop: (items, target) =>
       target.item.isFolder() &&
       items.every(
