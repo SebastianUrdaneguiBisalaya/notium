@@ -5,19 +5,19 @@ import type { Appearance } from "../preferences/system";
 
 interface AppearancePreviewProps {
   appearance: Appearance;
-  color: string;
+  color: string | null;
 }
 
 function AppearancePreview({ appearance, color }: AppearancePreviewProps) {
-  const style: CSSProperties & { "--palette-color": string } = {
-    "--palette-color": color,
+  const style: CSSProperties & { "--palette-color": string | undefined } = {
+    "--palette-color": color ?? undefined,
   };
 
   return (
     <div
       aria-hidden="true"
       style={style}
-      className={`interface-preview interface-palette grid h-17 w-full grid-cols-[1fr_2fr] overflow-hidden rounded-md border bg-background ${appearance === "dark" ? "dark" : ""}`}
+      className={`interface-preview grid h-17 w-full grid-cols-[1fr_2fr] overflow-hidden rounded-md border bg-background ${appearance === "dark" ? "dark" : ""} ${color === null ? "" : "interface-palette"}`}
     >
       <div className="flex flex-col gap-1.5 border-r bg-sidebar p-2">
         <Skeleton className="h-1.5 w-3/4 animate-none bg-sidebar-primary" />

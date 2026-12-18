@@ -3,13 +3,13 @@ import type { MessageKey } from "@notium/i18n";
 interface Palette {
   id: string;
   label: MessageKey;
-  light: string;
-  dark: string;
+  light: string | null;
+  dark: string | null;
 }
 
 /** Each palette shares its tokens between the live interface and onboarding previews. */
 export const palettes = [
-  { id: "default", label: "palette.default", light: "#dbead4", dark: "#a9d0a1" },
+  { id: "default", label: "palette.default", light: null, dark: null },
   { id: "mint", label: "palette.mint", light: "#cdf1e2", dark: "#91d5bb" },
   { id: "sky", label: "palette.sky", light: "#d5eafb", dark: "#a2cdec" },
   { id: "periwinkle", label: "palette.periwinkle", light: "#e0e7ff", dark: "#adbdf5" },

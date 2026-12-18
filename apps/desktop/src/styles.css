@@ -1,5 +1,24 @@
 @import "@notium/ui/globals.css";
 
+/* Keep the default dark sidebar in the same neutral scale as the rest of the app. */
+.dark {
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+}
+
+/* Reset light preview tokens so they never inherit the surrounding palette. */
+:where(.interface-preview:not(.dark)) {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --secondary: oklch(0.97 0 0);
+  --accent: oklch(0.97 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-primary: var(--primary);
+  --sidebar-accent: var(--accent);
+  --border: oklch(0.922 0 0);
+}
+
 /* Both the document and each preview set their own color and appearance. */
 .interface-palette {
   --primary: var(--palette-color);
@@ -13,10 +32,25 @@
   --sidebar-ring: var(--ring);
 }
 
-/* Reset light preview tokens inside a dark interface. The dark preview uses .dark. */
-.interface-preview:not(.dark) {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --sidebar: oklch(0.975 0 0);
-  --border: oklch(0.9 0 0);
+.onboarding-progress {
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.onboarding-progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+
+.onboarding-progress::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 9999px;
+}
+
+.onboarding-progress::-moz-progress-bar {
+  background: currentColor;
+  border-radius: 9999px;
 }

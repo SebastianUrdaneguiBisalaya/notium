@@ -30,8 +30,10 @@ export function InterfaceProvider({ children }: InterfaceProviderProps) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", appearance === "dark");
-    root.classList.add("interface-palette");
-    root.style.setProperty("--palette-color", color);
+    if (color !== null) {
+      root.classList.add("interface-palette");
+      root.style.setProperty("--palette-color", color);
+    }
     root.style.colorScheme = appearance;
     return () => {
       root.classList.remove("dark", "interface-palette");
