@@ -135,6 +135,7 @@ export const en = {
   "canvas.addCanvas": "Add canvas",
   "canvas.addGroup": "Add group",
   "canvas.open": "Open",
+  "canvas.linkFailed": "The link could not be opened.",
   "canvas.convert": "Convert to note",
   "canvas.copyLink": "Copy link",
   "canvas.editLink": "Edit link",

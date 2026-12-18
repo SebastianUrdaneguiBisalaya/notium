@@ -22,6 +22,7 @@
       "@tauri-apps/api": "2.13.0",
       "@tauri-apps/cli": "2.13.1",
       "@tauri-apps/plugin-dialog": "2.9.0",
+      "@tauri-apps/plugin-opener": "2.7.3",
       "@tiptap/extension-bubble-menu": "3.35.2",
       "@tiptap/extension-code-block-lowlight": "3.35.2",
       "@tiptap/extension-file-handler": "3.35.2",

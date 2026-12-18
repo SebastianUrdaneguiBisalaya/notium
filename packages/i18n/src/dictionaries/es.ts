@@ -138,6 +138,7 @@ export const es = {
   "canvas.addCanvas": "Agregar canvas",
   "canvas.addGroup": "Agregar grupo",
   "canvas.open": "Abrir",
+  "canvas.linkFailed": "No se pudo abrir el enlace.",
   "canvas.convert": "Convertir en nota",
   "canvas.copyLink": "Copiar enlace",
   "canvas.editLink": "Editar enlace",

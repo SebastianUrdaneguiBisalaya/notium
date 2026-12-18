@@ -31,6 +31,7 @@ import { useMemo, useRef, useState } from "react";
 import type { DragEvent, MouseEvent } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { Canvas_Serialize } from "@notium/ipc";
+import { openLink } from "@notium/ipc/platform";
 import {
   attachContentOptions,
   attachFileOptions,
@@ -50,6 +51,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@notium/ui/components/context-menu";
+import { toast } from "@notium/ui/components/toast";
 import { appHotkeys } from "../../../lib/hotkeys";
 import { libraryTransport } from "../../../lib/transport";
 import { tabRoute } from "../../tabs/route";
@@ -206,7 +208,14 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
     });
   }
 
+  function openExternal(url: string): void {
+    openLink(url).catch(() =>
+      toast.add({ type: "error", title: t("canvas.linkFailed") }),
+    );
+  }
+
   function open(card: CardContent): void {
+    if (card.type === "link") openExternal(card.url);
     if (card.type !== "note" && card.type !== "canvas") return;
     const tab =
       card.type === "note"
@@ -458,6 +467,10 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
         )}
         {targetNode?.data.content.type === "link" && (
           <>
+            <ContextMenuItem onClick={() => open(targetNode.data.content)}>
+              <ExternalLinkIcon />
+              {t("canvas.open")}
+            </ContextMenuItem>
             <ContextMenuItem
               onClick={() => {
                 const link = targetNode.data.content;
