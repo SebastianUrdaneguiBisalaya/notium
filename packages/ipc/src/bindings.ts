@@ -45,6 +45,8 @@ export const commands = {
 	permanentlyDeleteWorkspace: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_workspace", { workspaceId }, options),
 	permanentlyDeleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_attachment", { workspaceId, attachmentId }, options),
 	compactDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("compact_database", undefined, options),
+	getPreferences: (options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("get_preferences", undefined, options),
+	updatePreferences: (input: PreferencesInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("update_preferences", { input }, options),
 };
 
 /** Built-in Tauri events */
@@ -403,6 +405,13 @@ export type GraphNode_Serialize = {
 	folderId: string | null,
 };
 
+/**  The interface language. */
+export type Language =
+/**  English. */
+"en" |
+/**  Spanish. */
+"es";
+
 /**  Selects the active collection or its explicitly deleted items. */
 export type LibraryView =
 /**  Items visible in the library. */
@@ -432,6 +441,91 @@ export type MarkdownChange =
 { kind: "removed"; text: string } |
 /**  Text added in the destination revision. */
 { kind: "added"; text: string };
+
+/**  The stored interface preferences. */
+export type Preferences = Preferences_Serialize | Preferences_Deserialize;
+
+/**  A failure from a preferences operation. */
+export type PreferencesError =
+/**  The time zone is not a known IANA time zone name. */
+{ code: "invalidTimeZone"; detail: string } |
+/**  The palette identifier is not a valid slug. */
+{ code: "invalidPalette" } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  The complete set of preferences to store. */
+export type PreferencesInput = PreferencesInput_Serialize | PreferencesInput_Deserialize;
+
+/**  The complete set of preferences to store. */
+export type PreferencesInput_Deserialize = {
+	/**  Light, dark, or system appearance. */
+	themeMode: ThemeMode,
+	/**  Interface language. */
+	language: Language,
+	/**
+	 *  IANA time zone name such as `America/Lima`, or none to follow the
+	 *  operating system.
+	 */
+	timeZone?: string | null,
+	/**
+	 *  Palette identifier: lowercase ASCII letters, digits, and inner hyphens,
+	 *  at most 64 characters.
+	 */
+	palette: string,
+};
+
+/**  The complete set of preferences to store. */
+export type PreferencesInput_Serialize = {
+	/**  Light, dark, or system appearance. */
+	themeMode: ThemeMode,
+	/**  Interface language. */
+	language: Language,
+	/**
+	 *  IANA time zone name such as `America/Lima`, or none to follow the
+	 *  operating system.
+	 */
+	timeZone: string | null,
+	/**
+	 *  Palette identifier: lowercase ASCII letters, digits, and inner hyphens,
+	 *  at most 64 characters.
+	 */
+	palette: string,
+};
+
+/**  The stored interface preferences. */
+export type Preferences_Deserialize = {
+	/**  Light, dark, or system appearance. */
+	themeMode: ThemeMode,
+	/**  Interface language. */
+	language: Language,
+	/**
+	 *  Canonical IANA time zone name used to display UTC timestamps, or none
+	 *  to follow the operating system.
+	 */
+	timeZone?: string | null,
+	/**  Identifier of the color palette the frontend applies. */
+	palette: string,
+	/**  ISO 8601 UTC time of the last update. */
+	updatedAt: string,
+};
+
+/**  The stored interface preferences. */
+export type Preferences_Serialize = {
+	/**  Light, dark, or system appearance. */
+	themeMode: ThemeMode,
+	/**  Interface language. */
+	language: Language,
+	/**
+	 *  Canonical IANA time zone name used to display UTC timestamps, or none
+	 *  to follow the operating system.
+	 */
+	timeZone: string | null,
+	/**  Identifier of the color palette the frontend applies. */
+	palette: string,
+	/**  ISO 8601 UTC time of the last update. */
+	updatedAt: string,
+};
 
 /**  The title metadata and Markdown changes from one revision to another. */
 export type RevisionComparison = {
@@ -479,6 +573,15 @@ export type SaveTarget = {
 	/**  Identifier assigned by the caller to this editor session. */
 	sessionId: string,
 };
+
+/**  How the interface chooses between light and dark colors. */
+export type ThemeMode =
+/**  Always use light colors. */
+"light" |
+/**  Always use dark colors. */
+"dark" |
+/**  Follow the operating system appearance. */
+"system";
 
 /**  A workspace and its own deletion state. */
 export type Workspace = Workspace_Serialize | Workspace_Deserialize;

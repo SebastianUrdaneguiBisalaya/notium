@@ -13,7 +13,9 @@ notium-db = { path = "crates/db" }
 notium-documents = { path = "crates/documents" }
 notium-export = { path = "crates/export" }
 notium-links = { path = "crates/links" }
+notium-preferences = { path = "crates/preferences" }
 notium-workspaces = { path = "crates/workspaces" }
+jiff = "=1.1.1"
 percent-encoding = "=2.3.2"
 pulldown-cmark = { version = "=0.13.4", default-features = false }
 sanitize-filename = "=0.6.0"

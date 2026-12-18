@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "manage-preferences"
+description = "Allows reading and updating the theme, language, time zone, and color palette preferences."
+commands.allow = ["get_preferences", "update_preferences"]
