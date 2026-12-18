@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { Button } from "@notium/ui/components/button";
 import { Toggle } from "@notium/ui/components/toggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@notium/ui/components/tooltip";
 import { BacklinksPanel } from "../features/backlinks/components/backlinks-panel";
 import { HistorySheet } from "../features/history/components/history-sheet";
 import type { DocumentRef } from "../features/tabs/store";
@@ -26,28 +27,40 @@ export function ItemFrame({
     <div className="relative flex min-h-0 flex-1">
       {children}
       {open && <BacklinksPanel {...item} />}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="absolute top-2 right-11"
-        aria-label={t("history.title")}
-        title={t("history.title")}
-        onClick={() => setHistory(true)}
-      >
-        <HistoryIcon />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute top-2 right-11"
+              aria-label={t("history.title")}
+              onClick={() => setHistory(true)}
+            />
+          }
+        >
+          <HistoryIcon />
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{t("history.title")}</TooltipContent>
+      </Tooltip>
       {history && <HistorySheet {...item} onClose={() => setHistory(false)} />}
-      <Toggle
-        size="sm"
-        className="absolute top-2 right-2"
-        aria-label={t("backlinks.title")}
-        title={t("backlinks.title")}
-        pressed={open}
-        onPressedChange={setOpen}
-      >
-        <PanelRightIcon />
-      </Toggle>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Toggle
+              size="sm"
+              className="absolute top-2 right-2"
+              aria-label={t("backlinks.title")}
+              pressed={open}
+              onPressedChange={setOpen}
+            />
+          }
+        >
+          <PanelRightIcon />
+        </TooltipTrigger>
+        <TooltipContent side="bottom">{t("backlinks.title")}</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

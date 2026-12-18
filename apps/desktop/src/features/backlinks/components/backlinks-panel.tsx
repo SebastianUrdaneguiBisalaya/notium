@@ -71,8 +71,8 @@ export function BacklinksPanel({ kind, workspaceId, documentId }: DocumentRef) {
         );
       })}
       {loaded && items.length === 0 && (
-        <Empty className="p-2">
-          <EmptyDescription>{t("backlinks.empty")}</EmptyDescription>
+        <Empty className="h-56 flex-none rounded-lg border border-solid p-3">
+          <EmptyDescription className="text-xs">{t("backlinks.empty")}</EmptyDescription>
         </Empty>
       )}
     </aside>
