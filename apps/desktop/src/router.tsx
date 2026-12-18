@@ -9,6 +9,7 @@ import type { Router, RouterHistory } from "@tanstack/react-router";
 import { preferencesQuery } from "./features/preferences/queries";
 import { AppLayout } from "./layouts/app-layout";
 import { queryClient } from "./lib/client";
+import { AttachmentsPage } from "./pages/attachments";
 import { CanvasPage } from "./pages/canvas";
 import { DocumentPage } from "./pages/document";
 import { ErrorPage } from "./pages/error";
@@ -48,6 +49,11 @@ const graphRoute = createRoute({
   path: "/graph",
   component: GraphPage,
 });
+const attachmentsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/attachments",
+  component: AttachmentsPage,
+});
 const trashRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/trash",
@@ -69,7 +75,14 @@ const onboardingRoute = createRoute({
   },
 });
 const routeTree = rootRoute.addChildren([
-  appRoute.addChildren([homeRoute, documentRoute, canvasRoute, graphRoute, trashRoute]),
+  appRoute.addChildren([
+    homeRoute,
+    documentRoute,
+    canvasRoute,
+    graphRoute,
+    attachmentsRoute,
+    trashRoute,
+  ]),
   onboardingRoute,
 ]);
 type AppRouter = Router<typeof routeTree>;

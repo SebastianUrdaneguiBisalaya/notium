@@ -1,6 +1,7 @@
 //! Tauri application wiring and the shared IPC registry.
 
 mod attachment_commands;
+mod attachment_open;
 mod canvas_commands;
 mod document_commands;
 mod export_commands;
@@ -19,6 +20,7 @@ use tauri::Manager;
 /// Builds the IPC registry shared by the app and the TypeScript exporter.
 pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use attachment_commands::*;
+    use attachment_open::*;
     use canvas_commands::*;
     use document_commands::*;
     use export_commands::*;
@@ -78,6 +80,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         attach_bytes,
         list_attachments,
         open_attachment,
+        open_attachment_externally,
         delete_attachment,
         restore_attachment,
         import_markdown,

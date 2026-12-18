@@ -206,6 +206,11 @@ export const libraryTransport: LibraryTransport = {
     updateDocument(workspaceId, documentId, { title }),
   saveDocument: (workspaceId, documentId, markdown) =>
     updateDocument(workspaceId, documentId, { markdown }),
+  listAttachments: (workspaceId) => commands.listAttachments(workspaceId, "active"),
+  openExternally: (workspaceId, attachmentId) =>
+    commands.openAttachmentExternally(workspaceId, attachmentId),
+  deleteAttachment: (workspaceId, attachmentId) =>
+    commands.deleteAttachment(workspaceId, attachmentId),
   openAttachment: (workspaceId, attachmentId) =>
     commands.openAttachment(workspaceId, attachmentId),
   attachFile: async (workspaceId) => {

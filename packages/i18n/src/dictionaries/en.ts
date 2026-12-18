@@ -168,6 +168,12 @@ export const en = {
   "transfer.imported": "Imported: {notes} notes, {canvases} canvases, {files} files.",
   "transfer.exported":
     "Exported {notes} notes, {canvases} canvases and {files} files to {directory}",
+  "attachments.title": "Attachments",
+  "attachments.search": "Search files",
+  "attachments.open": "Open",
+  "attachments.delete": "Delete file",
+  "attachments.deleteDescription": "“{title}” will move to the trash.",
+  "attachments.empty": "Files you attach to notes and canvases appear here.",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.toggleSidebar": "Show or hide sidebar",
   "shortcuts.openSearch": "Open search",
