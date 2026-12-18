@@ -165,7 +165,7 @@ export function LibrarySidebar() {
             <Button
               type="button"
               variant="ghost"
-              className="min-w-0 flex-1 justify-start"
+              className="min-w-0 flex-1 justify-start bg-muted hover:bg-muted dark:bg-muted/50 dark:hover:bg-muted/50"
               onClick={() => setSearchOpen(true)}
               aria-label={t("library.search")}
             >
