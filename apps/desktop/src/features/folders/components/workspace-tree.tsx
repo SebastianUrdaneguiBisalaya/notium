@@ -26,6 +26,7 @@ import type { LibraryItem } from "../../library/components/document-menu-item";
 import { useCreateCanvas, useCreateDocument } from "../../library/use-create-document";
 import { useTabs } from "../../tabs/store";
 import { useCloseTab } from "../../tabs/use-close-tab";
+import { useTransfer } from "../../transfer/use-transfer";
 import { FolderMenuItem } from "./folder-menu-item";
 
 export type TreeEntry =
@@ -61,6 +62,7 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
   const canvases = useQuery(canvasesQueryOptions(libraryTransport, workspaceId));
   const move = useMutation(moveItemOptions(libraryTransport, client));
   const create = useCreateDocument();
+  const transfer = useTransfer(workspaceId);
   const canvas = useCreateCanvas();
   const closeTab = useCloseTab();
   const [overRoot, setOverRoot] = useState(false);
@@ -198,6 +200,7 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
                   create.createDocument(workspaceId, undefined, entry.folder.id)
                 }
                 onCreateCanvas={() => canvas.createCanvas(workspaceId, entry.folder.id)}
+                onImport={transfer.importFrom}
                 onDeleted={() => closeDeleted(entry.folder.id)}
               />
             );

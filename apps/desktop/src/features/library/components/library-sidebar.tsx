@@ -3,6 +3,7 @@ import { formatHotkey } from "@usehotkeys/core";
 import { useHotkeys } from "@usehotkeys/react";
 import {
   CircleHelpIcon,
+  FileOutputIcon,
   FolderPlusIcon,
   FrameIcon,
   PencilIcon,
@@ -17,6 +18,12 @@ import { useTranslation } from "@notium/i18n/react";
 import type { Workspace_Serialize } from "@notium/ipc";
 import { useQuery, workspacesQueryOptions } from "@notium/query";
 import { Button } from "@notium/ui/components/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@notium/ui/components/context-menu";
 import { Empty, EmptyDescription } from "@notium/ui/components/empty";
 import { Kbd } from "@notium/ui/components/kbd";
 import {
@@ -40,6 +47,8 @@ import { SearchDialog } from "../../search/components/search-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
 import { tabPath } from "../../tabs/route";
 import { useTabs } from "../../tabs/store";
+import { ImportMenuItems } from "../../transfer/import-menu-items";
+import { useTransfer } from "../../transfer/use-transfer";
 import { useCreateCanvas, useCreateDocument } from "../use-create-document";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
@@ -88,6 +97,7 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const t = useTranslation();
   const create = useCreateDocument();
   const canvas = useCreateCanvas();
+  const transfer = useTransfer(workspace.id);
   const [editing, setEditing] = useState(false);
   const [addingFolder, setAddingFolder] = useState(false);
 
@@ -97,40 +107,52 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
         <WorkspaceTree
           workspaceId={workspace.id}
           header={
-            <div className="group/workspace relative">
-              <SidebarGroupLabel className="pr-32" title={workspace.name}>
-                {workspace.name}
-              </SidebarGroupLabel>
-              {/* Shown on row hover, and on keyboard focus so they stay reachable. */}
-              <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
-                <IconAction
-                  label={t("library.editWorkspace")}
-                  tooltip={false}
-                  icon="edit"
-                  onClick={() => setEditing(true)}
-                />
-                <IconAction
-                  label={t("folders.new")}
-                  tooltip={false}
-                  icon="folder"
-                  onClick={() => setAddingFolder(true)}
-                />
-                <IconAction
-                  label={t("canvas.new")}
-                  tooltip={false}
-                  icon="canvas"
-                  onClick={() => canvas.createCanvas(workspace.id)}
-                  disabled={canvas.isPending}
-                />
-                <IconAction
-                  label={t("library.createDocument")}
-                  tooltip={false}
-                  icon="plus"
-                  onClick={() => create.createDocument(workspace.id)}
-                  disabled={create.isPending}
-                />
-              </div>
-            </div>
+            <ContextMenu>
+              <ContextMenuTrigger render={<div className="group/workspace relative" />}>
+                <SidebarGroupLabel className="pr-32" title={workspace.name}>
+                  {workspace.name}
+                </SidebarGroupLabel>
+                {/* Shown on row hover, and on keyboard focus so they stay reachable. */}
+                <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
+                  <IconAction
+                    label={t("library.editWorkspace")}
+                    tooltip={false}
+                    icon="edit"
+                    onClick={() => setEditing(true)}
+                  />
+                  <IconAction
+                    label={t("folders.new")}
+                    tooltip={false}
+                    icon="folder"
+                    onClick={() => setAddingFolder(true)}
+                  />
+                  <IconAction
+                    label={t("canvas.new")}
+                    tooltip={false}
+                    icon="canvas"
+                    onClick={() => canvas.createCanvas(workspace.id)}
+                    disabled={canvas.isPending}
+                  />
+                  <IconAction
+                    label={t("library.createDocument")}
+                    tooltip={false}
+                    icon="plus"
+                    onClick={() => create.createDocument(workspace.id)}
+                    disabled={create.isPending}
+                  />
+                </div>
+              </ContextMenuTrigger>
+              <ContextMenuContent>
+                <ImportMenuItems folderId={null} onImport={transfer.importFrom} />
+                <ContextMenuItem
+                  disabled={transfer.isPending}
+                  onClick={() => transfer.exportTo({ kind: "workspace" })}
+                >
+                  <FileOutputIcon />
+                  {t("transfer.exportWorkspace")}
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
           }
         />
       </SidebarGroupContent>

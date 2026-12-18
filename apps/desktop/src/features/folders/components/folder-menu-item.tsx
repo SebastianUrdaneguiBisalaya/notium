@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { Folder_Serialize } from "@notium/ipc";
 import { deleteFolderOptions, useMutation, useQueryClient } from "@notium/query";
+import type { ImportRequest } from "@notium/query";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +33,7 @@ import {
 } from "@notium/ui/components/context-menu";
 import { SidebarMenuButton, SidebarMenuItem } from "@notium/ui/components/sidebar";
 import { libraryTransport } from "../../../lib/transport";
+import { ImportMenuItems } from "../../transfer/import-menu-items";
 import { FolderDialog } from "./folder-dialog";
 import type { TreeEntry } from "./workspace-tree";
 
@@ -41,6 +43,7 @@ interface FolderMenuItemProps {
   indent: number;
   onCreateDocument(): void;
   onCreateCanvas(): void;
+  onImport(request: ImportRequest): void;
   /** Called after the folder and everything inside it went to the trash. */
   onDeleted(): void;
 }
@@ -51,6 +54,7 @@ export function FolderMenuItem({
   indent,
   onCreateDocument,
   onCreateCanvas,
+  onImport,
   onDeleted,
 }: FolderMenuItemProps) {
   const t = useTranslation();
@@ -103,6 +107,13 @@ export function FolderMenuItem({
             <FolderPlusIcon />
             {t("folders.new")}
           </ContextMenuItem>
+          <ImportMenuItems
+            folderId={folder.id}
+            onImport={(request) => {
+              item.expand();
+              onImport(request);
+            }}
+          />
           <ContextMenuItem onClick={() => setDialog("rename")}>
             <PencilIcon />
             {t("library.rename")}

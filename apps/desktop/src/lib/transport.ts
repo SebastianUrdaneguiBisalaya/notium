@@ -3,9 +3,13 @@ import type {
   CanvasContent_Deserialize,
   Canvas_Serialize,
   Document_Serialize,
+  ExportSummary,
+  ImportSummary,
 } from "@notium/ipc";
-import { pickFile } from "@notium/ipc/platform";
+import { pickDirectory, pickFile, pickFiles } from "@notium/ipc/platform";
 import type {
+  ExportRequest,
+  ImportRequest,
   LibraryTransport,
   OnboardingTransport,
   PreferencesTransport,
@@ -88,7 +92,53 @@ function updateCanvas(
   return enqueue(canvasId, () => writeCanvas(workspaceId, canvasId, change));
 }
 
+async function importItems(
+  workspaceId: string,
+  { kind, folderId }: ImportRequest,
+): Promise<ImportSummary | null> {
+  const summary = { folders: 0, notes: 0, canvases: 0, attachments: 0 };
+  if (kind === "folder") {
+    const directory = await pickDirectory();
+    return directory === null
+      ? null
+      : commands.importFolder(workspaceId, folderId, directory);
+  }
+  const canvas = kind === "canvas";
+  const paths = await pickFiles(
+    canvas ? "JSON Canvas" : "Markdown",
+    canvas ? ["canvas"] : ["md", "markdown"],
+  );
+  if (paths.length === 0) return null;
+  // One at a time, so a failure says which files were not reached.
+  const importOne = (path: string): Promise<unknown> =>
+    canvas
+      ? commands.importCanvas(workspaceId, folderId, path)
+      : commands.importMarkdown(workspaceId, folderId, path);
+  await paths.reduce<Promise<unknown>>(
+    (previous, path) => previous.then(() => importOne(path)),
+    Promise.resolve(),
+  );
+  summary[canvas ? "canvases" : "notes"] = paths.length;
+  return summary;
+}
+
+async function exportItems(
+  workspaceId: string,
+  request: ExportRequest,
+): Promise<ExportSummary | null> {
+  const directory = await pickDirectory();
+  if (directory === null) return null;
+  if (request.kind === "workspace") {
+    return commands.exportWorkspace(workspaceId, directory);
+  }
+  return request.kind === "canvas"
+    ? commands.exportCanvas(workspaceId, request.id, directory)
+    : commands.exportDocument(workspaceId, request.id, directory);
+}
+
 export const libraryTransport: LibraryTransport = {
+  importItems,
+  exportItems,
   convertCard: (workspaceId, canvasId, nodeId, content, title) =>
     enqueue(canvasId, async () => {
       const { summary } = await writeCanvas(workspaceId, canvasId, { content });
