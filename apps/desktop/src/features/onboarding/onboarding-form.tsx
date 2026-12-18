@@ -124,6 +124,8 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
   const [customZone, setCustomZone] = useState("");
   const [step, setStep] = useState("language");
   const previousStep = useRef(step);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
   const [paletteAppearance, setPaletteAppearance] = useState<Appearance>();
   const [zones] = useState(() =>
     availableTimeZones(currentSystemTimeZone(), saved.timeZone ?? null),
@@ -158,8 +160,19 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
   useLayoutEffect(() => {
     if (previousStep.current === step) return;
     previousStep.current = step;
-    // Questionnaire focuses the new step before this parent layout effect runs.
-    window.scrollTo({ top: 0, behavior: "instant" });
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    viewport.scrollTop = 0;
+    // Move focus above the new fieldset after the questionnaire finishes updating.
+    let frame = requestAnimationFrame(() => {
+      progressRef.current?.focus({ preventScroll: true });
+      viewport.scrollTop = 0;
+      frame = requestAnimationFrame(() => {
+        viewport.scrollTop = 0;
+      });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [step]);
 
   function finish(event: FormEvent<HTMLFormElement>): void {
@@ -180,236 +193,243 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
   }
 
   return (
-    <main
-      lang={locale}
-      className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col justify-center px-5 py-9 sm:px-10 sm:py-12"
+    <div
+      ref={viewportRef}
+      className="h-dvh overflow-y-auto overscroll-contain [overflow-anchor:none]"
     >
-      <header className="mb-8 flex flex-col items-center gap-4 text-center">
-        <img src={logo} alt="" width={56} height={56} className="size-14 rounded-2xl" />
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("onboarding.welcome")}
-        </h1>
-      </header>
-
-      <Questionnaire
-        item={step}
-        onItemChange={setStep}
-        onSubmit={finish}
-        aria-busy={save.isPending}
+      <main
+        lang={locale}
+        className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-5 py-9 sm:px-10 sm:py-12"
       >
-        <Progress
-          value={stepIndex + 1}
-          max={steps.length}
-          className="mb-3 [&_[data-slot=progress-indicator]]:bg-foreground motion-reduce:[&_[data-slot=progress-indicator]]:transition-none"
+        <header className="mb-8 flex flex-col items-center gap-4 text-center">
+          <img src={logo} alt="" width={56} height={56} className="size-14 rounded-2xl" />
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {t("onboarding.welcome")}
+          </h1>
+        </header>
+
+        <Questionnaire
+          item={step}
+          onItemChange={setStep}
+          onSubmit={finish}
+          aria-busy={save.isPending}
         >
-          <ProgressLabel className="text-xs text-muted-foreground" aria-live="polite">
-            {progress}
-          </ProgressLabel>
-        </Progress>
+          <Progress
+            ref={progressRef}
+            tabIndex={-1}
+            value={stepIndex + 1}
+            max={steps.length}
+            className="mb-3 [&_[data-slot=progress-indicator]]:bg-foreground motion-reduce:[&_[data-slot=progress-indicator]]:transition-none"
+          >
+            <ProgressLabel className="text-xs text-muted-foreground" aria-live="polite">
+              {progress}
+            </ProgressLabel>
+          </Progress>
 
-        <QuestionnaireItem name="language" required>
-          <QuestionnaireTitle>{t("onboarding.languageTitle")}</QuestionnaireTitle>
-          <QuestionnaireDescription>
-            {t("onboarding.languageDescription")}
-          </QuestionnaireDescription>
-          <QuestionnaireChoices className="sm:grid-cols-3">
-            {languages.map((value) => (
-              <Card key={value} size="sm" className="py-0">
-                <QuestionnaireChoice
-                  value={value}
-                  checked={language === value}
-                  onChange={() => setLanguage(value)}
-                  className="h-full rounded-xl border-transparent motion-reduce:transition-none"
-                >
-                  {t(languageLabels[value])}
-                  {value === "system" && (
-                    <span className="text-xs text-muted-foreground">
-                      {translate(systemLanguage, languageLabels[systemLanguage])}
-                    </span>
-                  )}
-                </QuestionnaireChoice>
-              </Card>
-            ))}
-          </QuestionnaireChoices>
-          <QuestionnaireError>{t("onboarding.chooseAnswer")}</QuestionnaireError>
-        </QuestionnaireItem>
-
-        {[
-          {
-            name: "appearance",
-            title: t("onboarding.appearanceTitle"),
-            description: t("onboarding.appearanceDescription"),
-            selected: theme,
-            required: true,
-            grid: "sm:grid-cols-3",
-            choices: appearances.map((value) => {
-              const appearance = value === "system" ? systemAppearance : value;
-              return {
-                value,
-                appearance,
-                color: activePalette[appearance],
-                label: t(appearanceLabels[value]),
-                hint: value === "system" ? t(appearanceLabels[appearance]) : undefined,
-                select: () => setTheme(value),
-              };
-            }),
-          },
-          {
-            name: "palette",
-            title: t("onboarding.paletteTitle"),
-            description: t("onboarding.paletteDescription"),
-            selected: palette,
-            required: hasKnownPalette,
-            grid: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
-            choices: palettes.map(({ id, label, ...colors }) => ({
-              value: id,
-              appearance: previewAppearance,
-              color: colors[previewAppearance],
-              label: t(label),
-              hint: undefined,
-              select: () => setPalette(id),
-            })),
-          },
-        ].map(({ name, title, description, selected, required, grid, choices }) => (
-          <QuestionnaireItem key={name} name={name} required={required}>
-            <QuestionnaireTitle>{title}</QuestionnaireTitle>
-            <QuestionnaireDescription>{description}</QuestionnaireDescription>
-            {name === "palette" && (
-              <fieldset className="flex gap-2">
-                <legend className="mb-2 text-xs text-muted-foreground">
-                  {t("onboarding.previewMode")}
-                </legend>
-                {(["light", "dark"] as const).map((mode) => (
-                  <Button
-                    key={mode}
-                    type="button"
-                    size="sm"
-                    variant={previewAppearance === mode ? "default" : "outline"}
-                    aria-pressed={previewAppearance === mode}
-                    onClick={() => setPaletteAppearance(mode)}
+          <QuestionnaireItem name="language" required>
+            <QuestionnaireTitle>{t("onboarding.languageTitle")}</QuestionnaireTitle>
+            <QuestionnaireDescription>
+              {t("onboarding.languageDescription")}
+            </QuestionnaireDescription>
+            <QuestionnaireChoices className="sm:grid-cols-3">
+              {languages.map((value) => (
+                <Card key={value} size="sm" className="py-0">
+                  <QuestionnaireChoice
+                    value={value}
+                    checked={language === value}
+                    onChange={() => setLanguage(value)}
+                    className="h-full rounded-xl border-transparent motion-reduce:transition-none"
                   >
-                    {t(appearanceLabels[mode])}
-                  </Button>
-                ))}
-              </fieldset>
-            )}
-            <QuestionnaireChoices className={grid}>
-              {choices.map(({ value, appearance, color, label, hint, select }) => {
-                const style: CSSProperties & { "--palette-color"?: string } = {
-                  "--palette-color": color ?? undefined,
-                };
-                return (
-                  <Card key={value} size="sm" className="relative py-0">
-                    <QuestionnaireChoice
-                      value={value}
-                      checked={selected === value}
-                      onChange={select}
-                      className="h-full rounded-xl border-transparent pb-22 motion-reduce:transition-none"
-                    >
-                      {label}
-                      {hint && (
-                        <span className="text-xs text-muted-foreground">{hint}</span>
-                      )}
-                    </QuestionnaireChoice>
-                    <div
-                      aria-hidden="true"
-                      style={style}
-                      className={`interface-preview pointer-events-none absolute inset-x-3 bottom-3 grid h-17 grid-cols-[1fr_2fr] overflow-hidden rounded-md border bg-background ${appearance === "dark" ? "dark" : ""} ${color === null ? "" : "interface-palette"}`}
-                    >
-                      <div className="flex flex-col gap-1.5 border-r bg-sidebar p-2">
-                        <Skeleton className="h-1.5 w-3/4 animate-none bg-sidebar-primary" />
-                        <Skeleton className="h-1 w-full animate-none bg-sidebar-accent" />
-                        <Skeleton className="h-1 w-2/3 animate-none bg-sidebar-accent" />
-                      </div>
-                      <div className="flex flex-col gap-1.5 p-2">
-                        <Skeleton className="h-2 w-3/5 animate-none bg-primary" />
-                        <Skeleton className="h-1.5 w-4/5 animate-none bg-secondary" />
-                        <Skeleton className="h-1.5 w-2/3 animate-none bg-accent" />
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
+                    {t(languageLabels[value])}
+                    {value === "system" && (
+                      <span className="text-xs text-muted-foreground">
+                        {translate(systemLanguage, languageLabels[systemLanguage])}
+                      </span>
+                    )}
+                  </QuestionnaireChoice>
+                </Card>
+              ))}
             </QuestionnaireChoices>
             <QuestionnaireError>{t("onboarding.chooseAnswer")}</QuestionnaireError>
-            {name === "palette" && !hasKnownPalette && (
-              <p className="text-sm text-muted-foreground">
-                {t("onboarding.legacyPalette")}
-              </p>
-            )}
           </QuestionnaireItem>
-        ))}
 
-        <QuestionnaireItem name="zone">
-          <QuestionnaireTitle>{t("onboarding.zoneTitle")}</QuestionnaireTitle>
-          <QuestionnaireDescription>
-            {t("onboarding.zoneDescription")}
-          </QuestionnaireDescription>
-          <Select
-            items={zoneItems}
-            value={zoneChoice}
-            disabled={save.isPending}
-            onValueChange={(value) => {
-              if (value !== null) setZoneChoice(value);
-            }}
-          >
-            <SelectTrigger
-              aria-label={t("onboarding.zoneLabel")}
-              className="w-full"
-              onKeyDown={keepSelectArrowKeys}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent
-              lang={locale}
-              alignItemWithTrigger={false}
-              className="max-h-64"
-              onKeyDown={keepSelectArrowKeys}
-            >
-              {zoneItems.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {isCustomZone && (
-            <Input
-              aria-label={t("onboarding.customZone")}
-              value={customZone}
-              onChange={(event) => setCustomZone(event.target.value)}
-              placeholder="America/Lima"
-              spellCheck={false}
+          {[
+            {
+              name: "appearance",
+              title: t("onboarding.appearanceTitle"),
+              description: t("onboarding.appearanceDescription"),
+              selected: theme,
+              required: true,
+              grid: "sm:grid-cols-3",
+              choices: appearances.map((value) => {
+                const appearance = value === "system" ? systemAppearance : value;
+                return {
+                  value,
+                  appearance,
+                  color: activePalette[appearance],
+                  label: t(appearanceLabels[value]),
+                  hint: value === "system" ? t(appearanceLabels[appearance]) : undefined,
+                  select: () => setTheme(value),
+                };
+              }),
+            },
+            {
+              name: "palette",
+              title: t("onboarding.paletteTitle"),
+              description: t("onboarding.paletteDescription"),
+              selected: palette,
+              required: hasKnownPalette,
+              grid: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4",
+              choices: palettes.map(({ id, label, ...colors }) => ({
+                value: id,
+                appearance: previewAppearance,
+                color: colors[previewAppearance],
+                label: t(label),
+                hint: undefined,
+                select: () => setPalette(id),
+              })),
+            },
+          ].map(({ name, title, description, selected, required, grid, choices }) => (
+            <QuestionnaireItem key={name} name={name} required={required}>
+              <QuestionnaireTitle>{title}</QuestionnaireTitle>
+              <QuestionnaireDescription>{description}</QuestionnaireDescription>
+              {name === "palette" && (
+                <fieldset className="flex gap-2">
+                  <legend className="mb-2 text-xs text-muted-foreground">
+                    {t("onboarding.previewMode")}
+                  </legend>
+                  {(["light", "dark"] as const).map((mode) => (
+                    <Button
+                      key={mode}
+                      type="button"
+                      size="sm"
+                      variant={previewAppearance === mode ? "default" : "outline"}
+                      aria-pressed={previewAppearance === mode}
+                      onClick={() => setPaletteAppearance(mode)}
+                    >
+                      {t(appearanceLabels[mode])}
+                    </Button>
+                  ))}
+                </fieldset>
+              )}
+              <QuestionnaireChoices className={grid}>
+                {choices.map(({ value, appearance, color, label, hint, select }) => {
+                  const style: CSSProperties & { "--palette-color"?: string } = {
+                    "--palette-color": color ?? undefined,
+                  };
+                  return (
+                    <Card key={value} size="sm" className="relative py-0">
+                      <QuestionnaireChoice
+                        value={value}
+                        checked={selected === value}
+                        onChange={select}
+                        className="h-full rounded-xl border-transparent pb-22 motion-reduce:transition-none"
+                      >
+                        {label}
+                        {hint && (
+                          <span className="text-xs text-muted-foreground">{hint}</span>
+                        )}
+                      </QuestionnaireChoice>
+                      <div
+                        aria-hidden="true"
+                        style={style}
+                        className={`interface-preview pointer-events-none absolute inset-x-3 bottom-3 grid h-17 grid-cols-[1fr_2fr] overflow-hidden rounded-md border bg-background ${appearance === "dark" ? "dark" : ""} ${color === null ? "" : "interface-palette"}`}
+                      >
+                        <div className="flex flex-col gap-1.5 border-r bg-sidebar p-2">
+                          <Skeleton className="h-1.5 w-3/4 animate-none bg-sidebar-primary" />
+                          <Skeleton className="h-1 w-full animate-none bg-sidebar-accent" />
+                          <Skeleton className="h-1 w-2/3 animate-none bg-sidebar-accent" />
+                        </div>
+                        <div className="flex flex-col gap-1.5 p-2">
+                          <Skeleton className="h-2 w-3/5 animate-none bg-primary" />
+                          <Skeleton className="h-1.5 w-4/5 animate-none bg-secondary" />
+                          <Skeleton className="h-1.5 w-2/3 animate-none bg-accent" />
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </QuestionnaireChoices>
+              <QuestionnaireError>{t("onboarding.chooseAnswer")}</QuestionnaireError>
+              {name === "palette" && !hasKnownPalette && (
+                <p className="text-sm text-muted-foreground">
+                  {t("onboarding.legacyPalette")}
+                </p>
+              )}
+            </QuestionnaireItem>
+          ))}
+
+          <QuestionnaireItem name="zone">
+            <QuestionnaireTitle>{t("onboarding.zoneTitle")}</QuestionnaireTitle>
+            <QuestionnaireDescription>
+              {t("onboarding.zoneDescription")}
+            </QuestionnaireDescription>
+            <Select
+              items={zoneItems}
+              value={zoneChoice}
               disabled={save.isPending}
-              className="motion-reduce:transition-none"
-            />
-          )}
-          <Card size="sm" aria-live="polite" aria-atomic="true">
-            <CardHeader>
-              <CardTitle>{t("onboarding.dateExample")}</CardTitle>
-              {sample && <CardDescription>{timeZone ?? systemZone}</CardDescription>}
-            </CardHeader>
-            <CardContent className="font-medium tabular-nums">
-              {sample ?? t("onboarding.dateUnavailable")}
-            </CardContent>
-          </Card>
-        </QuestionnaireItem>
+              onValueChange={(value) => {
+                if (value !== null) setZoneChoice(value);
+              }}
+            >
+              <SelectTrigger
+                aria-label={t("onboarding.zoneLabel")}
+                className="w-full"
+                onKeyDown={keepSelectArrowKeys}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent
+                lang={locale}
+                alignItemWithTrigger={false}
+                className="max-h-64"
+                onKeyDown={keepSelectArrowKeys}
+              >
+                {zoneItems.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {isCustomZone && (
+              <Input
+                aria-label={t("onboarding.customZone")}
+                value={customZone}
+                onChange={(event) => setCustomZone(event.target.value)}
+                placeholder="America/Lima"
+                spellCheck={false}
+                disabled={save.isPending}
+                className="motion-reduce:transition-none"
+              />
+            )}
+            <Card size="sm" aria-live="polite" aria-atomic="true">
+              <CardHeader>
+                <CardTitle>{t("onboarding.dateExample")}</CardTitle>
+                {sample && <CardDescription>{timeZone ?? systemZone}</CardDescription>}
+              </CardHeader>
+              <CardContent className="font-medium tabular-nums">
+                {sample ?? t("onboarding.dateUnavailable")}
+              </CardContent>
+            </Card>
+          </QuestionnaireItem>
 
-        {save.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {t("onboarding.saveError")}
-          </p>
-        )}
-        <QuestionnaireActions className="mt-4 border-t pt-4">
-          <QuestionnairePrevious disabled={save.isPending}>
-            {t("onboarding.back")}
-          </QuestionnairePrevious>
-          <QuestionnaireNext>{t("onboarding.next")}</QuestionnaireNext>
-          <QuestionnaireSubmit disabled={save.isPending || timeZone === ""}>
-            {t(save.isPending ? "onboarding.saving" : "onboarding.finish")}
-          </QuestionnaireSubmit>
-        </QuestionnaireActions>
-      </Questionnaire>
-    </main>
+          {save.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("onboarding.saveError")}
+            </p>
+          )}
+          <QuestionnaireActions className="mt-4 border-t pt-4">
+            <QuestionnairePrevious disabled={save.isPending}>
+              {t("onboarding.back")}
+            </QuestionnairePrevious>
+            <QuestionnaireNext>{t("onboarding.next")}</QuestionnaireNext>
+            <QuestionnaireSubmit disabled={save.isPending || timeZone === ""}>
+              {t(save.isPending ? "onboarding.saving" : "onboarding.finish")}
+            </QuestionnaireSubmit>
+          </QuestionnaireActions>
+        </Questionnaire>
+      </main>
+    </div>
   );
 }
