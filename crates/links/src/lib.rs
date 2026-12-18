@@ -10,8 +10,12 @@ mod export;
 mod import;
 mod parse;
 mod paths;
+mod tags;
 
-use std::{collections::BTreeMap, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 use serde::Serialize;
 use specta::Type;
@@ -104,15 +108,30 @@ pub struct ItemLinks {
     pub outgoing: Vec<ItemLink>,
 }
 
-/// An active note or canvas in the workspace graph.
+/// What a node of the workspace graph stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum GraphNodeKind {
+    /// A note.
+    Note,
+    /// A canvas.
+    Canvas,
+    /// A `#tag` used in notes or text cards.
+    Tag,
+    /// A stored file used in a note or canvas.
+    Attachment,
+}
+
+/// A note, canvas, tag, or attachment in the workspace graph.
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphNode {
-    /// Stable note or canvas identifier.
+    /// The note, canvas, or attachment identifier, or `tag:` and the tag name
+    /// in lowercase.
     pub id: String,
-    /// Whether the node is a note or a canvas.
-    pub kind: LinkItemKind,
-    /// Current title.
+    /// What the node stands for.
+    pub kind: GraphNodeKind,
+    /// Current title, file name, or tag with its `#`.
     pub title: String,
     /// The containing folder, if any.
     pub folder_id: Option<String>,
@@ -122,18 +141,19 @@ pub struct GraphNode {
 #[derive(Debug, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphEdge {
-    /// The note or canvas containing at least one matching link.
+    /// The note or canvas containing at least one matching link, tag, or file.
     pub source_id: String,
-    /// The resolved destination note or canvas.
+    /// The resolved destination note or canvas, or the tag or attachment used.
     pub target_id: String,
 }
 
-/// Active notes and canvases and their directed connections.
+/// Active notes and canvases, the tags and files they use, and their connections.
 #[derive(Debug, Serialize, Type)]
 pub struct WorkspaceGraph {
-    /// All active notes and canvases, including those with no connections.
+    /// All active notes and canvases, including those with no connections, and
+    /// the tags and attachments they use.
     pub nodes: Vec<GraphNode>,
-    /// Connections derived from uniquely resolved links.
+    /// Connections derived from uniquely resolved links, tags, and files.
     pub edges: Vec<GraphEdge>,
 }
 
@@ -296,31 +316,33 @@ pub async fn workspace_graph(
         return Err(DocumentError::WorkspaceNotFound);
     }
     let mut nodes = Vec::new();
+    let mut uses = Vec::new();
     for (kind, sql) in [
         (
-            LinkItemKind::Note,
-            "SELECT d.id, r.title, d.folder_id FROM active_documents d
+            GraphNodeKind::Note,
+            "SELECT d.id, r.title, d.folder_id, r.markdown FROM active_documents d
              JOIN document_revisions r ON r.document_id = d.id AND r.revision = d.current_revision
              WHERE d.workspace_id = ?1",
         ),
         (
-            LinkItemKind::Canvas,
-            "SELECT c.id, r.title, c.folder_id FROM active_canvases c
+            GraphNodeKind::Canvas,
+            "SELECT c.id, r.title, c.folder_id, r.content FROM active_canvases c
              JOIN canvas_revisions r ON r.canvas_id = c.id AND r.revision = c.current_revision
              WHERE c.workspace_id = ?1",
         ),
     ] {
         let mut rows = transaction.query(sql, [workspace_id]).await?;
         while let Some(row) = rows.next().await? {
+            let id: String = row.get(0)?;
+            uses.push((id.clone(), used_by(kind, &row.get::<String>(3)?)?));
             nodes.push(GraphNode {
-                id: row.get(0)?,
+                id,
                 kind,
                 title: row.get(1)?,
                 folder_id: row.get(2)?,
             });
         }
     }
-    nodes.sort_by(|left, right| left.id.cmp(&right.id));
     let mut edges = Vec::new();
     {
         let mut rows = transaction
@@ -337,8 +359,102 @@ pub async fn workspace_graph(
             });
         }
     }
+    let files = attachment_names(&transaction, workspace_id).await?;
+    add_uses(&mut nodes, &mut edges, uses, &files);
+    nodes.sort_by(|left, right| left.id.cmp(&right.id));
     transaction.commit().await?;
     Ok(WorkspaceGraph { nodes, edges })
+}
+
+/// The tags and attachments that one note or canvas uses.
+#[derive(Default)]
+struct Uses {
+    tags: Vec<String>,
+    attachments: Vec<String>,
+}
+
+fn used_by(kind: GraphNodeKind, stored: &str) -> Result<Uses, DocumentError> {
+    let mut uses = Uses::default();
+    let mut read = |markdown: &str| {
+        uses.tags.extend(tags::tags(markdown));
+        uses.attachments.extend(attachment_references(markdown));
+    };
+    if kind == GraphNodeKind::Note {
+        read(stored);
+        return Ok(uses);
+    }
+    let content =
+        content::parse(stored).map_err(|error| DocumentError::Database(error.to_string()))?;
+    let mut cards = Vec::new();
+    for node in content.nodes {
+        match node.content {
+            NodeContent::Text { text } => read(&text),
+            NodeContent::Attachment { attachment_id } => cards.push(attachment_id),
+            _ => {}
+        }
+    }
+    uses.attachments.extend(cards);
+    Ok(uses)
+}
+
+async fn attachment_names(
+    connection: &Connection,
+    workspace_id: &str,
+) -> turso::Result<BTreeMap<String, String>> {
+    let mut rows = connection
+        .query(
+            "SELECT id, file_name FROM attachments
+             WHERE workspace_id = ?1 AND deleted_at IS NULL",
+            [workspace_id],
+        )
+        .await?;
+    let mut names = BTreeMap::new();
+    while let Some(row) = rows.next().await? {
+        names.insert(row.get(0)?, row.get(1)?);
+    }
+    Ok(names)
+}
+
+/// Adds a node for every tag and stored attachment in use, and an edge to each
+/// from every note or canvas that uses it.
+fn add_uses(
+    nodes: &mut Vec<GraphNode>,
+    edges: &mut Vec<GraphEdge>,
+    uses: Vec<(String, Uses)>,
+    files: &BTreeMap<String, String>,
+) {
+    // Keyed by node ID, so tags that differ only in case share one node.
+    let mut used: BTreeMap<String, (GraphNodeKind, String)> = BTreeMap::new();
+    let mut connections = BTreeSet::new();
+    for (source, found) in uses {
+        for name in found.tags {
+            let id = format!("tag:{}", name.to_lowercase());
+            used.entry(id.clone())
+                .or_insert_with(|| (GraphNodeKind::Tag, format!("#{name}")));
+            connections.insert((source.clone(), id));
+        }
+        for id in found.attachments {
+            let Some(name) = files.get(&id) else {
+                continue;
+            };
+            used.insert(id.clone(), (GraphNodeKind::Attachment, name.clone()));
+            connections.insert((source.clone(), id));
+        }
+    }
+    nodes.extend(used.into_iter().map(|(id, (kind, title))| GraphNode {
+        id,
+        kind,
+        title,
+        folder_id: None,
+    }));
+    edges.extend(
+        connections
+            .into_iter()
+            .map(|(source_id, target_id)| GraphEdge {
+                source_id,
+                target_id,
+            }),
+    );
 }
 
 async fn read_links(

@@ -161,6 +161,8 @@ export const es = {
   "shortcuts.openGraph": "Abrir el grafo",
   "graph.local": "Notas enlazadas",
   "graph.noLinks": "Aún no hay enlaces.",
+  "graph.tags": "Etiquetas",
+  "graph.files": "Archivos",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",

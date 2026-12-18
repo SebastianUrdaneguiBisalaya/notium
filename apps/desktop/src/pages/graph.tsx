@@ -11,8 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@notium/ui/components/select";
+import { Toggle } from "@notium/ui/components/toggle";
 import { GraphView } from "../features/graph/components/graph-view";
-import { buildGraph, palettes } from "../features/graph/graph";
+import { buildGraph, kindColors, palettes, visibleGraph } from "../features/graph/graph";
 import { useDark } from "../features/graph/use-dark";
 import { useFolderColors, useOpenGraphNode } from "../features/graph/use-graph";
 import { graphTab, useTabs } from "../features/tabs/store";
@@ -26,10 +27,16 @@ function WorkspaceGraphView({ workspaceId }: { workspaceId: string }) {
   const { folders, colors } = useFolderColors(workspaceId);
   const show = useOpenGraphNode(workspaceId);
   const [search, setSearch] = useState("");
+  const tags = useLibraryUi((state) => state.graphTags);
+  const files = useLibraryUi((state) => state.graphFiles);
+  const setTags = useLibraryUi((state) => state.setGraphTags);
+  const setFiles = useLibraryUi((state) => state.setGraphFiles);
 
   const graph = useMemo(
-    () => data.data && buildGraph(data.data, colors, palette.node),
-    [data.data, colors, palette],
+    () =>
+      data.data &&
+      buildGraph(visibleGraph(data.data, { tags, files }), colors, palette.node),
+    [data.data, colors, palette, tags, files],
   );
   if (!graph) return null;
 
@@ -38,7 +45,8 @@ function WorkspaceGraphView({ workspaceId }: { workspaceId: string }) {
     event.preventDefault();
     const wanted = search.trim().toLowerCase();
     const match = data.data?.nodes.find(
-      (node) => wanted && node.title.toLowerCase().includes(wanted),
+      (node) =>
+        wanted && graph?.hasNode(node.id) && node.title.toLowerCase().includes(wanted),
     );
     if (match) show(match.id, match.kind);
   }
@@ -55,7 +63,7 @@ function WorkspaceGraphView({ workspaceId }: { workspaceId: string }) {
       ) : (
         <GraphView graph={graph} palette={palette} search={search} onOpen={show} />
       )}
-      <form onSubmit={submit} className="absolute top-3 right-3 w-60">
+      <form onSubmit={submit} className="absolute top-3 right-3 flex w-60 flex-col gap-2">
         <Input
           type="search"
           className="bg-background"
@@ -64,6 +72,34 @@ function WorkspaceGraphView({ workspaceId }: { workspaceId: string }) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
+        <div className="flex justify-end gap-1">
+          <Toggle
+            size="sm"
+            variant="outline"
+            className="bg-background"
+            pressed={tags}
+            onPressedChange={setTags}
+          >
+            <span
+              className="size-2.5 rounded-full"
+              style={{ background: kindColors.tag }}
+            />
+            {t("graph.tags")}
+          </Toggle>
+          <Toggle
+            size="sm"
+            variant="outline"
+            className="bg-background"
+            pressed={files}
+            onPressedChange={setFiles}
+          >
+            <span
+              className="size-2.5 rounded-full"
+              style={{ background: kindColors.attachment }}
+            />
+            {t("graph.files")}
+          </Toggle>
+        </div>
       </form>
       {legend.length > 0 && (
         <ul className="absolute bottom-3 left-3 max-h-40 space-y-1 overflow-auto rounded-lg border bg-background/90 p-2 text-xs">
