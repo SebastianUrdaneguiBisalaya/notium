@@ -18,6 +18,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0009_search.sql"),
     include_str!("../migrations/0010_canvas_references.sql"),
     include_str!("../migrations/0011_links.sql"),
+    include_str!("../migrations/0012_onboarding.sql"),
 ];
 
 pub(crate) async fn apply(
@@ -64,6 +65,15 @@ async fn apply_pending(
 
     for (next_version, sql) in (1..=latest_version).zip(migrations).skip(version as usize) {
         transaction.execute_batch(sql).await?;
+        // Databases created before preferences existed have no explicit language choice.
+        if next_version == 12 && version < 7 {
+            transaction
+                .execute(
+                    "UPDATE preferences SET language = 'system' WHERE id = 1",
+                    (),
+                )
+                .await?;
+        }
         after_migration(next_version, transaction).await?;
         transaction
             .execute(
@@ -125,6 +135,33 @@ mod tests {
                     );
                 }
                 assert!(app_data.join("notium.db").is_file());
+                Ok(())
+            })
+    }
+
+    #[test]
+    fn onboarding_migration_preserves_existing_preferences()
+    -> std::result::Result<(), Box<dyn Error>> {
+        tokio::runtime::Builder::new_current_thread()
+            .build()?
+            .block_on(async {
+                let database = open_local(":memory:").await?;
+                let mut connection = database.connect()?;
+                apply_migrations(&mut connection, &MIGRATIONS[..11], no_backfill).await?;
+                connection.execute(
+                    "UPDATE preferences SET theme_mode = 'dark', language = 'es', time_zone = 'America/Lima', palette = 'legacy', updated_at = '2025-01-01T00:00:00Z' WHERE id = 1",
+                    (),
+                ).await?;
+                apply_migrations(&mut connection, MIGRATIONS, no_backfill).await?;
+                let row = connection.prepare(
+                    "SELECT theme_mode, language, time_zone, palette, updated_at, onboarding_completed FROM preferences WHERE id = 1",
+                ).await?.query_row(()).await?;
+                assert_eq!(row.get::<String>(0)?, "dark");
+                assert_eq!(row.get::<String>(1)?, "es");
+                assert_eq!(row.get::<String>(2)?, "America/Lima");
+                assert_eq!(row.get::<String>(3)?, "legacy");
+                assert_eq!(row.get::<String>(4)?, "2025-01-01T00:00:00Z");
+                assert_eq!(row.get::<i64>(5)?, 0);
                 Ok(())
             })
     }

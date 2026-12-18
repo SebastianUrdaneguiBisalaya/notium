@@ -92,6 +92,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         compact_database,
         get_preferences,
         update_preferences,
+        complete_onboarding,
     ])
 }
 

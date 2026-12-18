@@ -31,3 +31,17 @@ pub async fn update(
     })
     .await
 }
+
+/// Saves preferences and completes first-run setup atomically.
+///
+/// # Errors
+/// Returns an error if validation or storage fails, leaving setup incomplete.
+pub async fn complete_onboarding(
+    database: &Database,
+    input: &PreferencesInput,
+) -> Result<Preferences, PreferencesError> {
+    write(database, async |transaction| {
+        notium_preferences::complete_onboarding(transaction, input).await
+    })
+    .await
+}

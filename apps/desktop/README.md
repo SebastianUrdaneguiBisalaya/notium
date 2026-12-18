@@ -2,7 +2,10 @@
 
 The desktop app uses TanStack Router with hash history. Routes such as
 `#/onboarding` work with Vite and Tauri's packaged assets without server rewrites.
-The onboarding page remains a placeholder for #49.
+The startup routes read local preferences before choosing Home or onboarding.
+The first-run questionnaire uses the stored choices as its draft and previews
+light and dark appearances with the same palette tokens as the desktop app.
+The final save updates the preferences and completion flag in one transaction.
 
 ## Structure
 

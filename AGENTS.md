@@ -22,6 +22,7 @@
 - Compute derived values during render. Use effects to synchronize with external systems and clean up subscriptions.
 - Use `useMemo` for expensive calculations and `useCallback` when a stable callback prevents an avoidable render or effect. Keep dependency lists complete.
 - Use stable keys for lists and keep transient state out of shared context when it only affects one part of the tree.
+- Never edit installed shadcn component implementations by hand. Compose components and apply app-specific behavior or styles in the consuming feature.
 
 ## Frontend verification
 

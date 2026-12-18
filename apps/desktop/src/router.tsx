@@ -3,9 +3,12 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
 } from "@tanstack/react-router";
 import type { Router, RouterHistory } from "@tanstack/react-router";
+import { preferencesQuery } from "./features/preferences/queries";
 import { AppLayout } from "./layouts/app-layout";
+import { queryClient } from "./lib/client";
 import { ErrorPage } from "./pages/error";
 import { HomePage } from "./pages/home";
 import { NotFoundPage } from "./pages/not-found";
@@ -20,6 +23,10 @@ const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "app",
   component: AppLayout,
+  beforeLoad: async () => {
+    const saved = await queryClient.ensureQueryData(preferencesQuery);
+    if (!saved.onboardingCompleted) throw redirect({ to: "/onboarding", replace: true });
+  },
 });
 
 const homeRoute = createRoute({
@@ -28,12 +35,18 @@ const homeRoute = createRoute({
   component: HomePage,
 });
 const onboardingRoute = createRoute({
-  getParentRoute: () => appRoute,
+  getParentRoute: () => rootRoute,
   path: "/onboarding",
   component: OnboardingPage,
+  beforeLoad: async () => {
+    const saved = await queryClient.ensureQueryData(preferencesQuery);
+    if (saved.onboardingCompleted) throw redirect({ to: "/", replace: true });
+    return { saved };
+  },
 });
 const routeTree = rootRoute.addChildren([
-  appRoute.addChildren([homeRoute, onboardingRoute]),
+  appRoute.addChildren([homeRoute]),
+  onboardingRoute,
 ]);
 type AppRouter = Router<typeof routeTree>;
 

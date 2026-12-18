@@ -4,8 +4,9 @@ export {
   preferencesKey,
   preferencesQueryOptions,
   preferencesMutationOptions,
+  completeOnboardingOptions,
 } from "./preferences";
-export type { PreferencesTransport } from "./preferences";
+export type { OnboardingTransport, PreferencesTransport } from "./preferences";
 export {
   QueryClientProvider,
   useQuery,

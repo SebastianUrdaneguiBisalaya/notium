@@ -68,6 +68,7 @@ export const commands = {
 	compactDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("compact_database", undefined, options),
 	getPreferences: (options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("get_preferences", undefined, options),
 	updatePreferences: (input: PreferencesInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("update_preferences", { input }, options),
+	completeOnboarding: (input: PreferencesInput_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Preferences_Serialize>("complete_onboarding", { input }, options),
 };
 
 /** Built-in Tauri events */
@@ -839,7 +840,9 @@ export type Language =
 /**  English. */
 "en" |
 /**  Spanish. */
-"es";
+"es" |
+/**  Follow the operating system language. */
+"system";
 
 /**  Selects the active collection or its explicitly deleted items. */
 export type LibraryView =
@@ -1024,6 +1027,8 @@ export type Preferences_Deserialize = {
 	palette: string,
 	/**  ISO 8601 UTC time of the last update. */
 	updatedAt: string,
+	/**  Whether the user has finished first-run setup. */
+	onboardingCompleted: boolean,
 };
 
 /**  The stored interface preferences. */
@@ -1041,6 +1046,8 @@ export type Preferences_Serialize = {
 	palette: string,
 	/**  ISO 8601 UTC time of the last update. */
 	updatedAt: string,
+	/**  Whether the user has finished first-run setup. */
+	onboardingCompleted: boolean,
 };
 
 /**  The title metadata and Markdown changes from one revision to another. */

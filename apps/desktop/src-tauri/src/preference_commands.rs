@@ -18,3 +18,11 @@ pub async fn update_preferences(
 ) -> Result<Preferences, PreferencesError> {
     preferences::update(&database, &input).await
 }
+
+#[tauri::command]
+pub async fn complete_onboarding(
+    database: State<'_, Database>,
+    input: PreferencesInput,
+) -> Result<Preferences, PreferencesError> {
+    preferences::complete_onboarding(&database, &input).await
+}

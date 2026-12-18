@@ -14,7 +14,8 @@ fn new_databases_start_with_default_preferences() -> Result<(), Box<dyn Error>> 
             let database = initialize(directory.path()).await?;
             let stored = preferences::get(&database).await?;
             assert_eq!(stored.theme_mode, ThemeMode::System);
-            assert_eq!(stored.language, Language::En);
+            assert_eq!(stored.language, Language::System);
+            assert!(!stored.onboarding_completed);
             assert_eq!(stored.time_zone, None);
             assert_eq!(stored.palette, "default");
             assert!(stored.updated_at.ends_with('Z'));
@@ -89,6 +90,48 @@ fn invalid_values_leave_preferences_unchanged() -> Result<(), Box<dyn Error>> {
                 Err(PreferencesError::InvalidPalette)
             ));
             assert_eq!(preferences::get(&database).await?, before);
+            Ok(())
+        })
+}
+
+#[test]
+fn completing_onboarding_validates_and_persists_atomically() -> Result<(), Box<dyn Error>> {
+    let directory = tempfile::tempdir()?;
+    tokio::runtime::Builder::new_current_thread()
+        .build()?
+        .block_on(async {
+            let database = initialize(directory.path()).await?;
+            let before = preferences::get(&database).await?;
+            let mut input = PreferencesInput {
+                theme_mode: ThemeMode::Dark,
+                language: Language::System,
+                time_zone: Some("Invalid/Zone".to_owned()),
+                palette: "lavender".to_owned(),
+            };
+
+            assert!(
+                preferences::complete_onboarding(&database, &input)
+                    .await
+                    .is_err()
+            );
+            assert_eq!(preferences::get(&database).await?, before);
+
+            input.time_zone = None;
+            let saved = preferences::complete_onboarding(&database, &input).await?;
+            assert!(saved.onboarding_completed);
+            assert_eq!(saved.theme_mode, ThemeMode::Dark);
+            assert_eq!(saved.language, Language::System);
+            assert_eq!(saved.palette, "lavender");
+            assert_eq!(saved.time_zone, None);
+            drop(database);
+
+            let database = initialize(directory.path()).await?;
+            assert_eq!(preferences::get(&database).await?, saved);
+            assert!(
+                preferences::update(&database, &input)
+                    .await?
+                    .onboarding_completed
+            );
             Ok(())
         })
 }
