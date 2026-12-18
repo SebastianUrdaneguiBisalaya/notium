@@ -1,5 +1,9 @@
 import { commands } from "@notium/ipc";
-import type { OnboardingTransport, PreferencesTransport } from "@notium/query";
+import type {
+  LibraryTransport,
+  OnboardingTransport,
+  PreferencesTransport,
+} from "@notium/query";
 
 /** Connects shared query operations to the desktop SDK without leaking Tauri into them. */
 export const preferencesTransport: PreferencesTransport = {
@@ -9,4 +13,13 @@ export const preferencesTransport: PreferencesTransport = {
 
 export const onboardingTransport: OnboardingTransport = {
   completeOnboarding: (input) => commands.completeOnboarding(input),
+};
+
+export const libraryTransport: LibraryTransport = {
+  listWorkspaces: () => commands.listWorkspaces("active"),
+  listDocuments: (workspaceId) => commands.listDocuments(workspaceId, "active"),
+  createWorkspace: (name) => commands.createWorkspace(name),
+  renameWorkspace: (workspaceId, name) => commands.renameWorkspace(workspaceId, name),
+  createDocument: (workspaceId, title) =>
+    commands.createDocument(workspaceId, null, title, ""),
 };

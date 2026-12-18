@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, FormEvent, KeyboardEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import { translate } from "@notium/i18n";
 import type { Locale, MessageKey } from "@notium/i18n";
 import { I18nProvider, useLocale, useTranslation } from "@notium/i18n/react";
@@ -36,9 +36,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@notium/ui/components/select";
-import { Skeleton } from "@notium/ui/components/skeleton";
 import logo from "../../../../../public/notium-logo.png";
 import { onboardingTransport } from "../../lib/transport";
+import { InterfacePreview } from "../preferences/components/interface-preview";
 import { getPalette, palettes } from "../preferences/palettes";
 import {
   currentSystemTimeZone,
@@ -314,9 +314,6 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
               )}
               <QuestionnaireChoices className={grid}>
                 {choices.map(({ value, appearance, color, label, hint, select }) => {
-                  const style: CSSProperties & { "--palette-color"?: string } = {
-                    "--palette-color": color ?? undefined,
-                  };
                   return (
                     <Card key={value} size="sm" className="relative py-0">
                       <QuestionnaireChoice
@@ -330,22 +327,11 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
                           <span className="text-xs text-muted-foreground">{hint}</span>
                         )}
                       </QuestionnaireChoice>
-                      <div
-                        aria-hidden="true"
-                        style={style}
-                        className={`interface-preview pointer-events-none absolute inset-x-3 bottom-3 grid h-17 grid-cols-[1fr_2fr] overflow-hidden rounded-md border bg-background ${appearance === "dark" ? "dark" : ""} ${color === null ? "" : "interface-palette"}`}
-                      >
-                        <div className="flex flex-col gap-1.5 border-r bg-sidebar p-2">
-                          <Skeleton className="h-1.5 w-3/4 animate-none bg-sidebar-primary" />
-                          <Skeleton className="h-1 w-full animate-none bg-sidebar-accent" />
-                          <Skeleton className="h-1 w-2/3 animate-none bg-sidebar-accent" />
-                        </div>
-                        <div className="flex flex-col gap-1.5 p-2">
-                          <Skeleton className="h-2 w-3/5 animate-none bg-primary" />
-                          <Skeleton className="h-1.5 w-4/5 animate-none bg-secondary" />
-                          <Skeleton className="h-1.5 w-2/3 animate-none bg-accent" />
-                        </div>
-                      </div>
+                      <InterfacePreview
+                        appearance={appearance}
+                        color={color}
+                        className="absolute inset-x-3 bottom-3"
+                      />
                     </Card>
                   );
                 })}

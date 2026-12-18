@@ -1,10 +1,13 @@
+import { HotkeysProvider } from "@usehotkeys/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { QueryClientProvider } from "@notium/query";
 import { Toaster } from "@notium/ui/components/toast";
+import { TooltipProvider } from "@notium/ui/components/tooltip";
 import { InterfaceProvider } from "../features/preferences/components/interface-provider";
 import { queryClient } from "../lib/client";
-import { TooltipProvider } from "@notium/ui/components/tooltip"
+
+const hotkeysOptions = { capture: true };
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -21,9 +24,9 @@ export function AppProviders({ children }: AppProvidersProps) {
     <QueryClientProvider client={queryClient}>
       <InterfaceProvider>
         <Notifications>
-          <TooltipProvider>
-            {children}
-          </TooltipProvider>
+          <HotkeysProvider options={hotkeysOptions}>
+            <TooltipProvider>{children}</TooltipProvider>
+          </HotkeysProvider>
         </Notifications>
       </InterfaceProvider>
     </QueryClientProvider>

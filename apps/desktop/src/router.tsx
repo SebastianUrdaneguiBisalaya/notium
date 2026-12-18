@@ -9,6 +9,7 @@ import type { Router, RouterHistory } from "@tanstack/react-router";
 import { preferencesQuery } from "./features/preferences/queries";
 import { AppLayout } from "./layouts/app-layout";
 import { queryClient } from "./lib/client";
+import { DocumentPage } from "./pages/document";
 import { ErrorPage } from "./pages/error";
 import { HomePage } from "./pages/home";
 import { NotFoundPage } from "./pages/not-found";
@@ -34,6 +35,11 @@ const homeRoute = createRoute({
   path: "/",
   component: HomePage,
 });
+const documentRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/documents/$documentId",
+  component: DocumentPage,
+});
 const onboardingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/onboarding",
@@ -45,7 +51,7 @@ const onboardingRoute = createRoute({
   },
 });
 const routeTree = rootRoute.addChildren([
-  appRoute.addChildren([homeRoute]),
+  appRoute.addChildren([homeRoute, documentRoute]),
   onboardingRoute,
 ]);
 type AppRouter = Router<typeof routeTree>;
