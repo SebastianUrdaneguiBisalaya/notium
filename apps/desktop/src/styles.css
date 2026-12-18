@@ -185,3 +185,15 @@
     color: var(--muted-foreground);
   }
 }
+
+.note-content .wikilink {
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.note-content .tag {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
+  padding: 0.1em 0.5em;
+}

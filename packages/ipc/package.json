@@ -3,9 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/bindings.ts",
+  "exports": {
+    ".": "./src/bindings.ts",
+    "./platform": "./src/platform.ts"
+  },
   "dependencies": {
-    "@tauri-apps/api": "catalog:"
+    "@tauri-apps/api": "catalog:",
+    "@tauri-apps/plugin-dialog": "catalog:"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

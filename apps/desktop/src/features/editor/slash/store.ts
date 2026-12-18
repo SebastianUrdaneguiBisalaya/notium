@@ -1,7 +1,7 @@
-import type { Range } from "@tiptap/core";
+import type { Editor, Range } from "@tiptap/core";
+import type { LucideIcon } from "lucide-react";
 import { createStore } from "zustand/vanilla";
 import type { StoreApi } from "zustand/vanilla";
-import type { SlashCommand } from "./commands";
 
 export type FormulaKind = "inline" | "block";
 
@@ -12,10 +12,17 @@ export interface Formula {
   pos?: number;
 }
 
+export interface MenuItem {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  run(editor: Editor, range: Range, store: SlashStore): void;
+}
+
 export interface SlashMenuState {
   range: Range;
   rect: { left: number; top: number; width: number; height: number };
-  commands: SlashCommand[];
+  commands: MenuItem[];
   selected: string;
 }
 

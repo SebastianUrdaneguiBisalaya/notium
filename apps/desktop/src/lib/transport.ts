@@ -1,5 +1,6 @@
 import { commands } from "@notium/ipc";
 import type { Document_Serialize } from "@notium/ipc";
+import { pickFile } from "@notium/ipc/platform";
 import type {
   LibraryTransport,
   OnboardingTransport,
@@ -60,6 +61,12 @@ export const libraryTransport: LibraryTransport = {
     updateDocument(workspaceId, documentId, { title }),
   saveDocument: (workspaceId, documentId, markdown) =>
     updateDocument(workspaceId, documentId, { markdown }),
+  openAttachment: (workspaceId, attachmentId) =>
+    commands.openAttachment(workspaceId, attachmentId),
+  attachFile: async (workspaceId) => {
+    const path = await pickFile();
+    return path === null ? null : commands.attachFile(workspaceId, path);
+  },
   getDocument: (workspaceId, documentId) => commands.getDocument(workspaceId, documentId),
   deleteDocument: (workspaceId, documentId) =>
     commands.deleteDocument(workspaceId, documentId),

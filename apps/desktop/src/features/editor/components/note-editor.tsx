@@ -6,6 +6,7 @@ import { editorExtensions } from "../extensions";
 import { restoreSyntax, splitFrontmatter } from "../markdown";
 import { createSlashStore } from "../slash/store";
 import { useAutosave } from "../use-autosave";
+import { useNoteHost } from "../use-note-host";
 import { FormulaDialog } from "./formula-dialog";
 import { NoteTitle } from "./note-title";
 import { SelectionMenu } from "./selection-menu";
@@ -21,9 +22,10 @@ export function NoteEditor({ document }: { document: Document_Serialize }) {
   const [{ header, body }] = useState(() => splitFrontmatter(document.markdown));
 
   const [slash] = useState(createSlashStore);
+  const host = useNoteHost(summary.workspaceId);
 
   const editor = useEditor({
-    extensions: editorExtensions(slash, t),
+    extensions: editorExtensions(slash, t, summary.workspaceId, host),
     content: body,
     contentType: "markdown",
     editorProps: {

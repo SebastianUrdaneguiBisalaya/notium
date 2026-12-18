@@ -1,6 +1,5 @@
 import type { Editor } from "@tiptap/core";
 import { useStore } from "zustand";
-import { useTranslation } from "@notium/i18n/react";
 import { Command, CommandItem, CommandList } from "@notium/ui/components/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@notium/ui/components/popover";
 import type { SlashStore } from "../slash/store";
@@ -10,7 +9,6 @@ const reveal = (item: HTMLDivElement | null) =>
   item?.scrollIntoView({ block: "nearest" });
 
 export function SlashMenu({ editor, store }: { editor: Editor; store: SlashStore }) {
-  const t = useTranslation();
   const menu = useStore(store, (state) => state.menu);
   if (!menu) return null;
 
@@ -50,7 +48,7 @@ export function SlashMenu({ editor, store }: { editor: Editor; store: SlashStore
                 onSelect={() => command.run(editor, menu.range, store)}
               >
                 <command.icon />
-                {t(command.label)}
+                {command.label}
               </CommandItem>
             ))}
           </CommandList>

@@ -36,6 +36,7 @@ export const es = {
   "tabs.close": "Cerrar {title}",
   "editor.placeholder": "Escribe algo, o escribe / para ver los comandos…",
   "editor.formula": "Fórmula",
+  "slash.attach": "Adjuntar archivo",
   "slash.paragraph": "Texto",
   "slash.heading1": "Título 1",
   "slash.heading2": "Título 2",
