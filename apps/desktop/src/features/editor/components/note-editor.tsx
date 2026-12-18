@@ -11,6 +11,7 @@ import { FormulaDialog } from "./formula-dialog";
 import { NoteTitle } from "./note-title";
 import { SelectionMenu } from "./selection-menu";
 import { SlashMenu } from "./slash-menu";
+import { TableMenu } from "./table-menu";
 import "katex/dist/katex.min.css";
 
 /** Edits one note. Mount it with the document id as its key. */
@@ -42,6 +43,7 @@ export function NoteEditor({ document }: { document: Document_Serialize }) {
       <EditorContent editor={editor} className="flex flex-1 flex-col" />
       <SlashMenu editor={editor} store={slash} />
       <SelectionMenu editor={editor} />
+      <TableMenu editor={editor} />
       <FormulaDialog editor={editor} store={slash} />
     </article>
   );
