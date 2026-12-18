@@ -1,6 +1,7 @@
 //! Application operations that coordinate the backend domains.
 
 pub mod attachments;
+pub mod canvases;
 pub mod documents;
 pub mod maintenance;
 /// Portable Markdown exports of notes and workspaces.
@@ -14,6 +15,7 @@ pub mod links {
         document_links, workspace_graph,
     };
 }
+mod grouping;
 pub mod preferences;
 pub mod workspaces;
 

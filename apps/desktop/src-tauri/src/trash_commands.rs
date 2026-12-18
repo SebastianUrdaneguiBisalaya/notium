@@ -1,6 +1,7 @@
 use notium_core::{
     Database,
     attachments::{self, AttachmentError, AttachmentStore},
+    canvases::{self, CanvasError},
     documents::{self, DocumentError},
     maintenance::{self, MaintenanceError},
     workspaces::{self, WorkspaceError, folders},
@@ -14,6 +15,15 @@ pub async fn permanently_delete_document(
     document_id: String,
 ) -> Result<(), DocumentError> {
     documents::purge(&database, &workspace_id, &document_id).await
+}
+
+#[tauri::command]
+pub async fn permanently_delete_canvas(
+    database: State<'_, Database>,
+    workspace_id: String,
+    canvas_id: String,
+) -> Result<(), CanvasError> {
+    canvases::purge(&database, &workspace_id, &canvas_id).await
 }
 
 #[tauri::command]

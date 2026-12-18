@@ -2592,10 +2592,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "notium-canvases"
+version = "0.1.0"
+dependencies = [
+ "notium-db",
+ "notium-workspaces",
+ "serde",
+ "serde_json",
+ "specta",
+ "thiserror 2.0.21",
+ "turso",
+ "uuid",
+]
+
+[[package]]
 name = "notium-core"
 version = "0.1.0"
 dependencies = [
  "notium-attachments",
+ "notium-canvases",
  "notium-db",
  "notium-documents",
  "notium-export",

@@ -40,7 +40,7 @@ pub async fn restore(database: &Database, workspace_id: &str) -> Result<()> {
 }
 
 /// Permanently deletes a workspace in the trash with all of its folders,
-/// notes, and attachments, then removes the attachment files.
+/// notes, canvases, and attachments, then removes the attachment files.
 ///
 /// # Errors
 ///
@@ -52,6 +52,8 @@ pub async fn purge(database: &Database, store: &AttachmentStore, workspace_id: &
         let documents = notium_documents::ids(transaction, workspace_id, None).await?;
         links::clear(transaction, workspace_id).await?;
         notium_documents::purge(transaction, workspace_id, &documents).await?;
+        let canvases = notium_canvases::ids(transaction, workspace_id, None).await?;
+        notium_canvases::purge(transaction, workspace_id, &canvases).await?;
         let attachments = notium_attachments::purge_workspace(transaction, workspace_id).await?;
         notium_workspaces::purge(transaction, workspace_id).await?;
         Ok::<_, WorkspaceError>(attachments)

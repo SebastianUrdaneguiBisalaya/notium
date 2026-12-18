@@ -9,6 +9,7 @@
     "manage-workspaces",
     "manage-documents",
     "manage-document-history",
+    "manage-canvases",
     "read-document-links",
     "manage-attachments",
     "export-markdown",

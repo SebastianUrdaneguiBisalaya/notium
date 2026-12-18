@@ -1,8 +1,9 @@
 [[permission]]
 identifier = "permanently-delete"
-description = "Allows permanently deleting notes, folders, workspaces, and attachments that are in the trash."
+description = "Allows permanently deleting notes, canvases, folders, workspaces, and attachments that are in the trash."
 commands.allow = [
     "permanently_delete_document",
+    "permanently_delete_canvas",
     "permanently_delete_folder",
     "permanently_delete_workspace",
     "permanently_delete_attachment",
