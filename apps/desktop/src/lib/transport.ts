@@ -20,6 +20,16 @@ export const onboardingTransport: OnboardingTransport = {
 const sessionId = crypto.randomUUID();
 const writes = new Map<string, Promise<unknown>>();
 
+/** Runs writes to one document in order, each after the previous one ends. */
+function enqueue(
+  documentId: string,
+  write: () => Promise<Document_Serialize>,
+): Promise<Document_Serialize> {
+  const result = (writes.get(documentId) ?? Promise.resolve()).then(write, write);
+  writes.set(documentId, result);
+  return result;
+}
+
 /**
  * Writes to one document run in order, each on the latest revision, so renaming and
  * typing cannot conflict with each other.
@@ -45,9 +55,7 @@ function updateDocument(
     return commands.getDocument(workspaceId, documentId);
   }
 
-  const result = (writes.get(documentId) ?? Promise.resolve()).then(write, write);
-  writes.set(documentId, result);
-  return result;
+  return enqueue(documentId, write);
 }
 
 export const libraryTransport: LibraryTransport = {
@@ -79,6 +87,20 @@ export const libraryTransport: LibraryTransport = {
     commands.restoreDocument(workspaceId, documentId),
   purgeDocument: (workspaceId, documentId) =>
     commands.permanentlyDeleteDocument(workspaceId, documentId),
+  listRevisions: (workspaceId, documentId) =>
+    commands.listDocumentRevisions(workspaceId, documentId),
+  compareRevisions: (workspaceId, documentId, from, to) =>
+    commands.compareDocumentRevisions(workspaceId, documentId, from, to),
+  restoreRevision: (workspaceId, documentId, revision) =>
+    enqueue(documentId, async () => {
+      const { summary } = await commands.getDocument(workspaceId, documentId);
+      return commands.restoreDocumentRevision(
+        workspaceId,
+        documentId,
+        revision,
+        summary.revision,
+      );
+    }),
   getDocument: (workspaceId, documentId) => commands.getDocument(workspaceId, documentId),
   deleteDocument: (workspaceId, documentId) =>
     commands.deleteDocument(workspaceId, documentId),

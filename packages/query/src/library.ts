@@ -6,6 +6,8 @@ import type {
   Document_Serialize,
   ItemLinks_Serialize,
   SearchResult_Serialize,
+  RevisionComparison,
+  RevisionSummary,
   DocumentSummary_Serialize,
   Workspace_Serialize,
 } from "@notium/ipc";
@@ -24,6 +26,18 @@ export interface LibraryTransport {
   ): Promise<Document_Serialize>;
   deleteDocument(workspaceId: string, documentId: string): Promise<null>;
   getDocument(workspaceId: string, documentId: string): Promise<Document_Serialize>;
+  listRevisions(workspaceId: string, documentId: string): Promise<RevisionSummary[]>;
+  compareRevisions(
+    workspaceId: string,
+    documentId: string,
+    from: number,
+    to: number,
+  ): Promise<RevisionComparison>;
+  restoreRevision(
+    workspaceId: string,
+    documentId: string,
+    revision: number,
+  ): Promise<Document_Serialize>;
   listTrash(workspaceId: string): Promise<DocumentSummary_Serialize[]>;
   restoreDocument(workspaceId: string, documentId: string): Promise<null>;
   /** Permanently removes a document that is in the trash. */
@@ -350,5 +364,71 @@ export const purgeDocumentOptions = (transport: LibraryTransport, client: QueryC
       client.setQueryData<DocumentSummary_Serialize[]>(trashKey(workspaceId), (current) =>
         current?.filter((document) => document.id !== documentId),
       );
+    },
+  });
+
+export const revisionsQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  documentId: string,
+) =>
+  queryOptions({
+    queryKey: ["revisions", documentId],
+    queryFn: () => transport.listRevisions(workspaceId, documentId),
+    // Every save adds a revision, so the list is read again each time.
+    gcTime: 0,
+  });
+
+export const revisionComparisonQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  documentId: string,
+  from: number,
+  to: number,
+) =>
+  queryOptions({
+    queryKey: ["revisions", documentId, from, to],
+    queryFn: () => transport.compareRevisions(workspaceId, documentId, from, to),
+    gcTime: 0,
+  });
+
+export const restoreRevisionOptions = (
+  transport: LibraryTransport,
+  client: QueryClient,
+) =>
+  mutationOptions({
+    mutationKey: ["documents", "restoreRevision"],
+    mutationFn: async ({
+      workspaceId,
+      documentId,
+      revision,
+    }: {
+      workspaceId: string;
+      documentId: string;
+      revision: number;
+    }) => {
+      const { summary } = await transport.restoreRevision(
+        workspaceId,
+        documentId,
+        revision,
+      );
+      // The old title may belong to another note by now.
+      const free = await availableTitle(
+        transport,
+        client,
+        workspaceId,
+        summary.title,
+        documentId,
+      );
+      if (free !== summary.title) {
+        await transport.renameDocument(workspaceId, documentId, free);
+      }
+    },
+    onSettled: async (_data, _error, { workspaceId, documentId }) => {
+      refreshLinks(client);
+      await client.invalidateQueries({ queryKey: documentsKey(workspaceId) });
+      // Reopens the editor on the restored text.
+      await client.resetQueries({ queryKey: documentKey(documentId) });
+      await reloadRewritten(transport, client);
     },
   });

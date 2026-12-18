@@ -49,7 +49,7 @@ export function BacklinksPanel({ workspaceId, documentId }: DocumentRef) {
         </Button>
       ))}
       {links.data && documents.data && notes.length === 0 && (
-        <Empty className="flex-none p-2">
+        <Empty className="p-2">
           <EmptyDescription>{t("backlinks.empty")}</EmptyDescription>
         </Empty>
       )}

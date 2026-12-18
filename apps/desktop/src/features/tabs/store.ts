@@ -12,7 +12,7 @@ interface TabsState {
   tabs: Tab[];
   openDocument(document: DocumentRef): void;
   openBlank(): void;
-  close(index: number): void;
+  close(documentId: string | null): void;
 }
 
 export const useTabs = create<TabsState>((set) => ({
@@ -27,6 +27,8 @@ export const useTabs = create<TabsState>((set) => ({
     }),
   openBlank: () =>
     set(({ tabs }) => ({ tabs: tabs.includes(null) ? tabs : [...tabs, null] })),
-  close: (index) =>
-    set(({ tabs }) => ({ tabs: tabs.filter((_, position) => position !== index) })),
+  close: (documentId) =>
+    set(({ tabs }) => ({
+      tabs: tabs.filter((tab) => (tab?.documentId ?? null) !== documentId),
+    })),
 }));
