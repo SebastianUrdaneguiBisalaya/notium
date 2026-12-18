@@ -154,12 +154,17 @@ export function DocumentMenuItem({ document }: { document: DocumentSummary_Seria
             }
             isActive={pathname === `/documents/${document.id}`}
             tooltip={document.title}
-            onClick={() =>
+            onClick={(event) => {
+              // A secondary click (including Control-click on macOS) only opens the menu.
+              if (event.button !== 0 || event.ctrlKey) {
+                event.preventDefault();
+                return;
+              }
               openDocument({
                 documentId: document.id,
                 workspaceId: document.workspaceId,
-              })
-            }
+              });
+            }}
           >
             <FileTextIcon />
             <span>{document.title}</span>

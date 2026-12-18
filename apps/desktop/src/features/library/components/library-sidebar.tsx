@@ -86,21 +86,24 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
 
   return (
     <SidebarGroup className="px-0">
-      <SidebarGroupLabel className="pr-16" title={workspace.name}>
-        {workspace.name}
-      </SidebarGroupLabel>
-      <div className="absolute top-2 right-0 flex gap-0.5">
-        <IconAction
-          label={t("library.editWorkspace")}
-          icon="edit"
-          onClick={() => setEditing(true)}
-        />
-        <IconAction
-          label={t("library.createDocument")}
-          icon="plus"
-          onClick={() => create.createDocument(workspace.id)}
-          disabled={create.isPending}
-        />
+      <div className="group/workspace relative">
+        <SidebarGroupLabel className="pr-16" title={workspace.name}>
+          {workspace.name}
+        </SidebarGroupLabel>
+        {/* Shown on row hover, and on keyboard focus so they stay reachable. */}
+        <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
+          <IconAction
+            label={t("library.editWorkspace")}
+            icon="edit"
+            onClick={() => setEditing(true)}
+          />
+          <IconAction
+            label={t("library.createDocument")}
+            icon="plus"
+            onClick={() => create.createDocument(workspace.id)}
+            disabled={create.isPending}
+          />
+        </div>
       </div>
       <SidebarGroupContent>
         <SidebarMenu>
