@@ -19,6 +19,10 @@ export const es = {
   "library.searchUnavailable":
     "La búsqueda entre espacios de trabajo estará disponible pronto.",
   "library.settings": "Configuración",
+  "tabs.label": "Pestañas abiertas",
+  "tabs.newTab": "Nueva pestaña",
+  "tabs.open": "Abrir una pestaña nueva",
+  "tabs.close": "Cerrar {title}",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",

@@ -48,6 +48,7 @@ import { libraryTransport } from "../../../lib/transport";
 import { useLibraryUi } from "../../../stores/library-ui";
 import { SettingsDialog } from "../../preferences/components/settings-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
+import { useTabs } from "../../tabs/store";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
 
@@ -94,16 +95,19 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const documents = useQuery(documentsQueryOptions(libraryTransport, workspace.id));
   const create = useMutation(createDocumentOptions(libraryTransport, client));
   const [editing, setEditing] = useState(false);
+  const openDocument = useTabs((state) => state.openDocument);
 
   function createDocument(): void {
     create.mutate(
       { workspaceId: workspace.id, title: t("library.untitledDocument") },
       {
-        onSuccess: (document) =>
+        onSuccess: (document) => {
+          openDocument({ documentId: document.summary.id, workspaceId: workspace.id });
           void navigate({
             to: "/documents/$documentId",
             params: { documentId: document.summary.id },
-          }),
+          });
+        },
       },
     );
   }
@@ -139,6 +143,9 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
                 }
                 isActive={pathname === `/documents/${document.id}`}
                 tooltip={document.title}
+                onClick={() =>
+                  openDocument({ documentId: document.id, workspaceId: workspace.id })
+                }
               >
                 <FileTextIcon />
                 <span>{document.title}</span>

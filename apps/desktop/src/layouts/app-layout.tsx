@@ -5,6 +5,7 @@ import { useTranslation } from "@notium/i18n/react";
 import { SidebarInset, SidebarProvider } from "@notium/ui/components/sidebar";
 import { LibrarySidebar } from "../features/library/components/library-sidebar";
 import { SidebarToggle } from "../features/library/components/sidebar-toggle";
+import { TabBar } from "../features/tabs/components/tab-bar";
 import { appHotkeys } from "../lib/hotkeys";
 import { useLibraryUi } from "../stores/library-ui";
 
@@ -34,10 +35,11 @@ export function AppLayout() {
     <SidebarProvider open={open} onOpenChange={setOpen}>
       <LibrarySidebar />
       <SidebarInset>
-        <header
-          className={cn("flex h-12 items-center border-b px-4", open && "md:hidden")}
-        >
-          <SidebarToggle />
+        <header className="flex h-11 shrink-0 items-end bg-muted">
+          <div className={cn("flex h-9 items-center pl-2", open && "md:hidden")}>
+            <SidebarToggle />
+          </div>
+          <TabBar />
         </header>
         <Outlet />
       </SidebarInset>
