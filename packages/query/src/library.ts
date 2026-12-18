@@ -237,6 +237,7 @@ export const referencingCanvasesQueryOptions = (
 /** Any change to a note can add, remove, or resolve links elsewhere. */
 function refreshLinks(client: QueryClient): void {
   void client.invalidateQueries({ queryKey: linksKey });
+  void client.invalidateQueries({ queryKey: ["graph"] });
 }
 
 /** Records new metadata without replacing text that may have newer edits. */

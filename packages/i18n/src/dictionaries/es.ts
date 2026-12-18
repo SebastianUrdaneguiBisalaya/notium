@@ -159,6 +159,8 @@ export const es = {
   "graph.workspace": "Espacio de trabajo",
   "graph.empty": "Aquí aparecerán las notas y los canvas.",
   "shortcuts.openGraph": "Abrir el grafo",
+  "graph.local": "Notas enlazadas",
+  "graph.noLinks": "Aún no hay enlaces.",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",

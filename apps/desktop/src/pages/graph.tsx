@@ -1,13 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "@notium/i18n/react";
-import {
-  foldersQueryOptions,
-  graphQueryOptions,
-  useQuery,
-  workspacesQueryOptions,
-} from "@notium/query";
+import { graphQueryOptions, useQuery, workspacesQueryOptions } from "@notium/query";
 import { Empty, EmptyDescription } from "@notium/ui/components/empty";
 import { Input } from "@notium/ui/components/input";
 import {
@@ -18,41 +12,26 @@ import {
   SelectValue,
 } from "@notium/ui/components/select";
 import { GraphView } from "../features/graph/components/graph-view";
-import { buildGraph, folderColor, palettes } from "../features/graph/graph";
+import { buildGraph, palettes } from "../features/graph/graph";
 import { useDark } from "../features/graph/use-dark";
-import { tabRoute } from "../features/tabs/route";
+import { useFolderColors, useOpenGraphNode } from "../features/graph/use-graph";
 import { graphTab, useTabs } from "../features/tabs/store";
 import { libraryTransport } from "../lib/transport";
 import { useLibraryUi } from "../stores/library-ui";
 
 function WorkspaceGraphView({ workspaceId }: { workspaceId: string }) {
   const t = useTranslation();
-  const navigate = useNavigate();
-  const openDocument = useTabs((state) => state.openDocument);
   const palette = palettes[useDark() ? "dark" : "light"];
   const data = useQuery(graphQueryOptions(libraryTransport, workspaceId));
-  const folders = useQuery(foldersQueryOptions(libraryTransport, workspaceId));
+  const { folders, colors } = useFolderColors(workspaceId);
+  const show = useOpenGraphNode(workspaceId);
   const [search, setSearch] = useState("");
 
-  const colors = useMemo(
-    () => new Map(folders.data?.map((folder, index) => [folder.id, folderColor(index)])),
-    [folders.data],
-  );
   const graph = useMemo(
     () => data.data && buildGraph(data.data, colors, palette.node),
     [data.data, colors, palette],
   );
   if (!graph) return null;
-
-  function show(documentId: string, kind: string): void {
-    const tab = {
-      kind: kind === "canvas" ? ("canvas" as const) : undefined,
-      workspaceId,
-      documentId,
-    };
-    openDocument(tab);
-    void navigate(tabRoute(tab));
-  }
 
   // Enter opens the first match of the search.
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -65,7 +44,7 @@ function WorkspaceGraphView({ workspaceId }: { workspaceId: string }) {
   }
 
   const used = new Set(data.data?.nodes.map((node) => node.folderId));
-  const legend = folders.data?.filter((folder) => used.has(folder.id)) ?? [];
+  const legend = folders?.filter((folder) => used.has(folder.id)) ?? [];
 
   return (
     <>

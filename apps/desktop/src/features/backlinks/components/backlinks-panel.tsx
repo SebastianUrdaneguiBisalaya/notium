@@ -11,6 +11,7 @@ import {
 import { Button } from "@notium/ui/components/button";
 import { Empty, EmptyDescription } from "@notium/ui/components/empty";
 import { libraryTransport } from "../../../lib/transport";
+import { LocalGraph } from "../../graph/components/local-graph";
 import type { LibraryItem } from "../../library/components/document-menu-item";
 import { tabRoute } from "../../tabs/route";
 import { useTabs } from "../../tabs/store";
@@ -47,9 +48,10 @@ export function BacklinksPanel({ kind, workspaceId, documentId }: DocumentRef) {
   return (
     <aside
       aria-label={t("backlinks.title")}
-      className="flex w-60 shrink-0 flex-col gap-1 border-l px-2 pt-12 pb-4"
+      className="flex w-64 shrink-0 flex-col gap-1 overflow-auto border-l px-2 pt-12 pb-4"
     >
-      <h2 className="px-2 text-sm font-semibold">{t("backlinks.title")}</h2>
+      <LocalGraph workspaceId={workspaceId} itemId={documentId} />
+      <h2 className="px-2 pt-2 text-sm font-semibold">{t("backlinks.title")}</h2>
       {items.map((item) => {
         const tab = { kind: item.kind, documentId: item.id, workspaceId };
         const Icon = tab.kind === "canvas" ? FrameIcon : FileTextIcon;
