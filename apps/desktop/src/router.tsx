@@ -14,6 +14,7 @@ import { ErrorPage } from "./pages/error";
 import { HomePage } from "./pages/home";
 import { NotFoundPage } from "./pages/not-found";
 import { OnboardingPage } from "./pages/onboarding";
+import { TrashPage } from "./pages/trash";
 
 const rootRoute = createRootRoute({
   notFoundComponent: NotFoundPage,
@@ -35,6 +36,11 @@ const homeRoute = createRoute({
   path: "/",
   component: HomePage,
 });
+const trashRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/trash",
+  component: TrashPage,
+});
 const documentRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/documents/$documentId",
@@ -51,7 +57,7 @@ const onboardingRoute = createRoute({
   },
 });
 const routeTree = rootRoute.addChildren([
-  appRoute.addChildren([homeRoute, documentRoute]),
+  appRoute.addChildren([homeRoute, documentRoute, trashRoute]),
   onboardingRoute,
 ]);
 type AppRouter = Router<typeof routeTree>;

@@ -85,6 +85,12 @@ export const es = {
   "format.clear": "Quitar formato",
   "backlinks.title": "Enlaces entrantes",
   "backlinks.empty": "Ninguna nota enlaza aquí todavía.",
+  "trash.title": "Papelera",
+  "trash.empty": "La papelera está vacía.",
+  "trash.restore": "Restaurar",
+  "trash.purge": "Eliminar para siempre",
+  "trash.purgeDescription":
+    "“{title}” y su historial se eliminarán. Esta acción no se puede deshacer.",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",
