@@ -205,7 +205,11 @@
 /* The canvas follows the app theme instead of the library's own colors. */
 .canvas-board {
   --xy-background-color: var(--background);
-  --xy-background-pattern-color: var(--border);
+  --xy-background-pattern-color: color-mix(
+    in oklab,
+    var(--muted-foreground) 55%,
+    var(--background)
+  );
   --xy-edge-stroke: var(--muted-foreground);
   --xy-edge-stroke-selected: var(--ring);
   --xy-edge-label-background-color: var(--background);
@@ -216,6 +220,22 @@
   --xy-controls-button-background-color-hover: var(--accent);
   --xy-controls-button-color: var(--foreground);
   --xy-controls-button-border-color: var(--border);
-  --xy-attribution-background-color: transparent;
   --xy-resize-background-color: var(--ring);
+}
+
+/* The zoom controls float away from the corner as one padded bar. */
+.canvas-board .react-flow__controls {
+  margin: 1rem;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--card);
+}
+
+.canvas-board .react-flow__controls-button {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: var(--radius-md);
 }

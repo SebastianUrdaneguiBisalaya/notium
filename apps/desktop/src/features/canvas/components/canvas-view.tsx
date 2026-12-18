@@ -389,8 +389,9 @@ function Board({ canvas }: { canvas: Canvas_Serialize }) {
           onNodeDragStart={(_, node) => carry(node)}
           onNodeDrag={(_, node) => moveCarried(node)}
           elevateNodesOnSelect={false}
+          proOptions={{ hideAttribution: true }}
         >
-          <Background />
+          <Background size={1.5} />
           <Controls showInteractive={false} />
         </ReactFlow>
         {nodes.length === 0 && (

@@ -43,7 +43,7 @@ function changedCards(
 }
 
 const changeStyle = {
-  added: "bg-primary/20",
+  added: "bg-green-500/15",
   removed: "bg-destructive/15 line-through",
   changed: "bg-muted",
 } as const;
@@ -59,9 +59,10 @@ export function CanvasComparison({
   );
   const current = useQuery(canvasQueryOptions(libraryTransport, workspaceId, canvasId));
   const notes = useQuery(documentsQueryOptions(libraryTransport, workspaceId));
-  if (!old.data || !current.data) return null;
-  const changes = changedCards(old.data.content, current.data.content);
+  const loaded = old.data && current.data;
+  const changes = loaded ? changedCards(old.data.content, current.data.content) : [];
   const connections =
+    loaded &&
     JSON.stringify(old.data.content.edges) !== JSON.stringify(current.data.content.edges);
 
   function describe({ content }: CanvasNode_Serialize): string {
@@ -88,7 +89,7 @@ export function CanvasComparison({
         </li>
       ))}
       {connections && <li className="px-2 py-1">{t("history.connections")}</li>}
-      {changes.length === 0 && !connections && (
+      {loaded && changes.length === 0 && !connections && (
         <li className="px-2 py-1 text-muted-foreground">{t("history.noChanges")}</li>
       )}
     </ul>
