@@ -26,7 +26,7 @@
 
 ## UI components
 
-- Check the existing shadcn components in `packages/ui/src/components` before building a screen. Installed components are `Button`, `Card`, `Input`, `Progress`, `Questionnaire`, `Select`, `Skeleton`, and `Toast`. Keep this inventory current as components are added or removed.
+- Check the existing shadcn components in `packages/ui/src/components` before building a screen. Installed components are `Alert`, `Alert Dialog`, `Attachment`, `Badge`, `Breadcrumb`, `Button`, `Button Group`, `Card`, `Checkbox`, `Combobox`, `Command`, `Context Menu`, `Dialog`, `Drawer`, `Dropdown Menu`, `Empty`, `Hover Card`, `Input`, `Input Group`, `Item`, `Kbd`, `Menubar`, `Popover`, `Progress`, `Questionnaire`, `Radio Group`, `Resizable`, `Scroll Area`, `Select`, `Separator`, `Sheet`, `Sidebar`, `Skeleton`, `Spinner`, `Switch`, `Tabs`, `Textarea`, `Toast`, `Toggle`, `Toggle Group`, and `Tooltip`. Keep this inventory current as components are added or removed.
 - If a required UI component is missing, tell the user which official shadcn component is needed and why before adding it.
 - Use official shadcn components directly for UI controls and primitives. Do not create replacement controls, wrap a shadcn primitive with a duplicate API, substitute native controls, or edit installed implementations by hand. Reusable feature components may compose existing shadcn components through their public APIs.
 

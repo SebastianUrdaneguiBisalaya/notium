@@ -1,24 +1,46 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Outlet } from "@tanstack/react-router";
+import { useHotkeys } from "@usehotkeys/react";
+import { cn } from "cn";
 import { useTranslation } from "@notium/i18n/react";
+import { SidebarInset, SidebarProvider } from "@notium/ui/components/sidebar";
+import { LibrarySidebar } from "../features/library/components/library-sidebar";
+import { SidebarToggle } from "../features/library/components/sidebar-toggle";
+import { appHotkeys } from "../lib/hotkeys";
+import { useLibraryUi } from "../stores/library-ui";
 
 export function AppLayout() {
   const t = useTranslation();
+  const open = useLibraryUi((state) => state.sidebarOpen);
+  const setOpen = useLibraryUi((state) => state.setSidebarOpen);
+  const setSearchOpen = useLibraryUi((state) => state.setSearchOpen);
+  const setSettingsOpen = useLibraryUi((state) => state.setSettingsOpen);
+
+  useHotkeys(
+    appHotkeys.toggleSidebar,
+    (event) => {
+      event.stopPropagation();
+      setOpen(!open);
+    },
+    { label: t("shortcuts.toggleSidebar") },
+  );
+  useHotkeys(appHotkeys.openSearch, () => setSearchOpen(true), {
+    label: t("shortcuts.openSearch"),
+  });
+  useHotkeys(appHotkeys.openSettings, () => setSettingsOpen(true), {
+    label: t("shortcuts.openSettings"),
+  });
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <nav aria-label={t("navigation.label")} className="flex gap-4 border-b p-4 text-sm">
-        <Link
-          to="/"
-          className="rounded-sm focus-visible:outline-2"
-          activeProps={{ className: "font-semibold" }}
-          activeOptions={{ exact: true }}
+    <SidebarProvider open={open} onOpenChange={setOpen}>
+      <LibrarySidebar />
+      <SidebarInset>
+        <header
+          className={cn("flex h-12 items-center border-b px-4", open && "md:hidden")}
         >
-          {t("navigation.home")}
-        </Link>
-      </nav>
-      <main className="grid flex-1 place-items-center p-6">
+          <SidebarToggle />
+        </header>
         <Outlet />
-      </main>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

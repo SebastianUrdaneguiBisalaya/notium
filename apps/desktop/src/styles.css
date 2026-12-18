@@ -1,5 +1,19 @@
 @import "@notium/ui/globals.css";
 
+/* Keep notifications above modal dialogs and their backdrops. */
+[data-slot="toast-viewport"] {
+  z-index: 100;
+}
+
+/* The installed select uses a translucent popover; menus need an opaque surface. */
+[data-slot="select-content"] {
+  background-color: var(--popover);
+}
+
+[data-slot="combobox-content"] {
+  background-color: var(--popover);
+}
+
 /* Keep the default dark sidebar in the same neutral scale as the rest of the app. */
 .dark {
   --sidebar-primary: var(--primary);

@@ -8,6 +8,16 @@ export {
 } from "./preferences";
 export type { OnboardingTransport, PreferencesTransport } from "./preferences";
 export {
+  workspacesKey,
+  documentsKey,
+  workspacesQueryOptions,
+  documentsQueryOptions,
+  createWorkspaceOptions,
+  renameWorkspaceOptions,
+  createDocumentOptions,
+} from "./library";
+export type { LibraryTransport } from "./library";
+export {
   QueryClientProvider,
   useQuery,
   useMutation,

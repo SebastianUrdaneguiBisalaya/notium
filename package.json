@@ -21,6 +21,8 @@
       "@types/node": "20.19.43",
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
+      "@usehotkeys/core": "0.1.0",
+      "@usehotkeys/react": "0.1.1",
       "@vitejs/plugin-react": "6.3.1",
       "class-variance-authority": "0.7.1",
       "cn": "0.5.2",
@@ -34,7 +36,8 @@
       "tailwindcss": "4.3.3",
       "tw-animate-css": "1.5.0",
       "typescript": "7.0.2",
-      "vite": "8.4.4"
+      "vite": "8.4.4",
+      "zustand": "5.0.8"
     }
   },
   "scripts": {
