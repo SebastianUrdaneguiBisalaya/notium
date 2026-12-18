@@ -229,6 +229,83 @@ pub async fn restore(
     Ok(())
 }
 
+/// Returns a folder in the trash and all of its descendants, parents first.
+///
+/// # Errors
+///
+/// Returns an error if the folder is missing or not itself in the trash,
+/// or storage fails.
+pub async fn trashed_subtree(
+    connection: &Connection,
+    workspace_id: &str,
+    folder_id: &str,
+) -> Result<Vec<String>> {
+    let mut rows = connection
+        .query(
+            "SELECT deleted_at IS NOT NULL FROM folders WHERE workspace_id = ?1 AND id = ?2",
+            params![workspace_id, folder_id],
+        )
+        .await?;
+    let row = rows.next().await?.ok_or(WorkspaceError::FolderNotFound)?;
+    if row.get::<i64>(0)? == 0 {
+        return Err(WorkspaceError::NotInTrash);
+    }
+    Ok(subtree(connection, workspace_id, folder_id).await?)
+}
+
+/// Returns a folder and all of its descendants, parents first.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn subtree(
+    connection: &Connection,
+    workspace_id: &str,
+    folder_id: &str,
+) -> turso::Result<Vec<String>> {
+    let mut rows = connection
+        .query(
+            "WITH RECURSIVE subtree(id, depth) AS (
+                 SELECT id, 0 FROM folders WHERE workspace_id = ?1 AND id = ?2
+                 UNION ALL
+                 SELECT f.id, s.depth + 1 FROM folders f
+                 JOIN subtree s ON f.workspace_id = ?1 AND f.parent_id = s.id
+             )
+             SELECT id FROM subtree ORDER BY depth, id",
+            params![workspace_id, folder_id],
+        )
+        .await?;
+    let mut ids = Vec::new();
+    while let Some(row) = rows.next().await? {
+        ids.push(row.get::<String>(0)?);
+    }
+    Ok(ids)
+}
+
+/// Permanently deletes folders listed parents first, children before parents.
+///
+/// The caller must remove the documents in these folders first, in the same
+/// transaction.
+///
+/// # Errors
+///
+/// Returns an error if a folder still has dependent rows or storage fails.
+pub async fn purge(
+    transaction: &Transaction<'_>,
+    workspace_id: &str,
+    folder_ids: &[String],
+) -> turso::Result<()> {
+    for folder_id in folder_ids.iter().rev() {
+        transaction
+            .execute(
+                "DELETE FROM folders WHERE workspace_id = ?1 AND id = ?2",
+                params![workspace_id, folder_id.as_str()],
+            )
+            .await?;
+    }
+    Ok(())
+}
+
 async fn require_available_parent(
     connection: &Connection,
     workspace_id: &str,

@@ -36,11 +36,32 @@ pub async fn initialize(
 
 /// Opens a local database file without a remote connection.
 ///
+/// Turso's experimental `VACUUM` support is enabled so [`compact`] can
+/// release the space left by permanent deletions.
+///
 /// # Errors
 ///
 /// Returns the Turso error if the database cannot be opened.
 pub async fn open_local(path: &str) -> turso::Result<Database> {
-    Builder::new_local(path).build().await
+    Builder::new_local(path)
+        .experimental_vacuum(true)
+        .build()
+        .await
+}
+
+/// Rebuilds the database file so it releases the space freed by deleted rows.
+///
+/// Deleted rows leave free pages that later writes reuse, but the file only
+/// shrinks after compaction. It rewrites the whole file, so run it on demand,
+/// such as after emptying the trash, not after every change.
+///
+/// # Errors
+///
+/// Returns an error if another transaction is open or Turso cannot rebuild
+/// the file.
+pub async fn compact(database: &Database) -> turso::Result<()> {
+    connect(database).await?.execute("VACUUM", ()).await?;
+    Ok(())
 }
 
 /// Opens a connection with Notium's foreign-key and lock settings.

@@ -79,3 +79,27 @@ pub async fn restore(database: &Database, workspace_id: &str, folder_id: &str) -
     })
     .await
 }
+
+/// Permanently deletes a folder in the trash with its subfolders and their notes.
+///
+/// # Errors
+///
+/// Returns an error if the folder is missing or not itself in the trash, or
+/// storage fails.
+pub async fn purge(database: &Database, workspace_id: &str, folder_id: &str) -> Result<()> {
+    write(database, async |transaction| {
+        let folders =
+            notium_workspaces::folders::trashed_subtree(transaction, workspace_id, folder_id)
+                .await?;
+        let mut documents = Vec::new();
+        for folder in &folders {
+            documents.extend(notium_documents::ids(transaction, workspace_id, Some(folder)).await?);
+        }
+        links::clear(transaction, workspace_id).await?;
+        notium_documents::purge(transaction, workspace_id, &documents).await?;
+        notium_workspaces::folders::purge(transaction, workspace_id, &folders).await?;
+        links::rebuild(transaction, workspace_id).await?;
+        Ok(())
+    })
+    .await
+}

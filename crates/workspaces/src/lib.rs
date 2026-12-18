@@ -50,6 +50,9 @@ pub enum WorkspaceError {
     /// The move would place a folder under itself or one of its descendants.
     #[error("Cannot move a folder inside itself or one of its descendants")]
     FolderCycle,
+    /// The item must be in the trash before it can be permanently deleted.
+    #[error("Only items in the trash can be permanently deleted")]
+    NotInTrash,
     /// Turso could not complete the operation.
     #[error("Database operation failed: {0}")]
     Database(String),
@@ -160,6 +163,60 @@ pub async fn restore(transaction: &Transaction<'_>, workspace_id: &str) -> Resul
         )
         .await?;
     require_workspace_update(changed)?;
+    Ok(())
+}
+
+/// Checks that a workspace is in the trash.
+///
+/// # Errors
+///
+/// Returns an error if the workspace is missing or active, or storage fails.
+pub async fn require_trashed(connection: &Connection, workspace_id: &str) -> Result<()> {
+    let mut rows = connection
+        .query(
+            "SELECT deleted_at IS NOT NULL FROM workspaces WHERE id = ?1",
+            [workspace_id],
+        )
+        .await?;
+    let row = rows
+        .next()
+        .await?
+        .ok_or(WorkspaceError::WorkspaceNotFound)?;
+    if row.get::<i64>(0)? == 0 {
+        return Err(WorkspaceError::NotInTrash);
+    }
+    Ok(())
+}
+
+/// Permanently deletes a workspace and its folders.
+///
+/// The caller must check that the workspace is in the trash and remove its
+/// documents, links, and attachments first, in the same transaction.
+///
+/// # Errors
+///
+/// Returns an error if the workspace still has dependent rows or storage fails.
+pub async fn purge(transaction: &Transaction<'_>, workspace_id: &str) -> turso::Result<()> {
+    let folders = {
+        let mut rows = transaction
+            .query(
+                "SELECT id FROM folders WHERE workspace_id = ?1 AND parent_id IS NULL",
+                [workspace_id],
+            )
+            .await?;
+        let mut roots = Vec::new();
+        while let Some(row) = rows.next().await? {
+            roots.push(row.get::<String>(0)?);
+        }
+        roots
+    };
+    for root in folders {
+        let subtree = folders::subtree(transaction, workspace_id, &root).await?;
+        folders::purge(transaction, workspace_id, &subtree).await?;
+    }
+    transaction
+        .execute("DELETE FROM workspaces WHERE id = ?1", [workspace_id])
+        .await?;
     Ok(())
 }
 

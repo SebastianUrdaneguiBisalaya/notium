@@ -116,6 +116,24 @@ pub async fn restore(database: &Database, workspace_id: &str, document_id: &str)
     .await
 }
 
+/// Permanently deletes a note in the trash with its revisions.
+///
+/// Links to it from other notes stay unresolved and their Markdown is unchanged.
+///
+/// # Errors
+///
+/// Returns an error if the note is missing or not in the trash, or storage fails.
+pub async fn purge(database: &Database, workspace_id: &str, document_id: &str) -> Result<()> {
+    write(database, async |transaction| {
+        notium_documents::require_trashed(transaction, workspace_id, document_id).await?;
+        links::clear(transaction, workspace_id).await?;
+        notium_documents::purge(transaction, workspace_id, &[document_id.to_owned()]).await?;
+        links::rebuild(transaction, workspace_id).await?;
+        Ok(())
+    })
+    .await
+}
+
 enum RevisionKind {
     Edit,
     Restore,

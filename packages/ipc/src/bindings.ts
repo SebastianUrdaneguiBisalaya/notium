@@ -40,6 +40,11 @@ export const commands = {
 	importMarkdown: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("import_markdown", { workspaceId, folderId, sourcePath }, options),
 	exportDocument: (workspaceId: string, documentId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_document", { workspaceId, documentId, parentDirectory }, options),
 	exportWorkspace: (workspaceId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_workspace", { workspaceId, parentDirectory }, options),
+	permanentlyDeleteDocument: (workspaceId: string, documentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_document", { workspaceId, documentId }, options),
+	permanentlyDeleteFolder: (workspaceId: string, folderId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_folder", { workspaceId, folderId }, options),
+	permanentlyDeleteWorkspace: (workspaceId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_workspace", { workspaceId }, options),
+	permanentlyDeleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("permanently_delete_attachment", { workspaceId, attachmentId }, options),
+	compactDatabase: (options?: InvokeOptions) => __TAURI_INVOKE<null>("compact_database", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -88,6 +93,10 @@ export type AttachmentError =
 { code: "workspaceNotFound" } |
 /**  The attachment is missing or unavailable for the operation. */
 { code: "attachmentNotFound" } |
+/**  The attachment must be in the trash before it can be permanently deleted. */
+{ code: "notInTrash" } |
+/**  A revision of a remaining note still references the attachment. */
+{ code: "inUse" } |
 /**  The source is not a readable file. */
 { code: "sourceUnavailable"; detail: string } |
 /**  The attachment bytes could not be written or read locally. */
@@ -181,6 +190,8 @@ export type DocumentError =
 { code: "unsupportedImport" } |
 /**  The file to import cannot be read. */
 { code: "sourceUnavailable"; detail: string } |
+/**  The note must be in the trash before it can be permanently deleted. */
+{ code: "notInTrash" } |
 /**  A queued save ended before it could report a result. */
 { code: "saveInterrupted" } |
 /**  Turso could not complete the operation. */
@@ -400,6 +411,11 @@ export type LinkStatus =
 /**  The destination matches more than one active note. */
 "ambiguous";
 
+/**  A failure from a maintenance operation. */
+export type MaintenanceError =
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
 /**  A line of Markdown in a comparison, with its original line ending. */
 export type MarkdownChange =
 /**  Text present in both revisions. */
@@ -471,6 +487,8 @@ export type WorkspaceError =
 { code: "parentUnavailable" } |
 /**  The move would place a folder under itself or one of its descendants. */
 { code: "folderCycle" } |
+/**  The item must be in the trash before it can be permanently deleted. */
+{ code: "notInTrash" } |
 /**  Turso could not complete the operation. */
 { code: "database"; detail: string };
 

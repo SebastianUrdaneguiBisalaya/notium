@@ -85,6 +85,9 @@ pub enum DocumentError {
     /// The file to import cannot be read.
     #[error("Source file is unavailable: {0}")]
     SourceUnavailable(String),
+    /// The note must be in the trash before it can be permanently deleted.
+    #[error("Only items in the trash can be permanently deleted")]
+    NotInTrash,
     /// A queued save ended before it could report a result.
     #[error("Queued document save was interrupted")]
     SaveInterrupted,
@@ -252,6 +255,84 @@ pub async fn restore(
             params![workspace_id, document_id],
         )
         .await?;
+    Ok(())
+}
+
+/// Checks that a document is itself in the trash.
+///
+/// # Errors
+///
+/// Returns an error if the document is missing or not in the trash, or
+/// storage fails.
+pub async fn require_trashed(
+    connection: &Connection,
+    workspace_id: &str,
+    document_id: &str,
+) -> Result<()> {
+    let mut rows = connection
+        .query(
+            "SELECT deleted_at IS NOT NULL FROM documents WHERE workspace_id = ?1 AND id = ?2",
+            params![workspace_id, document_id],
+        )
+        .await?;
+    let row = rows.next().await?.ok_or(DocumentError::DocumentNotFound)?;
+    if row.get::<i64>(0)? == 0 {
+        return Err(DocumentError::NotInTrash);
+    }
+    Ok(())
+}
+
+/// Lists every document in a workspace, or in one of its folders, in any state.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn ids(
+    connection: &Connection,
+    workspace_id: &str,
+    folder_id: Option<&str>,
+) -> turso::Result<Vec<String>> {
+    let mut rows = connection
+        .query(
+            "SELECT id FROM documents WHERE workspace_id = ?1 AND (?2 IS NULL OR folder_id = ?2)",
+            params![workspace_id, folder_id],
+        )
+        .await?;
+    let mut ids = Vec::new();
+    while let Some(row) = rows.next().await? {
+        ids.push(row.get::<String>(0)?);
+    }
+    Ok(ids)
+}
+
+/// Permanently deletes documents and all of their revisions.
+///
+/// The caller must remove link index entries that refer to these documents
+/// first, in the same transaction.
+///
+/// # Errors
+///
+/// Returns an error if a document still has dependent rows or storage fails.
+pub async fn purge(
+    transaction: &Transaction<'_>,
+    workspace_id: &str,
+    document_ids: &[String],
+) -> turso::Result<()> {
+    for document_id in document_ids {
+        transaction
+            .execute(
+                "DELETE FROM document_revisions WHERE document_id = ?1
+                 AND document_id IN (SELECT id FROM documents WHERE workspace_id = ?2)",
+                params![document_id.as_str(), workspace_id],
+            )
+            .await?;
+        transaction
+            .execute(
+                "DELETE FROM documents WHERE workspace_id = ?1 AND id = ?2",
+                params![workspace_id, document_id.as_str()],
+            )
+            .await?;
+    }
     Ok(())
 }
 

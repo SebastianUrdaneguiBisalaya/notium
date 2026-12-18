@@ -11,6 +11,8 @@
     "manage-document-history",
     "read-document-links",
     "manage-attachments",
-    "export-markdown"
+    "export-markdown",
+    "permanently-delete",
+    "compact-database"
   ]
 }
