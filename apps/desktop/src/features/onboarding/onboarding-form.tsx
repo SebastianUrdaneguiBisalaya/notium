@@ -26,7 +26,7 @@ import {
   QuestionnaireItem,
   QuestionnaireNext,
   QuestionnairePrevious,
-  QuestionnaireSubmit,
+  QuestionnaireSkip,
   QuestionnaireTitle,
 } from "@notium/ui/components/questionnaire";
 import {
@@ -424,9 +424,13 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
               {t("onboarding.back")}
             </QuestionnairePrevious>
             <QuestionnaireNext>{t("onboarding.next")}</QuestionnaireNext>
-            <QuestionnaireSubmit disabled={save.isPending || timeZone === ""}>
+            <QuestionnaireSkip
+              className="col-start-3"
+              disabled={save.isPending || timeZone === ""}
+              variant="default"
+            >
               {t(save.isPending ? "onboarding.saving" : "onboarding.finish")}
-            </QuestionnaireSubmit>
+            </QuestionnaireSkip>
           </QuestionnaireActions>
         </Questionnaire>
       </main>
