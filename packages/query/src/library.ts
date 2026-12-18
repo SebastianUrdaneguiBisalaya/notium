@@ -1,6 +1,8 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type {
+  Attachment_Serialize,
+  AttachmentFile_Serialize,
   Document_Serialize,
   DocumentSummary_Serialize,
   Workspace_Serialize,
@@ -20,6 +22,12 @@ export interface LibraryTransport {
   ): Promise<Document_Serialize>;
   deleteDocument(workspaceId: string, documentId: string): Promise<null>;
   getDocument(workspaceId: string, documentId: string): Promise<Document_Serialize>;
+  openAttachment(
+    workspaceId: string,
+    attachmentId: string,
+  ): Promise<AttachmentFile_Serialize>;
+  /** Asks for a file and stores it. Resolves `null` if none is chosen. */
+  attachFile(workspaceId: string): Promise<Attachment_Serialize | null>;
   saveDocument(
     workspaceId: string,
     documentId: string,
@@ -213,4 +221,20 @@ export const deleteDocumentOptions = (transport: LibraryTransport, client: Query
         (current) => current?.filter((document) => document.id !== documentId),
       );
     },
+  });
+
+export const attachmentQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  attachmentId: string,
+) =>
+  queryOptions({
+    queryKey: ["attachment", attachmentId],
+    queryFn: () => transport.openAttachment(workspaceId, attachmentId),
+  });
+
+export const attachFileOptions = (transport: LibraryTransport) =>
+  mutationOptions({
+    mutationKey: ["attachments", "attach"],
+    mutationFn: (workspaceId: string) => transport.attachFile(workspaceId),
   });

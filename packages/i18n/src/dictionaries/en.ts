@@ -32,6 +32,7 @@ export const en = {
   "tabs.close": "Close {title}",
   "editor.placeholder": "Write something, or type / for commands…",
   "editor.formula": "Formula",
+  "slash.attach": "Attach file",
   "slash.paragraph": "Text",
   "slash.heading1": "Heading 1",
   "slash.heading2": "Heading 2",

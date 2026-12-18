@@ -2,7 +2,6 @@ import { generateHTML } from "@tiptap/core";
 import type { Extensions } from "@tiptap/core";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { Highlight } from "@tiptap/extension-highlight";
-import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Mathematics } from "@tiptap/extension-mathematics";
 import { TableKit } from "@tiptap/extension-table";
@@ -12,14 +11,22 @@ import { Markdown } from "@tiptap/markdown";
 import { StarterKit } from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import type { MessageKey } from "@notium/i18n";
+import { attachmentImage } from "./attachment-extension";
 import { formattingExtensions } from "./formatting";
-import { slashMenu } from "./slash/extension";
+import { obsidianSyntax } from "./obsidian";
+import { slashMenu, wikilinkMenu } from "./slash/menus";
 import type { SlashStore } from "./slash/store";
+import type { NoteHost } from "./use-note-host";
 
 const lowlight = createLowlight(common);
 
 /** Every extension here has a Markdown form, so saving never drops content. */
-export function editorExtensions(store: SlashStore, t: (key: MessageKey) => string) {
+export function editorExtensions(
+  store: SlashStore,
+  t: (key: MessageKey) => string,
+  workspaceId: string,
+  host: NoteHost,
+) {
   const extensions: Extensions = [
     // These are replaced by the ones that can be written as HTML.
     StarterKit.configure({
@@ -27,13 +34,16 @@ export function editorExtensions(store: SlashStore, t: (key: MessageKey) => stri
       heading: false,
       paragraph: false,
       underline: false,
-      link: { openOnClick: false },
+      // Attachment links use their own scheme.
+      link: { openOnClick: false, protocols: ["notium"] },
     }),
     CodeBlockLowlight.configure({ lowlight }),
     TaskList,
     TaskItem.configure({ nested: true }),
     TableKit,
-    Image,
+    attachmentImage(workspaceId),
+    obsidianSyntax(host.openNote),
+    wikilinkMenu(store, host.titles),
     Highlight,
     Typography,
     Mathematics.configure({
@@ -51,7 +61,7 @@ export function editorExtensions(store: SlashStore, t: (key: MessageKey) => stri
       },
     }),
     Placeholder.configure({ placeholder: t("editor.placeholder") }),
-    slashMenu(store, t),
+    slashMenu(store, t, host.attachFile),
     Markdown,
   ];
   extensions.push(

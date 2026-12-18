@@ -19,6 +19,7 @@
       "@tanstack/react-router": "1.171.0",
       "@tauri-apps/api": "2.13.0",
       "@tauri-apps/cli": "2.13.1",
+      "@tauri-apps/plugin-dialog": "2.9.0",
       "@tiptap/extension-bubble-menu": "3.35.2",
       "@tiptap/extension-code-block-lowlight": "3.35.2",
       "@tiptap/extension-highlight": "3.35.2",

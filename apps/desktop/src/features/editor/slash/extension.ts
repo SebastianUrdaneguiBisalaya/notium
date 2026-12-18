@@ -1,32 +1,24 @@
 import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
+import { PluginKey } from "@tiptap/pm/state";
 import { Suggestion } from "@tiptap/suggestion";
 import type { SuggestionProps } from "@tiptap/suggestion";
-import type { MessageKey } from "@notium/i18n";
-import { slashCommands } from "./commands";
-import type { SlashStore } from "./store";
+import type { MenuItem, SlashStore } from "./store";
 
-const normalize = (text: string): string =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-
-function matching(editor: Editor, query: string, t: (key: MessageKey) => string) {
-  const inTable = editor.isActive("table");
-  const wanted = normalize(query);
-  return slashCommands.filter(
-    (command) =>
-      (inTable || !command.inTable) &&
-      normalize(`${t(command.label)} ${command.keywords}`).includes(wanted),
-  );
+interface SuggestionMenuOptions {
+  name: string;
+  char: string;
+  /** Lets the query contain spaces, as note titles do. */
+  allowSpaces?: boolean;
+  items(editor: Editor, query: string): MenuItem[];
 }
 
-/** Opens the command menu when `/` starts a word outside code. */
-export function slashMenu(store: SlashStore, t: (key: MessageKey) => string) {
+/** Lists items for the text typed after `char`, outside code. */
+export function suggestionMenu(store: SlashStore, options: SuggestionMenuOptions) {
   function show({ editor, query, range, clientRect }: SuggestionProps): void {
     const rect = clientRect?.();
-    const commands = matching(editor, query, t);
+    // A closing bracket ends the query of a wikilink.
+    const commands = query.includes("]") ? [] : options.items(editor, query);
     const first = commands[0];
     store.setState({
       menu:
@@ -47,13 +39,15 @@ export function slashMenu(store: SlashStore, t: (key: MessageKey) => string) {
   }
 
   return Extension.create({
-    name: "slashMenu",
+    name: options.name,
     addProseMirrorPlugins() {
       const { editor } = this;
       return [
         Suggestion({
           editor,
-          char: "/",
+          pluginKey: new PluginKey(options.name),
+          char: options.char,
+          allowSpaces: options.allowSpaces,
           allow: ({ state, range }) => {
             const { parent } = state.doc.resolve(range.from);
             return !parent.type.spec.code;

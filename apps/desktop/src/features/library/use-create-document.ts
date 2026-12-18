@@ -4,7 +4,7 @@ import { createDocumentOptions, useMutation, useQueryClient } from "@notium/quer
 import { libraryTransport } from "../../lib/transport";
 import { useTabs } from "../tabs/store";
 
-/** Creates a document with the default title and opens it in a tab. */
+/** Creates a document, with a default title, and opens it in a tab. */
 export function useCreateDocument() {
   const t = useTranslation();
   const navigate = useNavigate();
@@ -14,9 +14,9 @@ export function useCreateDocument() {
 
   return {
     isPending: create.isPending,
-    createDocument(workspaceId: string): void {
+    createDocument(workspaceId: string, title = t("library.untitledDocument")): void {
       create.mutate(
-        { workspaceId, title: t("library.untitledDocument") },
+        { workspaceId, title },
         {
           onSuccess: (document) => {
             const documentId = document.summary.id;

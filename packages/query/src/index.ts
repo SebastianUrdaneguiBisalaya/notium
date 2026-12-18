@@ -20,6 +20,8 @@ export {
   saveDocumentOptions,
   documentKey,
   documentQueryOptions,
+  attachmentQueryOptions,
+  attachFileOptions,
 } from "./library";
 export type { LibraryTransport } from "./library";
 export {

@@ -104,7 +104,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
 pub fn run() -> tauri::Result<()> {
     let ipc = ipc();
     let context = tauri::generate_context!();
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     if context.config().plugins.0.contains_key("updater") {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
