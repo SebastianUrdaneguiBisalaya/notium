@@ -159,7 +159,7 @@ export function SelectionMenu({ editor }: { editor: Editor }) {
   return (
     <BubbleMenu
       editor={editor}
-      className="z-40 flex max-w-md flex-col gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+      className="z-40 flex w-max flex-col gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
       shouldShow={({ editor: current, from, to }) =>
         from < to &&
         !current.isActive("codeBlock") &&
@@ -167,7 +167,7 @@ export function SelectionMenu({ editor }: { editor: Editor }) {
       }
       options={{ onHide: () => setPanel(null) }}
     >
-      <div className="flex flex-wrap items-center gap-0.5">
+      <div className="flex items-center gap-0.5">
         {marks.map((action) => (
           <Toggle
             key={action.id}
@@ -181,7 +181,9 @@ export function SelectionMenu({ editor }: { editor: Editor }) {
             <action.icon />
           </Toggle>
         ))}
-        <Separator orientation="vertical" className="mx-0.5 h-5" />
+      </div>
+      <Separator />
+      <div className="flex items-center gap-0.5">
         <Toggle
           size="sm"
           aria-label={t("format.color")}
