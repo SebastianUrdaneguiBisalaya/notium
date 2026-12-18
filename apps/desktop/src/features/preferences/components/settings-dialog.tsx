@@ -216,17 +216,12 @@ function SettingsContent({ saved }: { saved: Preferences }) {
     ...zoneNames.map((zone) => ({ value: zone, label: zone })),
   ];
   const searchText = search.trim().toLocaleLowerCase();
-  const visibleSections = sections.flatMap((item) => {
+  const visibleSections = sections.filter((item) => {
     const groupLabel = t(`settings.${item}`);
-    if (groupLabel.toLocaleLowerCase().includes(searchText)) {
-      return [{ section: item, label: groupLabel }];
-    }
-    const matchingSettings = sectionSettings[item]
-      .map((key) => t(key))
-      .filter((label) => label.toLocaleLowerCase().includes(searchText));
-    return matchingSettings.length > 0
-      ? [{ section: item, label: matchingSettings.join(", ") }]
-      : [];
+    return (
+      groupLabel.toLocaleLowerCase().includes(searchText) ||
+      sectionSettings[item].some((key) => t(key).toLocaleLowerCase().includes(searchText))
+    );
   });
   const paletteItems: { value: string; label: string }[] = palettes.map((palette) => ({
     value: palette.id,
@@ -271,7 +266,7 @@ function SettingsContent({ saved }: { saved: Preferences }) {
           onChange={(event) => setSearch(event.target.value)}
           className="mb-2"
         />
-        {visibleSections.map(({ section: item, label }) => (
+        {visibleSections.map((item) => (
           <Button
             key={item}
             type="button"
@@ -279,7 +274,7 @@ function SettingsContent({ saved }: { saved: Preferences }) {
             className="justify-start"
             onClick={() => setSection(item)}
           >
-            {label}
+            {t(`settings.${item}`)}
           </Button>
         ))}
         {visibleSections.length === 0 && (
