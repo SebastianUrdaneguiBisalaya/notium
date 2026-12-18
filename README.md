@@ -1,0 +1,510 @@
+# Notium
+
+**A local-first Markdown notes app with full revision history, internal links, and portable exports.**
+
+Notium is a desktop notes app inspired by Obsidian. Your notes live on your machine in a local
+[Turso](https://turso.tech) database that is the single source of truth for every Markdown
+document and its complete revision history. Notes link to each other with wikilinks or regular
+Markdown links, Notium keeps those links working when notes are renamed or moved, and any note or
+workspace can be exported as plain `.md` files that work in any other editor.
+
+> **Status:** the Rust backend, Tauri commands, and TypeScript SDK described below are
+> implemented and tested. The desktop user interface is in early development.
+
+## Table of contents
+
+- [Principles](#principles)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Domain model](#domain-model)
+- [Business logic](#business-logic)
+  - [Workspaces and folders](#workspaces-and-folders)
+  - [Notes and revisions](#notes-and-revisions)
+  - [Save grouping](#save-grouping)
+  - [History, comparison, and restoration](#history-comparison-and-restoration)
+  - [Internal links, backlinks, and the graph](#internal-links-backlinks-and-the-graph)
+  - [Attachments](#attachments)
+  - [Markdown import](#markdown-import)
+  - [Markdown export](#markdown-export)
+  - [Trash, permanent deletion, and compaction](#trash-permanent-deletion-and-compaction)
+- [IPC API](#ipc-api)
+- [Local data](#local-data)
+- [Technology stack](#technology-stack)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Releases](#releases)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
+## Principles
+
+- **Local first.** Everything is stored on your device. Notium needs no account and no server to
+  work.
+- **One source of truth.** The local Turso database holds every workspace, folder, note,
+  revision, and attachment record. Exports are portable copies, not the primary storage.
+- **History is never rewritten.** Every saved change appends an immutable revision. Restoring an
+  old version creates a new revision instead of discarding newer ones.
+- **Links are first-class.** Internal links are indexed, resolved, and kept valid as notes change.
+- **Nothing is lost by accident.** Deleting moves items to the trash. Permanent deletion is a
+  separate, explicit action that only applies to items already in the trash.
+- **Portable by design.** Exports are plain Markdown with relative links and copied attachments.
+
+## Features
+
+| Area | What Notium does |
+| --- | --- |
+| Organization | Multiple workspaces, each with nested folders and notes. |
+| Editing | Saves the full title and Markdown of a note as a new revision, with optimistic concurrency checks. |
+| Save policy | Groups rapid edits per editor session within a configurable window before saving. |
+| History | Lists revisions, reads any snapshot, compares two revisions line by line, and restores old versions. |
+| Links | Supports wikilinks and Markdown links, resolves them by title or path, and exposes backlinks and a workspace graph. |
+| Link maintenance | Rewrites links in other notes when a note or folder is renamed or moved, so they keep resolving. |
+| Attachments | Copies files into app storage, references them by ID from Markdown, and keeps them available to the revisions that use them. |
+| Import | Imports a `.md` file as an editable note with an initial revision. |
+| Export | Exports a note or a whole workspace as `.md` files with relative links and copied attachments. |
+| Trash | Recoverable deletion for workspaces, folders, notes, and attachments, plus permanent deletion and database compaction. |
+
+## Architecture
+
+Notium is a [Tauri v2](https://tauri.app) desktop app. The React frontend never touches storage
+directly: it calls typed functions from the generated `@notium/ipc` package, which invoke thin
+Tauri commands. Those commands call `notium-core`, which coordinates the domain crates inside
+database transactions.
+
+```mermaid
+flowchart TD
+    UI["React UI<br/>apps/desktop/src"] --> SDK["@notium/ipc<br/>generated TypeScript SDK"]
+    SDK -->|"Tauri IPC (invoke)"| CMD["Tauri commands<br/>apps/desktop/src-tauri"]
+    CMD --> CORE["notium-core<br/>cross-domain transactions"]
+    CORE --> WS["notium-workspaces"]
+    CORE --> DOC["notium-documents"]
+    CORE --> LNK["notium-links"]
+    CORE --> ATT["notium-attachments"]
+    CORE --> EXP["notium-export"]
+    WS & DOC & LNK & ATT & EXP --> DB["notium-db<br/>connections and migrations"]
+    DB --> TURSO[("notium.db<br/>local Turso database")]
+    ATT --> FILES[("attachments/<br/>app data directory")]
+    EXP --> OUT[("Exported .md files<br/>chosen directory")]
+```
+
+IPC contracts are defined once, in Rust. [tauri-specta](https://github.com/specta-rs/tauri-specta)
+generates `packages/ipc/src/bindings.ts` from the registered commands and their types, so the
+frontend and backend cannot drift apart.
+
+### Crate responsibilities
+
+| Crate | Responsibility |
+| --- | --- |
+| `notium-db` | Opens the local Turso database, configures connections, applies versioned migrations, and compacts the file. |
+| `notium-workspaces` | Workspaces and nested folders, including trash visibility and permanent deletion. |
+| `notium-documents` | Notes and their immutable revisions, history queries, and line-based comparison. |
+| `notium-links` | Parses and resolves internal links, maintains the link index, preserves links on renames and moves, and rewrites links for export. |
+| `notium-attachments` | Stores attachment files safely, records their metadata, controls access, and recovers from interrupted copies. |
+| `notium-export` | Builds portable Markdown exports of a note or a workspace. |
+| `notium-core` | The application API. Coordinates operations that span several domains in a single transaction. |
+| `notium-desktop` | Tauri app wiring, commands, permissions, and the TypeScript binding exporter. |
+
+```mermaid
+flowchart LR
+    desktop[notium-desktop] --> core[notium-core]
+    core --> export[notium-export]
+    core --> links[notium-links]
+    core --> documents[notium-documents]
+    core --> attachments[notium-attachments]
+    core --> workspaces[notium-workspaces]
+    core --> db[notium-db]
+    export --> links
+    export --> attachments
+    export --> workspaces
+    links --> documents
+    links --> attachments
+    links --> workspaces
+    documents --> workspaces
+    attachments --> workspaces
+    workspaces --> db
+    documents --> db
+    links --> db
+    attachments --> db
+    export --> db
+```
+
+Domain crates may depend on lower-level crates, but never on `notium-core`.
+
+## Domain model
+
+```mermaid
+erDiagram
+    WORKSPACES ||--o{ FOLDERS : contains
+    FOLDERS |o--o{ FOLDERS : "is parent of"
+    WORKSPACES ||--o{ DOCUMENTS : owns
+    FOLDERS |o--o{ DOCUMENTS : holds
+    DOCUMENTS ||--|{ DOCUMENT_REVISIONS : "has history"
+    DOCUMENTS ||--o{ DOCUMENT_LINKS : "is source of"
+    DOCUMENTS |o--o{ DOCUMENT_LINKS : "is target of"
+    WORKSPACES ||--o{ ATTACHMENTS : stores
+
+    WORKSPACES {
+        text id PK
+        text name
+        text deleted_at
+    }
+    FOLDERS {
+        text id PK
+        text workspace_id FK
+        text parent_id FK
+        text name
+        text deleted_at
+    }
+    DOCUMENTS {
+        text id PK
+        text workspace_id FK
+        text folder_id FK
+        int current_revision
+        text deleted_at
+    }
+    DOCUMENT_REVISIONS {
+        text document_id PK
+        int revision PK
+        text title
+        text markdown
+        text saved_at
+    }
+    DOCUMENT_LINKS {
+        text source_id PK
+        int position PK
+        text workspace_id FK
+        text destination
+        int is_wikilink
+        text target_id FK
+        int ambiguous
+    }
+    ATTACHMENTS {
+        text id PK
+        text workspace_id FK
+        text file_name
+        int size_bytes
+        text created_at
+        text deleted_at
+    }
+```
+
+- A **workspace** is an independent library. Folders, notes, links, and attachments never cross
+  workspace boundaries.
+- A **note** (`documents`) stores only its location, its current revision number, and its deletion
+  state. Its title and Markdown live in **revisions**.
+- The **link index** (`document_links`) is derived data: it can always be rebuilt from the current
+  Markdown of the active notes.
+
+## Business logic
+
+### Workspaces and folders
+
+- Workspace and folder names are trimmed and must not be empty.
+- Folders nest without limit. A folder cannot be moved inside itself or one of its descendants.
+- New folders and moved folders need an active parent (or the workspace root of an active
+  workspace).
+
+**Trash visibility.** Deleting a workspace or a folder only marks that item. Its descendants keep
+their own state but become hidden, because an item is visible only when it and all of its
+ancestors are active. Restoring the item makes them visible again, exactly as they were. The trash
+lists only the items that were deleted explicitly.
+
+### Notes and revisions
+
+```mermaid
+stateDiagram-v2
+    [*] --> Active: create or import
+    Active --> Active: save (appends a revision)
+    Active --> Trashed: delete
+    Trashed --> Active: restore
+    Active --> Hidden: a parent folder or the workspace is trashed
+    Hidden --> Active: the parent is restored
+    Trashed --> [*]: permanently delete
+    Hidden --> [*]: parent folder or workspace permanently deleted
+```
+
+- Creating a note records **revision 1** with its title and Markdown. Titles are trimmed and must
+  not be empty. The Markdown is stored exactly as written.
+- Every save sends the full title and Markdown together with the **expected revision**, the
+  revision the editor loaded. If the note changed in the meantime, the save fails with a
+  `revisionConflict` error that includes the current revision, so no edit is overwritten silently.
+- Saving content identical to the current revision does not create a new revision.
+- Each save runs in one database transaction that validates the revision, appends the snapshot,
+  advances the note's revision pointer, and updates the link index.
+- Notes can be moved between folders. Moving and restoring require an active destination.
+
+### Save grouping
+
+Editors can submit drafts to a **save queue** instead of saving on every keystroke. Each editor
+session is identified by its workspace, note, and a session ID chosen by the caller.
+
+```mermaid
+sequenceDiagram
+    participant Editor
+    participant Queue as Save queue
+    participant Core as notium-core
+    participant DB as Turso
+    Editor->>Queue: submit(draft A, window 1500 ms)
+    Note over Queue: draft A waits
+    Editor->>Queue: submit(draft B, window 1500 ms)
+    Queue-->>Editor: draft A: superseded
+    Note over Queue: the timer restarts for draft B
+    Queue->>Core: save(expected revision, title, Markdown)
+    Core->>DB: one transaction: check revision, append revision, update links
+    DB-->>Core: committed
+    Core-->>Queue: saved note
+    Queue-->>Editor: draft B: saved(note)
+```
+
+- The caller chooses the grouping window for each draft. A window of `0` saves immediately.
+- A newer draft in the same session replaces the pending one, which resolves as `superseded`.
+- `flush` saves the pending draft immediately, for example when the editor closes or the user
+  switches notes.
+
+### History, comparison, and restoration
+
+- The history lists a note's revisions from newest to oldest, with their title and timestamp.
+- Any revision can be read as an exact snapshot.
+- Two revisions can be compared line by line. Each line is reported as unchanged, removed, or
+  added, with its original line ending.
+- **Restoring** a revision appends a new revision with the old title and Markdown. Newer revisions
+  stay in the history, and the restore uses the same revision check as a save.
+
+### Internal links, backlinks, and the graph
+
+Notium understands several link syntaxes. Links with another scheme, such as `https:`, are
+ignored.
+
+| Syntax | Example | Resolves to |
+| --- | --- | --- |
+| Wikilink by title | `[[Meeting notes]]` | The active note with that exact title. |
+| Wikilink with heading or alias | `[[Plan#Goals\|the plan]]` | The note titled `Plan`. The fragment and label are kept. |
+| Wikilink by path | `[[Projects/Plan]]`, `[[/Projects/Plan]]` | The note at that path from the workspace root. |
+| Relative wikilink | `[[../Plan]]` | The note at that path from the linking note's folder. |
+| Markdown link | `[Plan](../Projects/Plan.md)` | The note at that path from the linking note's folder. A leading `/` starts at the workspace root. |
+| Stable reference | `[Plan](notium:document/<id>)` | The note with that ID, wherever it is. |
+
+Each link resolves to one of three states:
+
+- **Resolved:** it matches exactly one active note.
+- **Unresolved:** it matches no active note.
+- **Ambiguous:** it matches more than one active note, for example two notes with the same title.
+
+From the index, Notium provides each note's **outgoing links** (including unresolved ones), its
+**backlinks** (resolved links pointing to it), and the **workspace graph**: every active note as a
+node, and one directed edge per pair of notes connected by at least one resolved link.
+
+**Links survive renames and moves.** When a note is renamed, or a note or folder is moved or
+renamed, Notium finds every link that resolved to an affected note before the change and would
+stop resolving after it. It rewrites those links in the other notes, as new revisions, to the new
+title or path. When no unambiguous path exists, it uses a stable `notium:document/<id>` reference.
+
+```mermaid
+flowchart LR
+    A["Rename 'Plan' to 'Roadmap'"] --> B["Find links that resolved to 'Plan'"]
+    B --> C{"Still resolves<br/>after the rename?"}
+    C -->|yes| D["Leave the link unchanged"]
+    C -->|no| E["Rewrite it to the new title or path<br/>(or notium:document/id)"]
+    E --> F["Append a revision to the linking note"]
+    D & F --> G["Rebuild the link index"]
+```
+
+### Attachments
+
+Attachments are files that notes reference by ID with `notium:attachment/<id>`, for example
+`![Diagram](notium:attachment/7c9e...)`.
+
+```mermaid
+flowchart TD
+    A["attach_file(source path)"] --> B["Copy bytes into a staging file<br/>and sync it to disk"]
+    B -->|copy fails| X["Staging file removed<br/>nothing visible"]
+    B --> C["Transaction: check workspace<br/>and insert metadata"]
+    C --> D["Move the file to attachments/&lt;id&gt;"]
+    D --> E{"Commit succeeds?"}
+    E -->|no| Y["Remove the moved file<br/>nothing visible"]
+    E -->|yes| F["Attachment visible by ID"]
+```
+
+- An attachment becomes visible only once its bytes are complete and its metadata is committed.
+- At startup, Notium removes leftover staging files and any stored file that has no metadata.
+- Attachments can be deleted to the trash and restored. Deleting never removes the file.
+- An active attachment can always be opened. A deleted attachment can still be opened while a
+  revision of a note in its workspace references it, so old versions of notes keep working.
+
+### Markdown import
+
+A `.md` file can be **imported** into a chosen folder as an editable note with an initial
+revision. The note is titled after the file name without its extension, and a leading byte order
+mark is removed. Only UTF-8 files with a `.md` extension are accepted. A `.md` file can also be
+attached as a regular file instead.
+
+### Markdown export
+
+A single note or an entire workspace can be exported. Notium creates a new directory inside the
+directory you choose, named after the note or workspace (`Research`, then `Research 2`, and so on).
+
+```text
+Research/
+├── Index.md
+├── Meeting notes.md
+├── Projects/
+│   ├── Plan.md
+│   └── Alpha/
+│       └── Spec.md
+├── Empty folder/
+└── attachments/
+    ├── diagram.png
+    └── report.pdf
+```
+
+- A workspace export mirrors the active folder tree, including empty folders.
+- Links between exported notes become relative Markdown paths, such as `../Index.md#goals`.
+  Wikilinks become Markdown links that keep their label, so `[[Plan|the plan]]` becomes
+  `[the plan](Projects/Plan.md)`.
+- Referenced attachments are copied into `attachments/`, and their references become relative
+  paths. Deleted attachments that a note still references are included.
+- Links that only work inside Notium (`notium:` references that cannot point to an exported file)
+  become plain text with their label. Other links, such as `[[Other note]]`, are kept as written.
+- File and folder names are made valid on Windows, macOS, and Linux and unique per directory
+  without regard to case.
+- The export is written to a staging directory and moved into place only when it is complete, so
+  a failed export leaves nothing behind and existing files are never replaced.
+
+### Trash, permanent deletion, and compaction
+
+```mermaid
+flowchart LR
+    Active -->|delete| Trash
+    Trash -->|restore| Active
+    Trash -->|permanently delete| Gone["Permanently deleted"]
+    Gone -.->|compact_database| Smaller["Smaller database file"]
+```
+
+Only items already in the trash can be permanently deleted. Active items are rejected.
+
+| Item | Permanent deletion removes |
+| --- | --- |
+| Note | The note and all of its revisions. Links to it from other notes become unresolved, and their Markdown is not changed. |
+| Folder | The folder, its subfolders, and all of their notes. |
+| Workspace | Every folder, note, revision, link, and attachment in the workspace, including attachment files. |
+| Attachment | Its metadata and its file. It is refused while a revision of a remaining note references it. |
+
+Each permanent deletion runs in a single transaction, and attachment files are removed only after
+it commits. Deleted rows leave free space that the database reuses, but the file only shrinks
+after **compaction** (`compact_database`), which runs `VACUUM`. Compaction rewrites the whole file,
+so it is meant to run on demand, such as after emptying the trash.
+
+## IPC API
+
+All commands are available as typed functions in `@notium/ipc` (for example
+`commands.createDocument(...)`). Failures are returned as tagged errors shaped like
+`{ code: "revisionConflict", detail: 4 }`.
+
+| Area | Commands |
+| --- | --- |
+| Workspaces | `create_workspace`, `list_workspaces`, `rename_workspace`, `delete_workspace`, `restore_workspace` |
+| Folders | `create_folder`, `list_folders`, `rename_folder`, `move_folder`, `delete_folder`, `restore_folder` |
+| Notes | `create_document`, `list_documents`, `get_document`, `save_document`, `move_document`, `delete_document`, `restore_document` |
+| Save queue | `submit_document_save`, `flush_document_save` |
+| History | `list_document_revisions`, `get_document_revision`, `compare_document_revisions`, `restore_document_revision` |
+| Links | `get_document_links`, `get_workspace_graph` |
+| Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
+| Import and export | `import_markdown`, `export_document`, `export_workspace` |
+| Trash and maintenance | `permanently_delete_document`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |
+
+Each group is granted to the main window through its own Tauri permission in
+`apps/desktop/src-tauri/permissions`.
+
+## Local data
+
+Notium keeps its data in the operating system's application data directory for
+`com.sebastianurdaneguibisalaya.notium`:
+
+| Path | Contents |
+| --- | --- |
+| `notium.db` | The Turso database (and its write-ahead log) with all workspaces, folders, notes, revisions, link index entries, and attachment metadata. |
+| `attachments/<id>` | The bytes of each attachment, named by attachment ID. |
+| `attachments/.staging/` | Temporary files for copies in progress, cleaned at startup. |
+
+The schema is upgraded with numbered SQL migrations in `crates/db/migrations`. Each migration runs
+in its own transaction together with any data backfill it needs, and a database created by a newer
+version of Notium is refused instead of being opened.
+
+## Technology stack
+
+| Layer | Technology |
+| --- | --- |
+| Desktop shell | [Tauri 2](https://tauri.app) with the updater plugin |
+| Backend language | [Rust](https://www.rust-lang.org) (edition 2024) on [Tokio](https://tokio.rs) |
+| Database | [Turso](https://turso.tech) 0.8, a SQLite-compatible engine, used as a local file |
+| IPC contracts | [tauri-specta](https://github.com/specta-rs/tauri-specta) and [Specta](https://specta.dev) for generated TypeScript bindings |
+| Markdown parsing | [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark) with wikilink support |
+| Revision comparison | [similar](https://github.com/mitsuhiko/similar) |
+| Files and paths | `tempfile`, `sanitize-filename`, `percent-encoding`, `uuid` |
+| Frontend | [React 19](https://react.dev), [Vite 8](https://vite.dev), [Tailwind CSS 4](https://tailwindcss.com), [TypeScript 7](https://www.typescriptlang.org) |
+| Landing page | [Next.js 16](https://nextjs.org) |
+| Tooling | [Bun](https://bun.sh) workspaces and catalog, [oxlint](https://oxc.rs), oxfmt, `cargo fmt`, Make |
+| Releases | GitHub Actions with [tauri-action](https://github.com/tauri-apps/tauri-action) and signed updater artifacts |
+
+## Repository layout
+
+```text
+notium/
+├── apps/
+│   ├── desktop/            # Tauri desktop app
+│   │   ├── src/            # React frontend
+│   │   └── src-tauri/      # Tauri commands, permissions, capabilities, binding exporter
+│   └── www/                # Next.js landing page
+├── crates/
+│   ├── attachments/        # notium-attachments
+│   ├── core/               # notium-core and its integration tests
+│   ├── db/                 # notium-db and SQL migrations
+│   ├── documents/          # notium-documents
+│   ├── export/             # notium-export
+│   ├── links/              # notium-links
+│   └── workspaces/         # notium-workspaces
+├── packages/
+│   └── ipc/                # @notium/ipc, generated TypeScript bindings
+├── Cargo.toml              # Rust workspace and pinned crate versions
+├── package.json            # Bun workspaces, catalog, and scripts
+└── Makefile                # Development commands
+```
+
+## Getting started
+
+You need [Bun](https://bun.sh) 1.4, [Rust](https://rustup.rs) 1.100 or newer, and the
+[Tauri prerequisites](https://tauri.app/start/prerequisites/) for your operating system.
+
+```sh
+git clone https://github.com/SebastianUrdaneguiBisalaya/notium.git
+cd notium
+make install    # bun install --frozen-lockfile
+make desktop    # start the desktop app in development mode
+make test       # run the Rust test suite
+make help       # list every development command
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development workflow.
+
+## Releases
+
+Pushing a `v*` tag that matches the version in `apps/desktop/src-tauri/tauri.conf.json` starts
+the release workflow. It creates a draft GitHub release and builds signed updater artifacts for
+macOS (Apple Silicon and Intel) and Windows (x64). Release builds include the Tauri updater,
+which verifies every update against the release signing key before installing it.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for the setup, commands, and
+the step-by-step workflow, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Security
+
+Please do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md) for how to
+report them privately and for Notium's security model.
+
+## License
+
+Notium is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use,
+modify, and share it for noncommercial purposes.
