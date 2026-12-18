@@ -80,6 +80,8 @@ export const en = {
   "format.link": "Link",
   "format.linkAddress": "Link address",
   "format.clear": "Clear formatting",
+  "backlinks.title": "Backlinks",
+  "backlinks.empty": "No notes link here yet.",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.toggleSidebar": "Show or hide sidebar",
   "shortcuts.openSearch": "Open search",
