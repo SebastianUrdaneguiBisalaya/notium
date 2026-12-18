@@ -47,6 +47,7 @@
       "@usehotkeys/core": "0.1.0",
       "@usehotkeys/react": "0.1.1",
       "@vitejs/plugin-react": "6.3.1",
+      "@xyflow/react": "13.1.0",
       "class-variance-authority": "0.7.1",
       "cn": "0.5.2",
       "katex": "0.16.25",

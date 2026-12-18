@@ -1,11 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { FileTextIcon, FrameIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import type { ComponentProps, FormEvent } from "react";
 import { useTranslation } from "@notium/i18n/react";
-import type { DocumentSummary_Serialize } from "@notium/ipc";
 import {
+  deleteCanvasOptions,
   deleteDocumentOptions,
+  renameCanvasOptions,
   renameDocumentOptions,
   useMutation,
   useQueryClient,
@@ -37,11 +38,20 @@ import {
 import { Input } from "@notium/ui/components/input";
 import { SidebarMenuButton, SidebarMenuItem } from "@notium/ui/components/sidebar";
 import { libraryTransport } from "../../../lib/transport";
+import { tabPath, tabRoute } from "../../tabs/route";
 import { useTabs } from "../../tabs/store";
 import { useCloseTab } from "../../tabs/use-close-tab";
 
+/** A note or a canvas listed in the sidebar. */
+export interface LibraryItem {
+  kind?: "canvas";
+  id: string;
+  workspaceId: string;
+  title: string;
+}
+
 interface DocumentDialogProps {
-  document: DocumentSummary_Serialize;
+  document: LibraryItem;
   onClose(): void;
 }
 
@@ -49,26 +59,33 @@ function RenameDocumentDialog({ document, onClose }: DocumentDialogProps) {
   const t = useTranslation();
   const client = useQueryClient();
   const [title, setTitle] = useState(document.title);
-  const rename = useMutation(renameDocumentOptions(libraryTransport, client));
+  const renameNote = useMutation(renameDocumentOptions(libraryTransport, client));
+  const renameCanvas = useMutation(renameCanvasOptions(libraryTransport, client));
+  const isCanvas = document.kind === "canvas";
+  const rename = isCanvas ? renameCanvas : renameNote;
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!title.trim() || rename.isPending) return;
-    rename.mutate(
-      { workspaceId: document.workspaceId, documentId: document.id, title },
-      { onSuccess: onClose },
-    );
+    const { workspaceId, id } = document;
+    if (isCanvas) {
+      renameCanvas.mutate({ workspaceId, canvasId: id, title }, { onSuccess: onClose });
+    } else {
+      renameNote.mutate({ workspaceId, documentId: id, title }, { onSuccess: onClose });
+    }
   }
 
   return (
     <Dialog open onOpenChange={(open) => !open && !rename.isPending && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("library.renameDocument")}</DialogTitle>
+          <DialogTitle>
+            {t(isCanvas ? "canvas.rename" : "library.renameDocument")}
+          </DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <Input
-            aria-label={t("library.documentName")}
+            aria-label={t(isCanvas ? "canvas.name" : "library.documentName")}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             disabled={rename.isPending}
@@ -96,27 +113,34 @@ function DeleteDocumentDialog({ document, onClose }: DocumentDialogProps) {
   const t = useTranslation();
   const client = useQueryClient();
   const closeTab = useCloseTab();
-  const remove = useMutation(deleteDocumentOptions(libraryTransport, client));
+  const removeNote = useMutation(deleteDocumentOptions(libraryTransport, client));
+  const removeCanvas = useMutation(deleteCanvasOptions(libraryTransport, client));
+  const isCanvas = document.kind === "canvas";
+  const remove = isCanvas ? removeCanvas : removeNote;
 
   function confirm(): void {
-    remove.mutate(
-      { workspaceId: document.workspaceId, documentId: document.id },
-      {
-        onSuccess: () => {
-          closeTab(document.id);
-          onClose();
-        },
+    const { workspaceId, id } = document;
+    const done = {
+      onSuccess: () => {
+        closeTab(id);
+        onClose();
       },
-    );
+    };
+    if (isCanvas) removeCanvas.mutate({ workspaceId, canvasId: id }, done);
+    else removeNote.mutate({ workspaceId, documentId: id }, done);
   }
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && !remove.isPending && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("library.deleteDocument")}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {t(isCanvas ? "canvas.delete" : "library.deleteDocument")}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {t("library.deleteDocumentDescription").replace("{title}", document.title)}
+            {t(
+              isCanvas ? "canvas.deleteDescription" : "library.deleteDocumentDescription",
+            ).replace("{title}", document.title)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -136,13 +160,13 @@ function DeleteDocumentDialog({ document, onClose }: DocumentDialogProps) {
   );
 }
 
-/** A sidebar document that opens in a tab and offers its actions on right click. */
+/** A sidebar note or canvas that opens in a tab and offers its actions on right click. */
 export function DocumentMenuItem({
   document,
   itemProps,
   indent,
 }: {
-  document: DocumentSummary_Serialize;
+  document: LibraryItem;
   /** The tree behavior of the row: focus, keyboard and dragging. */
   itemProps: ComponentProps<"a">;
   indent: number;
@@ -152,38 +176,35 @@ export function DocumentMenuItem({
   const openDocument = useTabs((state) => state.openDocument);
   const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
   const close = () => setDialog(null);
+  const tab = {
+    kind: document.kind,
+    documentId: document.id,
+    workspaceId: document.workspaceId,
+  };
+  const Icon = document.kind === "canvas" ? FrameIcon : FileTextIcon;
 
   return (
     <SidebarMenuItem>
       <ContextMenu>
         <ContextMenuTrigger>
           <SidebarMenuButton
-            render={
-              <Link
-                {...itemProps}
-                to="/documents/$documentId"
-                params={{ documentId: document.id }}
-              />
-            }
+            render={<Link {...itemProps} {...tabRoute(tab)} />}
             style={{ paddingLeft: indent }}
             onKeyDown={(event) => {
               if (event.key === "F2") setDialog("rename");
               if (event.key === "Delete") setDialog("delete");
             }}
-            isActive={pathname === `/documents/${document.id}`}
+            isActive={pathname === tabPath(tab)}
             onClick={(event) => {
               // A secondary click (including Control-click on macOS) only opens the menu.
               if (event.button !== 0 || event.ctrlKey) {
                 event.preventDefault();
                 return;
               }
-              openDocument({
-                documentId: document.id,
-                workspaceId: document.workspaceId,
-              });
+              openDocument(tab);
             }}
           >
-            <FileTextIcon />
+            <Icon />
             <span>{document.title}</span>
           </SidebarMenuButton>
         </ContextMenuTrigger>

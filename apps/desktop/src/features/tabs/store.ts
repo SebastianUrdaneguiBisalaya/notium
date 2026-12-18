@@ -1,6 +1,9 @@
 import { create } from "zustand";
 
 export interface DocumentRef {
+  /** Set when the tab holds a canvas instead of a note. */
+  kind?: "canvas";
+  /** The ID of the note or canvas. */
   documentId: string;
   workspaceId: string;
 }
