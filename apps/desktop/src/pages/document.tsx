@@ -1,63 +1,23 @@
 import { Navigate, useParams } from "@tanstack/react-router";
-import { HistoryIcon, PanelRightIcon } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "@notium/i18n/react";
 import { documentQueryOptions, useQuery } from "@notium/query";
-import { Button } from "@notium/ui/components/button";
-import { Toggle } from "@notium/ui/components/toggle";
-import { BacklinksPanel } from "../features/backlinks/components/backlinks-panel";
+import { ItemFrame } from "../components/item-frame";
 import { NoteEditor } from "../features/editor/components/note-editor";
-import { HistorySheet } from "../features/history/components/history-sheet";
 import { useTabs } from "../features/tabs/store";
 import type { DocumentRef } from "../features/tabs/store";
 import { libraryTransport } from "../lib/transport";
-import { useLibraryUi } from "../stores/library-ui";
 
-function OpenDocument({ workspaceId, documentId }: DocumentRef) {
-  const t = useTranslation();
-  const open = useLibraryUi((state) => state.backlinksOpen);
-  const setOpen = useLibraryUi((state) => state.setBacklinksOpen);
-  const [history, setHistory] = useState(false);
+function OpenDocument(item: DocumentRef) {
   const document = useQuery(
-    documentQueryOptions(libraryTransport, workspaceId, documentId),
+    documentQueryOptions(libraryTransport, item.workspaceId, item.documentId),
   );
   if (!document.data) return null;
 
   return (
-    <div className="relative flex flex-1">
+    <ItemFrame item={item}>
       <div className="flex min-w-0 flex-1 flex-col">
-        <NoteEditor key={documentId} document={document.data} />
+        <NoteEditor key={item.documentId} document={document.data} />
       </div>
-      {open && <BacklinksPanel workspaceId={workspaceId} documentId={documentId} />}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="absolute top-2 right-11"
-        aria-label={t("history.title")}
-        title={t("history.title")}
-        onClick={() => setHistory(true)}
-      >
-        <HistoryIcon />
-      </Button>
-      {history && (
-        <HistorySheet
-          workspaceId={workspaceId}
-          documentId={documentId}
-          onClose={() => setHistory(false)}
-        />
-      )}
-      <Toggle
-        size="sm"
-        className="absolute top-2 right-2"
-        aria-label={t("backlinks.title")}
-        title={t("backlinks.title")}
-        pressed={open}
-        onPressedChange={setOpen}
-      >
-        <PanelRightIcon />
-      </Toggle>
-    </div>
+    </ItemFrame>
   );
 }
 

@@ -12,6 +12,8 @@ import type {
   CanvasContent_Deserialize,
   CanvasSummary_Serialize,
   CardConversion_Serialize,
+  CanvasRevisionSummary,
+  CanvasRevision_Serialize,
   Canvas_Serialize,
   Viewport,
   DocumentSummary_Serialize,
@@ -38,6 +40,27 @@ export interface LibraryTransport {
     content: CanvasContent_Deserialize,
     title: string,
   ): Promise<CardConversion_Serialize>;
+  listCanvasRevisions(
+    workspaceId: string,
+    canvasId: string,
+  ): Promise<CanvasRevisionSummary[]>;
+  getCanvasRevision(
+    workspaceId: string,
+    canvasId: string,
+    revision: number,
+  ): Promise<CanvasRevision_Serialize>;
+  restoreCanvasRevision(
+    workspaceId: string,
+    canvasId: string,
+    revision: number,
+  ): Promise<Canvas_Serialize>;
+  getCanvasLinks(workspaceId: string, canvasId: string): Promise<ItemLinks_Serialize>;
+  /** The canvases that show a note or canvas as a card. */
+  listReferencingCanvases(
+    workspaceId: string,
+    targetId: string,
+    kind: "note" | "canvas",
+  ): Promise<CanvasSummary_Serialize[]>;
   listCanvases(workspaceId: string): Promise<CanvasSummary_Serialize[]>;
   getCanvas(workspaceId: string, canvasId: string): Promise<Canvas_Serialize>;
   createCanvas(
@@ -183,14 +206,30 @@ export const documentQueryOptions = (
 
 const linksKey = ["links"] as const;
 
-export const documentLinksQueryOptions = (
+/** The links of a note or canvas. */
+export const itemLinksQueryOptions = (
   transport: LibraryTransport,
   workspaceId: string,
-  documentId: string,
+  itemId: string,
+  kind: "note" | "canvas",
 ) =>
   queryOptions({
-    queryKey: [...linksKey, documentId],
-    queryFn: () => transport.getDocumentLinks(workspaceId, documentId),
+    queryKey: [...linksKey, itemId],
+    queryFn: () =>
+      kind === "canvas"
+        ? transport.getCanvasLinks(workspaceId, itemId)
+        : transport.getDocumentLinks(workspaceId, itemId),
+  });
+
+export const referencingCanvasesQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  targetId: string,
+  kind: "note" | "canvas",
+) =>
+  queryOptions({
+    queryKey: [...linksKey, "canvases", targetId],
+    queryFn: () => transport.listReferencingCanvases(workspaceId, targetId, kind),
   });
 
 /** Any change to a note can add, remove, or resolve links elsewhere. */
@@ -744,5 +783,66 @@ export const convertCardOptions = (transport: LibraryTransport, client: QueryCli
     onSuccess: async (_, { workspaceId }) => {
       refreshLinks(client);
       await client.invalidateQueries({ queryKey: documentsKey(workspaceId) });
+    },
+  });
+
+export const canvasRevisionsQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  canvasId: string,
+) =>
+  queryOptions({
+    queryKey: ["revisions", canvasId],
+    queryFn: () => transport.listCanvasRevisions(workspaceId, canvasId),
+    gcTime: 0,
+  });
+
+export const canvasRevisionQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  canvasId: string,
+  revision: number,
+) =>
+  queryOptions({
+    queryKey: ["revisions", canvasId, revision],
+    queryFn: () => transport.getCanvasRevision(workspaceId, canvasId, revision),
+    gcTime: 0,
+  });
+
+export const restoreCanvasRevisionOptions = (
+  transport: LibraryTransport,
+  client: QueryClient,
+) =>
+  mutationOptions({
+    mutationKey: ["canvases", "restoreRevision"],
+    mutationFn: async ({
+      workspaceId,
+      canvasId,
+      revision,
+    }: {
+      workspaceId: string;
+      canvasId: string;
+      revision: number;
+    }) => {
+      const { summary } = await transport.restoreCanvasRevision(
+        workspaceId,
+        canvasId,
+        revision,
+      );
+      // The old title may belong to another canvas by now.
+      const canvases = await client.ensureQueryData(
+        canvasesQueryOptions(transport, workspaceId),
+      );
+      const free = unusedTitle(canvases, summary.title, canvasId);
+      if (free !== summary.title) {
+        await transport.renameCanvas(workspaceId, canvasId, free);
+      }
+    },
+    onSettled: async (_data, _error, { workspaceId, canvasId }) => {
+      refreshLinks(client);
+      await client.invalidateQueries({ queryKey: canvasesKey(workspaceId) });
+      // Reopens the board on the restored content.
+      await client.resetQueries({ queryKey: canvasKey(canvasId) });
+      await reloadRewritten(transport, client);
     },
   });

@@ -4,6 +4,7 @@ import type { Attachment_Serialize, DocumentSummary_Serialize } from "@notium/ip
 import {
   attachContentOptions,
   attachFileOptions,
+  canvasesQueryOptions,
   documentsKey,
   documentsQueryOptions,
   useMutation,
@@ -12,6 +13,7 @@ import {
 import { libraryTransport } from "../../lib/transport";
 import { useLibraryUi } from "../../stores/library-ui";
 import { useCreateDocument } from "../library/use-create-document";
+import { tabRoute } from "../tabs/route";
 import { useTabs } from "../tabs/store";
 import { attachmentPrefix } from "./components/attachment-image";
 
@@ -60,19 +62,24 @@ export function useNoteHost(workspaceId: string) {
     },
     /** Opens the linked note, creating it first if it does not exist yet. */
     openNote(title: string): void {
-      void client
-        .ensureQueryData(documentsQueryOptions(libraryTransport, workspaceId))
-        .then((documents) => {
-          const found = documents.find(
-            (document) => document.title.toLowerCase() === title.toLowerCase(),
-          );
-          if (!found) return createDocument(workspaceId, title);
-          openDocument({ documentId: found.id, workspaceId });
-          return navigate({
-            to: "/documents/$documentId",
-            params: { documentId: found.id },
-          });
-        });
+      const wanted = title.toLowerCase();
+      const matches = (item: { title: string }) => item.title.toLowerCase() === wanted;
+      void Promise.all([
+        client.ensureQueryData(documentsQueryOptions(libraryTransport, workspaceId)),
+        client.ensureQueryData(canvasesQueryOptions(libraryTransport, workspaceId)),
+      ]).then(([documents, canvases]) => {
+        const note = documents.find(matches);
+        const canvas = note ? undefined : canvases.find(matches);
+        const found = note ?? canvas;
+        if (!found) return createDocument(workspaceId, title);
+        const tab = {
+          kind: canvas ? ("canvas" as const) : undefined,
+          documentId: found.id,
+          workspaceId,
+        };
+        openDocument(tab);
+        return navigate(tabRoute(tab));
+      });
     },
     attachFile(editor: Editor): void {
       attach(workspaceId, {

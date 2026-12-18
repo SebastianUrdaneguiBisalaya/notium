@@ -1,19 +1,23 @@
 import { Navigate, useParams } from "@tanstack/react-router";
 import { canvasQueryOptions, useQuery } from "@notium/query";
+import { ItemFrame } from "../components/item-frame";
 import { CanvasView } from "../features/canvas/components/canvas-view";
 import { useTabs } from "../features/tabs/store";
 import type { DocumentRef } from "../features/tabs/store";
 import { libraryTransport } from "../lib/transport";
 
-function OpenCanvas({ workspaceId, documentId }: DocumentRef) {
+function OpenCanvas(item: DocumentRef) {
+  const { workspaceId, documentId } = item;
   const canvas = useQuery(canvasQueryOptions(libraryTransport, workspaceId, documentId));
   if (!canvas.data) return null;
   return (
-    <div className="relative min-h-0 flex-1">
-      <div className="absolute inset-0">
-        <CanvasView key={documentId} canvas={canvas.data} />
+    <ItemFrame item={item}>
+      <div className="relative min-w-0 flex-1">
+        <div className="absolute inset-0">
+          <CanvasView key={documentId} canvas={canvas.data} />
+        </div>
       </div>
-    </div>
+    </ItemFrame>
   );
 }
 
