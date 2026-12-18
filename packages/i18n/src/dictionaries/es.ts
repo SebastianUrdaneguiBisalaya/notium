@@ -91,6 +91,10 @@ export const es = {
   "trash.purge": "Eliminar para siempre",
   "trash.purgeDescription":
     "“{title}” y su historial se eliminarán. Esta acción no se puede deshacer.",
+  "history.title": "Historial de versiones",
+  "history.description": "Elige una versión para ver qué cambió desde entonces.",
+  "history.current": "actual",
+  "history.restore": "Restaurar esta versión",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",

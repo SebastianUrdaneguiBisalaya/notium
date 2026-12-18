@@ -88,6 +88,10 @@ export const en = {
   "trash.purge": "Delete forever",
   "trash.purgeDescription":
     "“{title}” and its history will be deleted. This cannot be undone.",
+  "history.title": "Version history",
+  "history.description": "Pick a version to see what changed since then.",
+  "history.current": "current",
+  "history.restore": "Restore this version",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.toggleSidebar": "Show or hide sidebar",
   "shortcuts.openSearch": "Open search",
