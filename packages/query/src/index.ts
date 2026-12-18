@@ -20,6 +20,7 @@ export type { LibraryTransport } from "./library";
 export {
   QueryClientProvider,
   useQuery,
+  useQueries,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";

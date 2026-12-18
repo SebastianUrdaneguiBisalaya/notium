@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { formatHotkey } from "@usehotkeys/core";
 import {
   CircleHelpIcon,
@@ -11,14 +11,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { Workspace_Serialize } from "@notium/ipc";
-import {
-  createDocumentOptions,
-  documentsQueryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  workspacesQueryOptions,
-} from "@notium/query";
+import { documentsQueryOptions, useQuery, workspacesQueryOptions } from "@notium/query";
 import { Button } from "@notium/ui/components/button";
 import {
   Command,
@@ -49,6 +42,7 @@ import { useLibraryUi } from "../../../stores/library-ui";
 import { SettingsDialog } from "../../preferences/components/settings-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
 import { useTabs } from "../../tabs/store";
+import { useCreateDocument } from "../use-create-document";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
 
@@ -89,28 +83,11 @@ function IconAction({ label, icon, onClick, disabled }: IconActionProps) {
 
 function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const t = useTranslation();
-  const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const client = useQueryClient();
   const documents = useQuery(documentsQueryOptions(libraryTransport, workspace.id));
-  const create = useMutation(createDocumentOptions(libraryTransport, client));
+  const create = useCreateDocument();
   const [editing, setEditing] = useState(false);
   const openDocument = useTabs((state) => state.openDocument);
-
-  function createDocument(): void {
-    create.mutate(
-      { workspaceId: workspace.id, title: t("library.untitledDocument") },
-      {
-        onSuccess: (document) => {
-          openDocument({ documentId: document.summary.id, workspaceId: workspace.id });
-          void navigate({
-            to: "/documents/$documentId",
-            params: { documentId: document.summary.id },
-          });
-        },
-      },
-    );
-  }
 
   return (
     <SidebarGroup className="px-0">
@@ -126,7 +103,7 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
         <IconAction
           label={t("library.createDocument")}
           icon="plus"
-          onClick={createDocument}
+          onClick={() => create.createDocument(workspace.id)}
           disabled={create.isPending}
         />
       </div>
