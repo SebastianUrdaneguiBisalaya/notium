@@ -11,6 +11,7 @@ import type {
   ExportRequest,
   ImportRequest,
   LibraryTransport,
+  TrashEntry,
   OnboardingTransport,
   PreferencesTransport,
 } from "@notium/query";
@@ -136,6 +137,25 @@ async function exportItems(
     : commands.exportDocument(workspaceId, request.id, directory);
 }
 
+async function listTrash(workspaceId: string): Promise<TrashEntry[]> {
+  const [folders, notes, canvases, attachments] = await Promise.all([
+    commands.listFolders(workspaceId, "trash"),
+    commands.listDocuments(workspaceId, "trash"),
+    commands.listCanvases(workspaceId, "trash"),
+    commands.listAttachments(workspaceId, "trash"),
+  ]);
+  return [
+    ...folders.map(({ id, name }) => ({ kind: "folder" as const, id, title: name })),
+    ...notes.map(({ id, title }) => ({ kind: "note" as const, id, title })),
+    ...canvases.map(({ id, title }) => ({ kind: "canvas" as const, id, title })),
+    ...attachments.map(({ id, fileName }) => ({
+      kind: "attachment" as const,
+      id,
+      title: fileName,
+    })),
+  ];
+}
+
 export const libraryTransport: LibraryTransport = {
   importItems,
   exportItems,
@@ -224,11 +244,30 @@ export const libraryTransport: LibraryTransport = {
   getDocumentLinks: (workspaceId, documentId) =>
     commands.getDocumentLinks(workspaceId, documentId),
   search: (workspaceId, query) => commands.searchWorkspace(workspaceId, query, null),
-  listTrash: (workspaceId) => commands.listDocuments(workspaceId, "trash"),
-  restoreDocument: (workspaceId, documentId) =>
-    commands.restoreDocument(workspaceId, documentId),
-  purgeDocument: (workspaceId, documentId) =>
-    commands.permanentlyDeleteDocument(workspaceId, documentId),
+  listTrash,
+  listTrashedWorkspaces: () => commands.listWorkspaces("trash"),
+  restoreItem: (kind, workspaceId, id) => {
+    if (kind === "workspace") return commands.restoreWorkspace(workspaceId);
+    const restore = {
+      folder: commands.restoreFolder,
+      note: commands.restoreDocument,
+      canvas: commands.restoreCanvas,
+      attachment: commands.restoreAttachment,
+    }[kind];
+    return restore(workspaceId, id);
+  },
+  purgeItem: (kind, workspaceId, id) => {
+    if (kind === "workspace") return commands.permanentlyDeleteWorkspace(workspaceId);
+    const purge = {
+      folder: commands.permanentlyDeleteFolder,
+      note: commands.permanentlyDeleteDocument,
+      canvas: commands.permanentlyDeleteCanvas,
+      attachment: commands.permanentlyDeleteAttachment,
+    }[kind];
+    return purge(workspaceId, id);
+  },
+  deleteWorkspace: (workspaceId) => commands.deleteWorkspace(workspaceId),
+  compactDatabase: () => commands.compactDatabase(),
   listRevisions: (workspaceId, documentId) =>
     commands.listDocumentRevisions(workspaceId, documentId),
   compareRevisions: (workspaceId, documentId, from, to) =>

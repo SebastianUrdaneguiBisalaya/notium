@@ -51,6 +51,7 @@ import { useTabs } from "../../tabs/store";
 import { ImportMenuItems } from "../../transfer/import-menu-items";
 import { useTransfer } from "../../transfer/use-transfer";
 import { useCreateCanvas, useCreateDocument } from "../use-create-document";
+import { DeleteWorkspaceDialog } from "./delete-workspace-dialog";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
 
@@ -111,6 +112,7 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const transfer = useTransfer(workspace.id);
   const [editing, setEditing] = useState(false);
   const [addingFolder, setAddingFolder] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   return (
     <SidebarGroup className="px-0">
@@ -162,11 +164,18 @@ function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
                   <FileOutputIcon />
                   {t("transfer.exportWorkspace")}
                 </ContextMenuItem>
+                <ContextMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+                  <Trash2Icon />
+                  {t("library.deleteWorkspace")}
+                </ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>
           }
         />
       </SidebarGroupContent>
+      {deleting && (
+        <DeleteWorkspaceDialog workspace={workspace} onClose={() => setDeleting(false)} />
+      )}
       {addingFolder && (
         <FolderDialog workspaceId={workspace.id} onClose={() => setAddingFolder(false)} />
       )}

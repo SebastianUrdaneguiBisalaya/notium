@@ -1,13 +1,19 @@
-import { FileTextIcon } from "lucide-react";
+import {
+  FileTextIcon,
+  FolderIcon,
+  FrameIcon,
+  LibraryIcon,
+  PaperclipIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
-import type { DocumentSummary_Serialize } from "@notium/ipc";
 import {
-  purgeDocumentOptions,
-  restoreDocumentOptions,
+  purgeItemOptions,
+  restoreItemOptions,
   useMutation,
   useQueryClient,
 } from "@notium/query";
+import type { TrashKind } from "@notium/query";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,29 +35,46 @@ import {
 } from "@notium/ui/components/item";
 import { libraryTransport } from "../../../lib/transport";
 
-interface TrashedNoteProps {
-  document: DocumentSummary_Serialize;
-  workspaceName: string;
+const icons = {
+  workspace: LibraryIcon,
+  folder: FolderIcon,
+  note: FileTextIcon,
+  canvas: FrameIcon,
+  attachment: PaperclipIcon,
+} as const;
+
+export interface Trashed {
+  kind: TrashKind;
+  id: string;
+  workspaceId: string;
+  title: string;
 }
 
-/** A deleted note that can be restored or removed for good. */
-export function TrashedNote({ document, workspaceName }: TrashedNoteProps) {
+/** Something deleted that can be restored or removed for good. */
+export function TrashedItem({ item, detail }: { item: Trashed; detail: string }) {
   const t = useTranslation();
   const client = useQueryClient();
-  const restore = useMutation(restoreDocumentOptions(libraryTransport, client));
-  const purge = useMutation(purgeDocumentOptions(libraryTransport, client));
+  const restore = useMutation(restoreItemOptions(libraryTransport, client));
+  const purge = useMutation(purgeItemOptions(libraryTransport, client));
   const [confirming, setConfirming] = useState(false);
   const pending = restore.isPending || purge.isPending;
-  const target = { workspaceId: document.workspaceId, documentId: document.id };
+  const Icon = icons[item.kind];
+  const warning = {
+    workspace: "trash.purgeWorkspace",
+    folder: "trash.purgeFolder",
+    note: "trash.purgeDescription",
+    canvas: "trash.purgeDescription",
+    attachment: "trash.purgeFile",
+  } as const;
 
   return (
     <Item variant="outline">
       <ItemMedia variant="icon">
-        <FileTextIcon />
+        <Icon />
       </ItemMedia>
       <ItemContent>
-        <ItemTitle>{document.title}</ItemTitle>
-        <ItemDescription>{workspaceName}</ItemDescription>
+        <ItemTitle>{item.title}</ItemTitle>
+        <ItemDescription>{detail}</ItemDescription>
       </ItemContent>
       <ItemActions>
         <Button
@@ -59,7 +82,7 @@ export function TrashedNote({ document, workspaceName }: TrashedNoteProps) {
           size="sm"
           variant="outline"
           disabled={pending}
-          onClick={() => restore.mutate({ ...target, title: document.title })}
+          onClick={() => restore.mutate(item)}
         >
           {t("trash.restore")}
         </Button>
@@ -79,7 +102,7 @@ export function TrashedNote({ document, workspaceName }: TrashedNoteProps) {
             <AlertDialogHeader>
               <AlertDialogTitle>{t("trash.purge")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("trash.purgeDescription").replace("{title}", document.title)}
+                {t(warning[item.kind]).replace("{title}", item.title)}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -90,7 +113,7 @@ export function TrashedNote({ document, workspaceName }: TrashedNoteProps) {
                 variant="destructive"
                 disabled={pending}
                 onClick={() =>
-                  purge.mutate(target, { onSuccess: () => setConfirming(false) })
+                  purge.mutate(item, { onSuccess: () => setConfirming(false) })
                 }
               >
                 {t("trash.purge")}
