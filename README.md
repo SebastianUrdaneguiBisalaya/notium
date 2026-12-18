@@ -676,6 +676,8 @@ Pushing a `v*` tag that matches the version in `apps/desktop/src-tauri/tauri.con
 the release workflow. It creates a draft GitHub release and builds signed updater artifacts for
 macOS (Apple Silicon and Intel) and Windows (x64). Release builds include the Tauri updater,
 which verifies every update against the release signing key before installing it.
+The updater is enabled when `plugins.updater` is configured; local development builds omit
+this configuration and start without the updater.
 
 ## Contributing
 
