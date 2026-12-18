@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
+import type { MessageKey } from "@notium/i18n";
 import { useTranslation } from "@notium/i18n/react";
 import type { Language, Preferences, PreferencesInput, ThemeMode } from "@notium/ipc";
 import {
@@ -45,6 +46,11 @@ import { InterfacePreview } from "./interface-preview";
 
 type Section = "appearance" | "language" | "dateTime";
 const sections: readonly Section[] = ["appearance", "language", "dateTime"];
+const sectionSettings = {
+  appearance: ["settings.theme", "settings.palette"],
+  language: ["settings.interfaceLanguage"],
+  dateTime: ["settings.timeZone", "settings.customTimeZone"],
+} as const satisfies Record<Section, readonly MessageKey[]>;
 const themeModes: readonly ThemeMode[] = ["system", "light", "dark"];
 const languages: readonly Language[] = ["system", "en", "es"];
 const systemZone = "system";
@@ -210,9 +216,13 @@ function SettingsContent({ saved }: { saved: Preferences }) {
     ...zoneNames.map((zone) => ({ value: zone, label: zone })),
   ];
   const searchText = search.trim().toLocaleLowerCase();
-  const visibleSections = sections.filter((item) =>
-    t(`settings.${item}`).toLocaleLowerCase().includes(searchText),
-  );
+  const visibleSections = sections.filter((item) => {
+    const groupLabel = t(`settings.${item}`);
+    return (
+      groupLabel.toLocaleLowerCase().includes(searchText) ||
+      sectionSettings[item].some((key) => t(key).toLocaleLowerCase().includes(searchText))
+    );
+  });
   const paletteItems: { value: string; label: string }[] = palettes.map((palette) => ({
     value: palette.id,
     label: t(palette.label),
