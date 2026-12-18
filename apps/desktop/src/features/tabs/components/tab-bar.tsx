@@ -113,6 +113,18 @@ interface DocumentTabProps {
   onClose(): void;
 }
 
+function GraphTab({ active, onClose }: Omit<DocumentTabProps, "document">) {
+  const t = useTranslation();
+  return (
+    <TabItem
+      title={t("graph.title")}
+      active={active}
+      onClose={onClose}
+      link={<Link to="/graph" />}
+    />
+  );
+}
+
 function DocumentTab({ document, active, onClose }: DocumentTabProps) {
   const t = useTranslation();
   const isCanvas = document.kind === "canvas";
@@ -164,7 +176,13 @@ export function TabBar() {
     <nav aria-label={t("tabs.label")} className="flex min-w-0 flex-1 items-end gap-2">
       <ul className="flex min-w-0 items-end gap-1 pl-3">
         {tabs.map((tab) =>
-          tab ? (
+          tab?.kind === "graph" ? (
+            <GraphTab
+              key={tab.documentId}
+              active={isActive(tab)}
+              onClose={() => closeTab(tab.documentId)}
+            />
+          ) : tab ? (
             <DocumentTab
               key={tab.documentId}
               document={tab}

@@ -100,6 +100,7 @@ export const libraryTransport: LibraryTransport = {
         title,
       );
     }),
+  getWorkspaceGraph: (workspaceId) => commands.getWorkspaceGraph(workspaceId),
   listCanvasRevisions: (workspaceId, canvasId) =>
     commands.listCanvasRevisions(workspaceId, canvasId),
   getCanvasRevision: (workspaceId, canvasId, revision) =>

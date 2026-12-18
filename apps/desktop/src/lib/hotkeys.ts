@@ -3,6 +3,7 @@ export const appHotkeys = {
   toggleSidebar: "mod+b",
   openSearch: "mod+k",
   openSettings: "mod+,",
+  openGraph: "mod+g",
   newDocument: "mod+n",
   newFolder: "mod+shift+n",
   newCanvas: "mod+alt+n",

@@ -10,6 +10,7 @@ import {
   SearchIcon,
   SettingsIcon,
   Trash2Icon,
+  WaypointsIcon,
 } from "lucide-react";
 import { cloneElement, useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
@@ -45,7 +46,7 @@ import { WorkspaceDialog } from "./workspace-dialog";
 
 interface IconActionProps {
   label: string;
-  icon: "plus" | "edit" | "settings" | "help" | "trash" | "folder" | "canvas";
+  icon: "plus" | "edit" | "settings" | "help" | "trash" | "folder" | "canvas" | "graph";
   onClick(): void;
   disabled?: boolean;
   tooltip?: boolean;
@@ -60,6 +61,7 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
     trash: Trash2Icon,
     folder: FolderPlusIcon,
     canvas: FrameIcon,
+    graph: WaypointsIcon,
   }[icon];
   const button = (
     <Button
@@ -181,6 +183,15 @@ export function LibrarySidebar() {
     },
     { label: t("shortcuts.newCanvas") },
   );
+  const chooseGraph = useLibraryUi((state) => state.setGraphWorkspaceId);
+
+  function openGraph(): void {
+    // Starts on the workspace of what is on screen.
+    if (openTab?.workspaceId) chooseGraph(openTab.workspaceId);
+    void navigate({ to: "/graph" });
+  }
+
+  useHotkeys(appHotkeys.openGraph, openGraph, { label: t("shortcuts.openGraph") });
   useHotkeys(appHotkeys.newFolder, () => setFolderWorkspace(target ?? null), {
     label: t("shortcuts.newFolder"),
   });
@@ -235,6 +246,7 @@ export function LibrarySidebar() {
             icon="settings"
             onClick={() => setSettingsOpen(true)}
           />
+          <IconAction label={t("graph.title")} icon="graph" onClick={openGraph} />
           <IconAction
             label={t("trash.title")}
             icon="trash"

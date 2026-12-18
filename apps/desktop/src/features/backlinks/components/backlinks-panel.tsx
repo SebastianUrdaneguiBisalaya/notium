@@ -20,7 +20,7 @@ import type { DocumentRef } from "../../tabs/store";
 export function BacklinksPanel({ kind, workspaceId, documentId }: DocumentRef) {
   const t = useTranslation();
   const openDocument = useTabs((state) => state.openDocument);
-  const itemKind = kind ?? "note";
+  const itemKind = kind === "canvas" ? "canvas" : "note";
   const links = useQuery(
     itemLinksQueryOptions(libraryTransport, workspaceId, documentId, itemKind),
   );

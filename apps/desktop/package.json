@@ -41,11 +41,15 @@
     "@usehotkeys/react": "catalog:",
     "@xyflow/react": "catalog:",
     "cn": "catalog:",
+    "graphology": "catalog:",
+    "graphology-layout-forceatlas2": "catalog:",
+    "graphology-types": "catalog:",
     "katex": "catalog:",
     "lowlight": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "sigma": "catalog:",
     "zustand": "catalog:"
   },
   "devDependencies": {

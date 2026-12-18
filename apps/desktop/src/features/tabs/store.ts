@@ -1,8 +1,8 @@
 import { create } from "zustand";
 
 export interface DocumentRef {
-  /** Set when the tab holds a canvas instead of a note. */
-  kind?: "canvas";
+  /** Set when the tab holds a canvas or the graph instead of a note. */
+  kind?: "canvas" | "graph";
   /** The ID of the note or canvas. */
   documentId: string;
   workspaceId: string;
@@ -17,6 +17,13 @@ interface TabsState {
   openBlank(): void;
   close(documentId: string | null): void;
 }
+
+/** The graph has one tab, whichever workspace it shows. */
+export const graphTab: DocumentRef = {
+  kind: "graph",
+  documentId: "graph",
+  workspaceId: "",
+};
 
 export const useTabs = create<TabsState>((set) => ({
   tabs: [],

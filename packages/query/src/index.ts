@@ -28,6 +28,7 @@ export {
   deleteCanvasOptions,
   convertCardOptions,
   foldersQueryOptions,
+  graphQueryOptions,
   createFolderOptions,
   renameFolderOptions,
   moveItemOptions,
