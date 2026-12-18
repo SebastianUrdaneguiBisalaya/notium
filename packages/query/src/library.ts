@@ -35,6 +35,10 @@ export type ExportRequest =
   | { kind: "note" | "canvas"; id: string };
 
 export interface LibraryTransport {
+  listAttachments(workspaceId: string): Promise<Attachment_Serialize[]>;
+  /** Opens a copy of a file in the system's app for it, or shows it. */
+  openExternally(workspaceId: string, attachmentId: string): Promise<null>;
+  deleteAttachment(workspaceId: string, attachmentId: string): Promise<null>;
   /** Asks what to import. Resolves `null` if nothing is chosen. */
   importItems(workspaceId: string, request: ImportRequest): Promise<ImportSummary | null>;
   /** Asks where to export. Resolves `null` if nothing is chosen. */
@@ -890,4 +894,46 @@ export const exportOptions = (transport: LibraryTransport, workspaceId: string) 
   mutationOptions({
     mutationKey: ["library", "export", workspaceId],
     mutationFn: (request: ExportRequest) => transport.exportItems(workspaceId, request),
+  });
+
+export const attachmentsQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+) =>
+  queryOptions({
+    queryKey: ["attachments", workspaceId],
+    queryFn: () => transport.listAttachments(workspaceId),
+    // Files are added from many places, so the list is read on every visit.
+    gcTime: 0,
+  });
+
+export const openExternallyOptions = (transport: LibraryTransport) =>
+  mutationOptions({
+    mutationKey: ["attachments", "open"],
+    mutationFn: ({
+      workspaceId,
+      attachmentId,
+    }: {
+      workspaceId: string;
+      attachmentId: string;
+    }) => transport.openExternally(workspaceId, attachmentId),
+  });
+
+export const deleteAttachmentOptions = (
+  transport: LibraryTransport,
+  client: QueryClient,
+) =>
+  mutationOptions({
+    mutationKey: ["attachments", "delete"],
+    mutationFn: ({
+      workspaceId,
+      attachmentId,
+    }: {
+      workspaceId: string;
+      attachmentId: string;
+    }) => transport.deleteAttachment(workspaceId, attachmentId),
+    onSuccess: async (_, { workspaceId }) => {
+      refreshLinks(client);
+      await client.invalidateQueries({ queryKey: ["attachments", workspaceId] });
+    },
   });

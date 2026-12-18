@@ -54,6 +54,11 @@ export const commands = {
 	attachBytes: (workspaceId: string, fileName: string, bytes: number[], options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize>("attach_bytes", { workspaceId, fileName, bytes }, options),
 	listAttachments: (workspaceId: string, view: LibraryView, options?: InvokeOptions) => __TAURI_INVOKE<Attachment_Serialize[]>("list_attachments", { workspaceId, view }, options),
 	openAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<AttachmentFile_Serialize>("open_attachment", { workspaceId, attachmentId }, options),
+	/**
+	 * Opens a copy that carries the file's name, so edits never change the stored
+	 * original. Types that are not safe to open are shown in the file manager.
+	 */
+	openAttachmentExternally: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_attachment_externally", { workspaceId, attachmentId }, options),
 	deleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_attachment", { workspaceId, attachmentId }, options),
 	restoreAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_attachment", { workspaceId, attachmentId }, options),
 	importMarkdown: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("import_markdown", { workspaceId, folderId, sourcePath }, options),

@@ -171,6 +171,12 @@ export const es = {
   "transfer.imported": "Importado: {notes} notas, {canvases} canvas, {files} archivos.",
   "transfer.exported":
     "Exportado: {notes} notas, {canvases} canvas y {files} archivos en {directory}",
+  "attachments.title": "Adjuntos",
+  "attachments.search": "Buscar archivos",
+  "attachments.open": "Abrir",
+  "attachments.delete": "Eliminar archivo",
+  "attachments.deleteDescription": "“{title}” pasará a la papelera.",
+  "attachments.empty": "Aquí aparecen los archivos que adjuntas a notas y canvas.",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",

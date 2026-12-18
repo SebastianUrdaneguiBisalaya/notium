@@ -6,6 +6,7 @@ commands.allow = [
     "attach_bytes",
     "list_attachments",
     "open_attachment",
+    "open_attachment_externally",
     "delete_attachment",
     "restore_attachment",
     "import_markdown",

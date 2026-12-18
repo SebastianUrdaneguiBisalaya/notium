@@ -6,6 +6,7 @@ import {
   FileOutputIcon,
   FolderPlusIcon,
   FrameIcon,
+  PaperclipIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -55,7 +56,16 @@ import { WorkspaceDialog } from "./workspace-dialog";
 
 interface IconActionProps {
   label: string;
-  icon: "plus" | "edit" | "settings" | "help" | "trash" | "folder" | "canvas" | "graph";
+  icon:
+    | "plus"
+    | "edit"
+    | "settings"
+    | "help"
+    | "trash"
+    | "folder"
+    | "canvas"
+    | "graph"
+    | "files";
   onClick(): void;
   disabled?: boolean;
   tooltip?: boolean;
@@ -71,6 +81,7 @@ function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActi
     folder: FolderPlusIcon,
     canvas: FrameIcon,
     graph: WaypointsIcon,
+    files: PaperclipIcon,
   }[icon];
   const button = (
     <Button
@@ -269,6 +280,11 @@ export function LibrarySidebar() {
             onClick={() => setSettingsOpen(true)}
           />
           <IconAction label={t("graph.title")} icon="graph" onClick={openGraph} />
+          <IconAction
+            label={t("attachments.title")}
+            icon="files"
+            onClick={() => void navigate({ to: "/attachments" })}
+          />
           <IconAction
             label={t("trash.title")}
             icon="trash"
