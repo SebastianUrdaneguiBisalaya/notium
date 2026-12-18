@@ -5,6 +5,7 @@ import type {
   AttachmentFile_Serialize,
   Document_Serialize,
   ItemLinks_Serialize,
+  SearchResult_Serialize,
   DocumentSummary_Serialize,
   Workspace_Serialize,
 } from "@notium/ipc";
@@ -23,6 +24,7 @@ export interface LibraryTransport {
   ): Promise<Document_Serialize>;
   deleteDocument(workspaceId: string, documentId: string): Promise<null>;
   getDocument(workspaceId: string, documentId: string): Promise<Document_Serialize>;
+  search(workspaceId: string, query: string): Promise<SearchResult_Serialize[]>;
   getDocumentLinks(workspaceId: string, documentId: string): Promise<ItemLinks_Serialize>;
   openAttachment(
     workspaceId: string,
@@ -268,4 +270,17 @@ export const attachContentOptions = (transport: LibraryTransport) =>
     mutationKey: ["attachments", "content"],
     mutationFn: ({ workspaceId, file }: { workspaceId: string; file: File }) =>
       transport.attachContent(workspaceId, file),
+  });
+
+export const searchQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  query: string,
+) =>
+  queryOptions({
+    queryKey: ["search", workspaceId, query],
+    queryFn: () => transport.search(workspaceId, query),
+    enabled: query !== "",
+    // Notes change while the dialog is closed, so results are not kept.
+    gcTime: 0,
   });

@@ -10,6 +10,7 @@ import {
   useQueryClient,
 } from "@notium/query";
 import { libraryTransport } from "../../lib/transport";
+import { useLibraryUi } from "../../stores/library-ui";
 import { useCreateDocument } from "../library/use-create-document";
 import { useTabs } from "../tabs/store";
 import { attachmentPrefix } from "./components/attachment-image";
@@ -52,6 +53,11 @@ export function useNoteHost(workspaceId: string) {
       client
         .getQueryData<DocumentSummary_Serialize[]>(documentsKey(workspaceId))
         ?.map((document) => document.title) ?? [],
+    searchTag(tag: string): void {
+      const ui = useLibraryUi.getState();
+      ui.setSearchQuery(tag);
+      ui.setSearchOpen(true);
+    },
     /** Opens the linked note, creating it first if it does not exist yet. */
     openNote(title: string): void {
       void client

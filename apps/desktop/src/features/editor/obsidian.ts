@@ -33,13 +33,18 @@ function decorate(doc: ProseMirrorNode): DecorationSet {
         "data-wikilink": linkedTitle(match[1] ?? ""),
       });
     }
-    for (const match of text.matchAll(tag)) add(match, { class: "tag" });
+    for (const match of text.matchAll(tag)) {
+      add(match, { class: "tag", "data-tag": match[0] });
+    }
     return false;
   });
   return DecorationSet.create(doc, decorations);
 }
 
-export function obsidianSyntax(openNote: (title: string) => void) {
+export function obsidianSyntax(
+  openNote: (title: string) => void,
+  searchTag: (tag: string) => void,
+) {
   return Extension.create({
     name: "obsidianSyntax",
     addProseMirrorPlugins() {
@@ -48,10 +53,13 @@ export function obsidianSyntax(openNote: (title: string) => void) {
           props: {
             decorations: (state) => decorate(state.doc),
             handleClick: (_view, _position, event) => {
-              const link =
-                event.target instanceof Element
-                  ? event.target.closest("[data-wikilink]")
-                  : null;
+              if (!(event.target instanceof Element)) return false;
+              const name = event.target.closest("[data-tag]")?.getAttribute("data-tag");
+              if (name) {
+                searchTag(name);
+                return true;
+              }
+              const link = event.target.closest("[data-wikilink]");
               const title = link?.getAttribute("data-wikilink");
               if (!title) return false;
               openNote(title);

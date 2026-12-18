@@ -24,7 +24,7 @@ export const en = {
   "library.saving": "Saving…",
   "library.search": "Search",
   "library.searchPlaceholder": "Search all workspaces…",
-  "library.searchUnavailable": "Search across workspaces is coming soon.",
+  "library.searchNoResults": "No matching notes",
   "library.settings": "Settings",
   "tabs.label": "Open tabs",
   "tabs.newTab": "New tab",

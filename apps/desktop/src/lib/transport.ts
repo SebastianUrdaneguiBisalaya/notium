@@ -73,6 +73,7 @@ export const libraryTransport: LibraryTransport = {
   },
   getDocumentLinks: (workspaceId, documentId) =>
     commands.getDocumentLinks(workspaceId, documentId),
+  search: (workspaceId, query) => commands.searchWorkspace(workspaceId, query, null),
   getDocument: (workspaceId, documentId) => commands.getDocument(workspaceId, documentId),
   deleteDocument: (workspaceId, documentId) =>
     commands.deleteDocument(workspaceId, documentId),

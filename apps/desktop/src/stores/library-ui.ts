@@ -3,11 +3,13 @@ import { create } from "zustand";
 interface LibraryUiState {
   sidebarOpen: boolean;
   searchOpen: boolean;
+  searchQuery: string;
   settingsOpen: boolean;
   shortcutsOpen: boolean;
   backlinksOpen: boolean;
   setSidebarOpen(open: boolean): void;
   setSearchOpen(open: boolean): void;
+  setSearchQuery(query: string): void;
   setSettingsOpen(open: boolean): void;
   setShortcutsOpen(open: boolean): void;
   setBacklinksOpen(open: boolean): void;
@@ -16,11 +18,15 @@ interface LibraryUiState {
 export const useLibraryUi = create<LibraryUiState>((set) => ({
   sidebarOpen: true,
   searchOpen: false,
+  searchQuery: "",
   settingsOpen: false,
   shortcutsOpen: false,
   backlinksOpen: false,
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-  setSearchOpen: (searchOpen) => set({ searchOpen }),
+  // Closing forgets the query, so the dialog opens empty next time.
+  setSearchOpen: (searchOpen) =>
+    set(searchOpen ? { searchOpen } : { searchOpen, searchQuery: "" }),
+  setSearchQuery: (searchQuery) => set({ searchQuery }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   setBacklinksOpen: (backlinksOpen) => set({ backlinksOpen }),

@@ -146,6 +146,33 @@ pub fn terms(query: &str) -> Vec<String> {
         .collect()
 }
 
+fn is_tag_character(character: char) -> bool {
+    character.is_alphanumeric() || matches!(character, '_' | '-' | '/')
+}
+
+/// The normalized `#tags` of a query.
+fn tags(query: &str) -> Vec<String> {
+    normalize(query)
+        .split_whitespace()
+        .filter(|word| {
+            word.strip_prefix('#')
+                .is_some_and(|name| !name.is_empty() && name.chars().all(is_tag_character))
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether normalized text has a tag, or one nested below it such as `#tag/child`.
+fn has_tag(text: &str, tag: &str) -> bool {
+    text.match_indices(tag).any(|(position, _)| {
+        starts_word(text, position)
+            && text[position + tag.len()..]
+                .chars()
+                .next()
+                .is_none_or(|next| next == '/' || !is_tag_character(next))
+    })
+}
+
 /// Replaces the indexed text of a note or canvas within the caller's transaction.
 ///
 /// The item must already exist. Empty parts are not stored.
@@ -211,7 +238,8 @@ pub async fn remove(
 /// Matching ignores letter case and diacritics and finds words inside longer
 /// words. Matches in titles rank higher than matches in content, and matches
 /// at the start of a word rank higher than matches inside one. A query
-/// without words returns no results. `limit` defaults to [`DEFAULT_RESULTS`]
+/// without words returns no results. A `#tag` word only matches that tag or
+/// one nested below it. `limit` defaults to [`DEFAULT_RESULTS`]
 /// and is capped at [`MAX_RESULTS`].
 ///
 /// # Errors
@@ -244,12 +272,19 @@ pub async fn search(
     }
     let items = active_items(&connection, workspace_id).await?;
     let phrase = terms.join(" ");
+    let tags = tags(query);
 
     let mut ranked = Vec::new();
     for ((kind, id), parts) in candidates {
         let Some((title, folder_id)) = items.get(&(kind, id.clone())) else {
             continue;
         };
+        if !tags
+            .iter()
+            .all(|tag| parts.iter().any(|(_, text)| has_tag(text, tag)))
+        {
+            continue;
+        }
         let Some(score) = score(&terms, &phrase, &parts) else {
             continue;
         };
@@ -434,6 +469,15 @@ mod tests {
         assert!(score(&title) > score(&inside_title));
         assert!(score(&inside_title) > score(&content));
         assert_eq!(score(&[(SearchPart::Content, "nothing".to_owned())]), None);
+    }
+
+    #[test]
+    fn matches_whole_and_nested_tags() {
+        assert_eq!(tags("#Café notes # a#b"), ["#cafe"]);
+        assert!(has_tag("about #cafe.", "#cafe"));
+        assert!(has_tag("#cafe/beans", "#cafe"));
+        assert!(!has_tag("#cafeteria", "#cafe"));
+        assert!(!has_tag("page#cafe", "#cafe"));
     }
 
     #[test]

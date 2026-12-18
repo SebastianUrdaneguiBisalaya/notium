@@ -47,7 +47,7 @@ export function editorExtensions(
       onPaste: (editor, files) => host.attachContent(editor, files),
       onDrop: (editor, files, position) => host.attachContent(editor, files, position),
     }),
-    obsidianSyntax(host.openNote),
+    obsidianSyntax(host.openNote, host.searchTag),
     wikilinkMenu(store, host.titles),
     Highlight,
     Typography,

@@ -27,8 +27,7 @@ export const es = {
   "library.saving": "Guardando…",
   "library.search": "Buscar",
   "library.searchPlaceholder": "Buscar en todos los espacios de trabajo…",
-  "library.searchUnavailable":
-    "La búsqueda entre espacios de trabajo estará disponible pronto.",
+  "library.searchNoResults": "No hay notas que coincidan",
   "library.settings": "Configuración",
   "tabs.label": "Pestañas abiertas",
   "tabs.newTab": "Nueva pestaña",

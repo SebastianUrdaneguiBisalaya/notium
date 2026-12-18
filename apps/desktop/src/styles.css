@@ -197,3 +197,7 @@
   background: color-mix(in oklab, var(--primary) 18%, transparent);
   padding: 0.1em 0.5em;
 }
+
+.note-content .tag {
+  cursor: pointer;
+}
