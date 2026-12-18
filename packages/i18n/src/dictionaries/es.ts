@@ -20,7 +20,7 @@ export const es = {
     "Selecciona la zona horaria para mostrar las fechas y horas de tus notas.",
   "onboarding.zoneLabel": "Zona horaria",
   "onboarding.customZone": "Introduce una zona horaria IANA",
-  "onboarding.dateExample": "Ejemplo:",
+  "onboarding.dateExample": "Así se verán tus fechas",
   "onboarding.dateUnavailable":
     "Este dispositivo no puede previsualizar la zona elegida.",
   "onboarding.system": "Sistema",

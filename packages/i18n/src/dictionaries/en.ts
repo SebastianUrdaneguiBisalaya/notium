@@ -19,7 +19,7 @@ export const en = {
     "Select the time zone used to display dates and times in your notes.",
   "onboarding.zoneLabel": "Time zone",
   "onboarding.customZone": "Enter an IANA time zone",
-  "onboarding.dateExample": "Example:",
+  "onboarding.dateExample": "How your dates will look",
   "onboarding.dateUnavailable": "This device cannot preview the selected zone.",
   "onboarding.system": "System",
   "onboarding.english": "English",

@@ -7,6 +7,13 @@ import { I18nProvider, useLocale, useTranslation } from "@notium/i18n/react";
 import type { Language, Preferences, ThemeMode } from "@notium/ipc";
 import { completeOnboardingOptions, useMutation, useQueryClient } from "@notium/query";
 import { Button } from "@notium/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@notium/ui/components/card";
 import { Input } from "@notium/ui/components/input";
 import { Progress, ProgressLabel } from "@notium/ui/components/progress";
 import {
@@ -367,16 +374,15 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
               className="motion-reduce:transition-none"
             />
           )}
-          <p className="rounded-lg bg-muted px-4 py-3 text-sm">
-            {sample ? (
-              <>
-                {t("onboarding.dateExample")}{" "}
-                <span className="font-medium">{sample}</span>
-              </>
-            ) : (
-              t("onboarding.dateUnavailable")
-            )}
-          </p>
+          <Card size="sm" aria-live="polite" aria-atomic="true">
+            <CardHeader>
+              <CardTitle>{t("onboarding.dateExample")}</CardTitle>
+              {sample && <CardDescription>{timeZone ?? systemZone}</CardDescription>}
+            </CardHeader>
+            <CardContent className="font-medium tabular-nums">
+              {sample ?? t("onboarding.dateUnavailable")}
+            </CardContent>
+          </Card>
         </QuestionnaireItem>
 
         {save.isError && (
