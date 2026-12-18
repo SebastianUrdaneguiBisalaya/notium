@@ -19,6 +19,12 @@ export interface LibraryTransport {
     title: string,
   ): Promise<Document_Serialize>;
   deleteDocument(workspaceId: string, documentId: string): Promise<null>;
+  getDocument(workspaceId: string, documentId: string): Promise<Document_Serialize>;
+  saveDocument(
+    workspaceId: string,
+    documentId: string,
+    markdown: string,
+  ): Promise<Document_Serialize>;
 }
 
 export const workspacesKey = ["workspaces", "active"] as const;
@@ -63,6 +69,46 @@ export const renameWorkspaceOptions = (
         ),
       );
     },
+  });
+
+export const documentKey = (documentId: string) => ["document", documentId] as const;
+
+export const documentQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  documentId: string,
+) =>
+  queryOptions({
+    queryKey: documentKey(documentId),
+    queryFn: () => transport.getDocument(workspaceId, documentId),
+  });
+
+/** Records new metadata without replacing text that may have newer edits. */
+function cacheSummary(client: QueryClient, summary: DocumentSummary_Serialize): void {
+  client.setQueryData<DocumentSummary_Serialize[]>(
+    documentsKey(summary.workspaceId),
+    (current) =>
+      current?.map((document) => (document.id === summary.id ? summary : document)),
+  );
+  client.setQueryData<Document_Serialize>(
+    documentKey(summary.id),
+    (current) => current && { ...current, summary },
+  );
+}
+
+export const saveDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["documents", "save"],
+    mutationFn: ({
+      workspaceId,
+      documentId,
+      markdown,
+    }: {
+      workspaceId: string;
+      documentId: string;
+      markdown: string;
+    }) => transport.saveDocument(workspaceId, documentId, markdown),
+    onSuccess: ({ summary }) => cacheSummary(client, summary),
   });
 
 /** Appends a counter to a title already used by another document. */
@@ -123,13 +169,7 @@ export const renameDocumentOptions = (transport: LibraryTransport, client: Query
         documentId,
         await availableTitle(transport, client, workspaceId, title, documentId),
       ),
-    onSuccess: ({ summary }) => {
-      client.setQueryData<DocumentSummary_Serialize[]>(
-        documentsKey(summary.workspaceId),
-        (current) =>
-          current?.map((document) => (document.id === summary.id ? summary : document)),
-      );
-    },
+    onSuccess: ({ summary }) => cacheSummary(client, summary),
   });
 
 export const deleteDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>

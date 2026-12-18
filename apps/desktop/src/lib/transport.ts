@@ -1,4 +1,5 @@
 import { commands } from "@notium/ipc";
+import type { Document_Serialize } from "@notium/ipc";
 import type {
   LibraryTransport,
   OnboardingTransport,
@@ -15,6 +16,39 @@ export const onboardingTransport: OnboardingTransport = {
   completeOnboarding: (input) => commands.completeOnboarding(input),
 };
 
+const sessionId = crypto.randomUUID();
+const writes = new Map<string, Promise<unknown>>();
+
+/**
+ * Writes to one document run in order, each on the latest revision, so renaming and
+ * typing cannot conflict with each other.
+ */
+function updateDocument(
+  workspaceId: string,
+  documentId: string,
+  change: { title?: string; markdown?: string },
+): Promise<Document_Serialize> {
+  async function write(): Promise<Document_Serialize> {
+    const { summary, markdown } = await commands.getDocument(workspaceId, documentId);
+    const outcome = await commands.submitDocumentSave(
+      { workspaceId, documentId, sessionId },
+      {
+        expectedRevision: summary.revision,
+        title: change.title ?? summary.title,
+        markdown: change.markdown ?? markdown,
+        // Typing is already debounced by the editor.
+        groupingWindowMs: 0,
+      },
+    );
+    if (outcome.status === "saved") return outcome.document;
+    return commands.getDocument(workspaceId, documentId);
+  }
+
+  const result = (writes.get(documentId) ?? Promise.resolve()).then(write, write);
+  writes.set(documentId, result);
+  return result;
+}
+
 export const libraryTransport: LibraryTransport = {
   listWorkspaces: () => commands.listWorkspaces("active"),
   listDocuments: (workspaceId) => commands.listDocuments(workspaceId, "active"),
@@ -22,16 +56,11 @@ export const libraryTransport: LibraryTransport = {
   renameWorkspace: (workspaceId, name) => commands.renameWorkspace(workspaceId, name),
   createDocument: (workspaceId, title) =>
     commands.createDocument(workspaceId, null, title, ""),
-  renameDocument: async (workspaceId, documentId, title) => {
-    const { summary, markdown } = await commands.getDocument(workspaceId, documentId);
-    return commands.saveDocument(
-      workspaceId,
-      documentId,
-      summary.revision,
-      title,
-      markdown,
-    );
-  },
+  renameDocument: (workspaceId, documentId, title) =>
+    updateDocument(workspaceId, documentId, { title }),
+  saveDocument: (workspaceId, documentId, markdown) =>
+    updateDocument(workspaceId, documentId, { markdown }),
+  getDocument: (workspaceId, documentId) => commands.getDocument(workspaceId, documentId),
   deleteDocument: (workspaceId, documentId) =>
     commands.deleteDocument(workspaceId, documentId),
 };

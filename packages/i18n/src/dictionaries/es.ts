@@ -34,6 +34,8 @@ export const es = {
   "tabs.newTab": "Nueva pestaña",
   "tabs.open": "Abrir una pestaña nueva",
   "tabs.close": "Cerrar {title}",
+  "editor.placeholder": "Empieza a escribir…",
+  "editor.content": "Contenido de la nota",
   "shortcuts.title": "Atajos de teclado",
   "shortcuts.toggleSidebar": "Mostrar u ocultar la barra lateral",
   "shortcuts.openSearch": "Abrir búsqueda",
