@@ -2,7 +2,7 @@
 
 - Notium is a local-first notes app inspired by Obsidian. Local Turso is the source of truth for Markdown documents and their revision history. Markdown exports provide portable copies.
 - Keep the Tauri desktop app in `apps/desktop`, the landing page in `apps/www`, shared TypeScript in `packages/`, and Rust domain code in `crates/`.
-- Write source code, identifiers, comments, UI copy, and documentation in English.
+- Write source code, identifiers, comments, and documentation in English. Keep user-facing copy in the typed English and Spanish dictionaries in `packages/i18n`.
 
 ## TypeScript
 
@@ -15,9 +15,18 @@
 ## React
 
 - Keep Tauri calls in `packages/ipc` and domain logic in shared packages or crates. Keep components pure and state close to the components that own it.
+- Organize frontend code by feature. Put feature-specific components, hooks, and query composition in `src/features/<feature>/`. Use `src/pages/` for route pages, `src/layouts/` for shared page shells, `src/components/` for components shared by unrelated features, and `src/lib/` for app configuration and platform adapters. Keep routing in `src/router.tsx` and avoid creating empty directories ahead of use.
+- Keep typed translation dictionaries, locale resolution, and translation helpers in `packages/i18n`. Use typed message keys in application code instead of inline translated copy or dictionaries in components.
+- Keep shared React Query configuration, query keys, and query/mutation options in `packages/query`. Inject data transports and notification handlers; shared query code must not call Tauri, access browser globals, or import app-specific UI. Desktop supplies the IPC transport and the shadcn toast adapter so a future web app can reuse the same packages.
+- Use the shared query client for IPC reads and writes. Report failures through the global error handler once per operation; configure success messages per mutation. Update returned records in the cache and invalidate only affected queries.
 - Compute derived values during render. Use effects to synchronize with external systems and clean up subscriptions.
 - Use `useMemo` for expensive calculations and `useCallback` when a stable callback prevents an avoidable render or effect. Keep dependency lists complete.
 - Use stable keys for lists and keep transient state out of shared context when it only affects one part of the tree.
+
+## Frontend verification
+
+- Never create, modify, or run automated frontend tests unless the user explicitly requests those tests. This includes React and shared frontend TypeScript packages. The user performs frontend interaction and visual testing.
+- Run the required lint, formatting, type checks, and builds for frontend changes. These checks are not frontend tests.
 
 ## Rust
 

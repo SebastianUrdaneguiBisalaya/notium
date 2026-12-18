@@ -11,7 +11,10 @@
   },
   "dependencies": {
     "@notium/ipc": "workspace:*",
+    "@notium/i18n": "workspace:*",
+    "@notium/query": "workspace:*",
     "@notium/ui": "workspace:*",
+    "@tanstack/react-router": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
