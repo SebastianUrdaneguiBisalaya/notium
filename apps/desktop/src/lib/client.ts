@@ -1,13 +1,13 @@
-import type { Language, Preferences } from "@notium/ipc";
+import { systemLocale } from "@notium/i18n";
+import type { Locale } from "@notium/i18n";
+import type { Preferences } from "@notium/ipc";
+import { createAppQueryClient, preferencesKey } from "@notium/query";
 import { toast } from "@notium/ui/components/toast";
-import { systemLanguage } from "./ipc-errors";
-import { preferencesKey } from "./preferences";
-import { createAppQueryClient } from "./query-client";
 
-function notificationLanguage(): Language {
+function notificationLanguage(): Locale {
   return (
     queryClient.getQueryData<Preferences>(preferencesKey)?.language ??
-    systemLanguage(navigator.languages)
+    systemLocale(navigator.languages)
   );
 }
 

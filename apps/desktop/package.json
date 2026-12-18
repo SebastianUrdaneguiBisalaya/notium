@@ -7,19 +7,18 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
-    "test": "bun test tests",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@notium/ipc": "workspace:*",
+    "@notium/i18n": "workspace:*",
+    "@notium/query": "workspace:*",
     "@notium/ui": "workspace:*",
-    "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@tauri-apps/cli": "catalog:",
     "@types/react": "catalog:",

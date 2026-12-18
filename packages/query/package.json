@@ -1,0 +1,18 @@
+{
+  "name": "@notium/query",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@notium/i18n": "workspace:*",
+    "@notium/ipc": "workspace:*",
+    "@tanstack/react-query": "catalog:"
+  },
+  "peerDependencies": { "react": "catalog:" },
+  "devDependencies": {
+    "react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

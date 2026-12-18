@@ -4,13 +4,13 @@ import {
   QueryCache,
   QueryClient,
 } from "@tanstack/react-query";
-import type { Language } from "@notium/ipc";
+import { translate } from "@notium/i18n";
+import type { Locale, MessageKey } from "@notium/i18n";
 import { ipcErrorMessage } from "./ipc-errors";
-import type { NotificationMessage } from "./ipc-errors";
 
 interface MutationMetadata extends Record<string, unknown> {
   /** Set by the operation that owns the success message. Errors are global. */
-  successMessage?: NotificationMessage;
+  successMessage?: MessageKey;
 }
 
 declare module "@tanstack/react-query" {
@@ -28,7 +28,7 @@ export interface QueryNotification {
 
 interface QueryClientOptions {
   notify: (notification: QueryNotification) => void;
-  language: () => Language;
+  language: () => Locale;
 }
 
 /** Creates the shared IPC cache. Cache callbacks run once per operation, not per observer. */
@@ -59,7 +59,7 @@ export function createAppQueryClient({
           notify({
             id: `mutation:${mutation.mutationId}:success`,
             type: "success",
-            title: message[language()],
+            title: translate(language(), message),
           });
         }
       },

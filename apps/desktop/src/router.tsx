@@ -3,57 +3,43 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  Link,
 } from "@tanstack/react-router";
 import type { Router, RouterHistory } from "@tanstack/react-router";
-import { RootLayout } from "./layouts/root-layout";
+import { AppLayout } from "./layouts/app-layout";
+import { ErrorPage } from "./pages/error";
 import { HomePage } from "./pages/home";
+import { NotFoundPage } from "./pages/not-found";
 import { OnboardingPage } from "./pages/onboarding";
 
-function NotFoundPage() {
-  return (
-    <p>
-      Page not found.{" "}
-      <Link to="/" className="underline">
-        Go Home
-      </Link>
-    </p>
-  );
-}
-
-function RouteErrorPage() {
-  return (
-    <p>
-      This page could not be opened.{" "}
-      <Link to="/" className="underline">
-        Go Home
-      </Link>
-    </p>
-  );
-}
-
 const rootRoute = createRootRoute({
-  component: RootLayout,
   notFoundComponent: NotFoundPage,
-  errorComponent: RouteErrorPage,
+  errorComponent: ErrorPage,
+});
+
+const appRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "app",
+  component: AppLayout,
 });
 
 const homeRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/",
   component: HomePage,
 });
 const onboardingRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => appRoute,
   path: "/onboarding",
   component: OnboardingPage,
 });
-const routeTree = rootRoute.addChildren([homeRoute, onboardingRoute]);
+const routeTree = rootRoute.addChildren([
+  appRoute.addChildren([homeRoute, onboardingRoute]),
+]);
 type AppRouter = Router<typeof routeTree>;
 
 /** Hash routes also reload correctly from the packaged Tauri asset protocol. */
 export function createAppRouter(history: RouterHistory = createHashHistory()): AppRouter {
-  return createRouter({ routeTree, history });
+  return createRouter({ routeTree, history, notFoundMode: "root" });
 }
 
 declare module "@tanstack/react-router" {

@@ -1,3 +1,6 @@
+import { useTranslation } from "@notium/i18n/react";
+
 export function OnboardingPage() {
-  return <h1 className="text-2xl font-semibold">Welcome to Notium</h1>;
+  const t = useTranslation();
+  return <h1 className="text-2xl font-semibold">{t("onboarding.welcome")}</h1>;
 }
