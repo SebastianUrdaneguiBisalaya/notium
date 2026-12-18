@@ -15,11 +15,14 @@ export {
   createWorkspaceOptions,
   renameWorkspaceOptions,
   createDocumentOptions,
+  renameDocumentOptions,
+  deleteDocumentOptions,
 } from "./library";
 export type { LibraryTransport } from "./library";
 export {
   QueryClientProvider,
   useQuery,
+  useQueries,
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";

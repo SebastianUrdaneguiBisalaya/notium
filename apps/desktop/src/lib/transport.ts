@@ -22,4 +22,16 @@ export const libraryTransport: LibraryTransport = {
   renameWorkspace: (workspaceId, name) => commands.renameWorkspace(workspaceId, name),
   createDocument: (workspaceId, title) =>
     commands.createDocument(workspaceId, null, title, ""),
+  renameDocument: async (workspaceId, documentId, title) => {
+    const { summary, markdown } = await commands.getDocument(workspaceId, documentId);
+    return commands.saveDocument(
+      workspaceId,
+      documentId,
+      summary.revision,
+      title,
+      markdown,
+    );
+  },
+  deleteDocument: (workspaceId, documentId) =>
+    commands.deleteDocument(workspaceId, documentId),
 };

@@ -13,6 +13,12 @@ export interface LibraryTransport {
   createWorkspace(name: string): Promise<Workspace_Serialize>;
   renameWorkspace(workspaceId: string, name: string): Promise<null>;
   createDocument(workspaceId: string, title: string): Promise<Document_Serialize>;
+  renameDocument(
+    workspaceId: string,
+    documentId: string,
+    title: string,
+  ): Promise<Document_Serialize>;
+  deleteDocument(workspaceId: string, documentId: string): Promise<null>;
 }
 
 export const workspacesKey = ["workspaces", "active"] as const;
@@ -59,16 +65,87 @@ export const renameWorkspaceOptions = (
     },
   });
 
+/** Appends a counter to a title already used by another document. */
+async function availableTitle(
+  transport: LibraryTransport,
+  client: QueryClient,
+  workspaceId: string,
+  title: string,
+  documentId?: string,
+): Promise<string> {
+  const documents = await client.ensureQueryData(
+    documentsQueryOptions(transport, workspaceId),
+  );
+  const taken = new Set(
+    documents
+      .filter((document) => document.id !== documentId)
+      .map((document) => document.title.toLowerCase()),
+  );
+  const base = title.trim();
+  let candidate = base;
+  for (let count = 2; taken.has(candidate.toLowerCase()); count += 1) {
+    candidate = `${base} ${count}`;
+  }
+  return candidate;
+}
+
 export const createDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
   mutationOptions({
     mutationKey: ["documents", "create"],
-    mutationFn: ({ workspaceId, title }: { workspaceId: string; title: string }) =>
-      transport.createDocument(workspaceId, title),
+    mutationFn: async ({ workspaceId, title }: { workspaceId: string; title: string }) =>
+      transport.createDocument(
+        workspaceId,
+        await availableTitle(transport, client, workspaceId, title),
+      ),
     onSuccess: (document) => {
       const summary = document.summary;
       client.setQueryData<DocumentSummary_Serialize[]>(
         documentsKey(summary.workspaceId),
         (current) => (current ? [...current, summary] : [summary]),
+      );
+    },
+  });
+
+export const renameDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["documents", "rename"],
+    mutationFn: async ({
+      workspaceId,
+      documentId,
+      title,
+    }: {
+      workspaceId: string;
+      documentId: string;
+      title: string;
+    }) =>
+      transport.renameDocument(
+        workspaceId,
+        documentId,
+        await availableTitle(transport, client, workspaceId, title, documentId),
+      ),
+    onSuccess: ({ summary }) => {
+      client.setQueryData<DocumentSummary_Serialize[]>(
+        documentsKey(summary.workspaceId),
+        (current) =>
+          current?.map((document) => (document.id === summary.id ? summary : document)),
+      );
+    },
+  });
+
+export const deleteDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["documents", "delete"],
+    mutationFn: ({
+      workspaceId,
+      documentId,
+    }: {
+      workspaceId: string;
+      documentId: string;
+    }) => transport.deleteDocument(workspaceId, documentId),
+    onSuccess: (_, { workspaceId, documentId }) => {
+      client.setQueryData<DocumentSummary_Serialize[]>(
+        documentsKey(workspaceId),
+        (current) => current?.filter((document) => document.id !== documentId),
       );
     },
   });

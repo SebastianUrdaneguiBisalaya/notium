@@ -1,24 +1,16 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { formatHotkey } from "@usehotkeys/core";
 import {
   CircleHelpIcon,
-  FileTextIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { cloneElement, useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import type { Workspace_Serialize } from "@notium/ipc";
-import {
-  createDocumentOptions,
-  documentsQueryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  workspacesQueryOptions,
-} from "@notium/query";
+import { documentsQueryOptions, useQuery, workspacesQueryOptions } from "@notium/query";
 import { Button } from "@notium/ui/components/button";
 import {
   Command,
@@ -38,8 +30,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
 } from "@notium/ui/components/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@notium/ui/components/tooltip";
 import logo from "../../../../../../public/notium-logo.png";
@@ -48,6 +38,8 @@ import { libraryTransport } from "../../../lib/transport";
 import { useLibraryUi } from "../../../stores/library-ui";
 import { SettingsDialog } from "../../preferences/components/settings-dialog";
 import { ShortcutsDialog } from "../../shortcuts/components/shortcuts-dialog";
+import { useCreateDocument } from "../use-create-document";
+import { DocumentMenuItem } from "./document-menu-item";
 import { SidebarToggle } from "./sidebar-toggle";
 import { WorkspaceDialog } from "./workspace-dialog";
 
@@ -56,29 +48,30 @@ interface IconActionProps {
   icon: "plus" | "edit" | "settings" | "help";
   onClick(): void;
   disabled?: boolean;
+  tooltip?: boolean;
 }
 
-function IconAction({ label, icon, onClick, disabled }: IconActionProps) {
+function IconAction({ label, icon, onClick, disabled, tooltip = true }: IconActionProps) {
   const Icon = {
     plus: PlusIcon,
     edit: PencilIcon,
     settings: SettingsIcon,
     help: CircleHelpIcon,
   }[icon];
+  const button = (
+    <Button
+      type="button"
+      size="icon-sm"
+      variant="ghost"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+    />
+  );
+  if (!tooltip) return cloneElement(button, undefined, <Icon />);
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={label}
-            onClick={onClick}
-            disabled={disabled}
-          />
-        }
-      >
+      <TooltipTrigger render={button}>
         <Icon />
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
@@ -88,62 +81,37 @@ function IconAction({ label, icon, onClick, disabled }: IconActionProps) {
 
 function WorkspaceGroup({ workspace }: { workspace: Workspace_Serialize }) {
   const t = useTranslation();
-  const navigate = useNavigate();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const client = useQueryClient();
   const documents = useQuery(documentsQueryOptions(libraryTransport, workspace.id));
-  const create = useMutation(createDocumentOptions(libraryTransport, client));
+  const create = useCreateDocument();
   const [editing, setEditing] = useState(false);
-
-  function createDocument(): void {
-    create.mutate(
-      { workspaceId: workspace.id, title: t("library.untitledDocument") },
-      {
-        onSuccess: (document) =>
-          void navigate({
-            to: "/documents/$documentId",
-            params: { documentId: document.summary.id },
-          }),
-      },
-    );
-  }
 
   return (
     <SidebarGroup className="px-0">
-      <SidebarGroupLabel className="pr-16" title={workspace.name}>
-        {workspace.name}
-      </SidebarGroupLabel>
-      <div className="absolute top-2 right-0 flex gap-0.5">
-        <IconAction
-          label={t("library.editWorkspace")}
-          icon="edit"
-          onClick={() => setEditing(true)}
-        />
-        <IconAction
-          label={t("library.createDocument")}
-          icon="plus"
-          onClick={createDocument}
-          disabled={create.isPending}
-        />
+      <div className="group/workspace relative">
+        <SidebarGroupLabel className="pr-16" title={workspace.name}>
+          {workspace.name}
+        </SidebarGroupLabel>
+        {/* Shown on row hover, and on keyboard focus so they stay reachable. */}
+        <div className="absolute top-0.5 right-0 flex gap-0.5 opacity-0 group-focus-within/workspace:opacity-100 group-hover/workspace:opacity-100">
+          <IconAction
+            label={t("library.editWorkspace")}
+            tooltip={false}
+            icon="edit"
+            onClick={() => setEditing(true)}
+          />
+          <IconAction
+            label={t("library.createDocument")}
+            tooltip={false}
+            icon="plus"
+            onClick={() => create.createDocument(workspace.id)}
+            disabled={create.isPending}
+          />
+        </div>
       </div>
       <SidebarGroupContent>
         <SidebarMenu>
           {documents.data?.map((document) => (
-            <SidebarMenuItem key={document.id}>
-              <SidebarMenuButton
-                render={
-                  <Link
-                    to="/documents/$documentId"
-                    params={{ documentId: document.id }}
-                  />
-                }
-                isActive={pathname === `/documents/${document.id}`}
-                tooltip={document.title}
-              >
-                <FileTextIcon />
-                <span>{document.title}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <DocumentMenuItem key={document.id} document={document} />
           ))}
         </SidebarMenu>
         {documents.isPending && (
@@ -197,7 +165,7 @@ export function LibrarySidebar() {
             <Button
               type="button"
               variant="ghost"
-              className="min-w-0 flex-1 justify-start"
+              className="min-w-0 flex-1 justify-start bg-muted hover:bg-muted dark:bg-muted/50 dark:hover:bg-muted/50"
               onClick={() => setSearchOpen(true)}
               aria-label={t("library.search")}
             >
