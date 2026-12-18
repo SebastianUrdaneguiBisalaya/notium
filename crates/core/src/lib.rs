@@ -1,13 +1,8 @@
 //! Application operations that coordinate the backend domains.
 
-/// Local attachment storage, access, and recovery.
-pub mod attachments {
-    pub use notium_attachments::{
-        Attachment, AttachmentError, AttachmentFile, AttachmentStore, REFERENCE_PREFIX, attach,
-        delete, list, open, recover, reference, restore,
-    };
-}
+pub mod attachments;
 pub mod documents;
+pub mod maintenance;
 /// Portable Markdown exports of notes and workspaces.
 pub mod export {
     pub use notium_export::{ExportError, ExportSummary, export_document, export_workspace};

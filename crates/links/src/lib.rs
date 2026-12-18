@@ -232,6 +232,24 @@ pub async fn backfill(transaction: &Transaction<'_>) -> turso::Result<()> {
     Ok(())
 }
 
+/// Removes every link index entry of a workspace.
+///
+/// Call this before permanently deleting documents, then rebuild the index if
+/// the workspace remains.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn clear(transaction: &Transaction<'_>, workspace_id: &str) -> turso::Result<()> {
+    transaction
+        .execute(
+            "DELETE FROM document_links WHERE workspace_id = ?1",
+            [workspace_id],
+        )
+        .await?;
+    Ok(())
+}
+
 /// Rebuilds the active link index for one workspace.
 ///
 /// # Errors

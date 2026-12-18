@@ -1,0 +1,14 @@
+[[permission]]
+identifier = "permanently-delete"
+description = "Allows permanently deleting notes, folders, workspaces, and attachments that are in the trash."
+commands.allow = [
+    "permanently_delete_document",
+    "permanently_delete_folder",
+    "permanently_delete_workspace",
+    "permanently_delete_attachment",
+]
+
+[[permission]]
+identifier = "compact-database"
+description = "Allows shrinking the local database file after permanent deletions."
+commands.allow = ["compact_database"]

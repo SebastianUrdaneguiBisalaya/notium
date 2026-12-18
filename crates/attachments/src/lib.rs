@@ -11,10 +11,13 @@ use std::{collections::HashSet, fs::File, io::Read, path::Path};
 
 use serde::Serialize;
 use specta::Type;
-use turso::{Connection, Row, params, transaction::TransactionBehavior};
+use turso::{
+    Connection, Row, params,
+    transaction::{Transaction, TransactionBehavior},
+};
 use uuid::Uuid;
 
-use notium_db::{Database, connect};
+use notium_db::{Database, connect, exists};
 use notium_workspaces::{LibraryView, location_is_active, workspace_exists};
 
 pub use store::AttachmentStore;
@@ -75,6 +78,12 @@ pub enum AttachmentError {
     /// The attachment is missing or unavailable for the operation.
     #[error("Attachment not found in the workspace")]
     AttachmentNotFound,
+    /// The attachment must be in the trash before it can be permanently deleted.
+    #[error("Only items in the trash can be permanently deleted")]
+    NotInTrash,
+    /// A revision of a remaining note still references the attachment.
+    #[error("Attachment is referenced by a note revision")]
+    InUse,
     /// The source is not a readable file.
     #[error("Source file is unavailable: {0}")]
     SourceUnavailable(String),
@@ -287,6 +296,87 @@ pub async fn restore(database: &Database, workspace_id: &str, attachment_id: &st
         )
         .await?;
     require_update(changed)
+}
+
+/// Permanently deletes a trashed attachment's metadata.
+///
+/// Remove its file with [`remove_files`] after the transaction commits.
+///
+/// # Errors
+///
+/// Returns an error if the attachment is missing, not in the trash, or
+/// referenced by a revision of a remaining note, or storage fails.
+pub async fn purge(
+    transaction: &Transaction<'_>,
+    workspace_id: &str,
+    attachment_id: &str,
+) -> Result<()> {
+    let attachment = read(transaction, workspace_id, attachment_id).await?;
+    if attachment.deleted_at.is_none() {
+        return Err(AttachmentError::NotInTrash);
+    }
+    if exists(
+        transaction,
+        "SELECT EXISTS(
+             SELECT 1 FROM document_revisions r JOIN documents d ON d.id = r.document_id
+             WHERE d.workspace_id = ?1 AND instr(r.markdown, ?2) > 0
+         )",
+        params![workspace_id, reference(attachment_id)],
+    )
+    .await?
+    {
+        return Err(AttachmentError::InUse);
+    }
+    transaction
+        .execute(
+            "DELETE FROM attachments WHERE workspace_id = ?1 AND id = ?2",
+            params![workspace_id, attachment_id],
+        )
+        .await?;
+    Ok(())
+}
+
+/// Permanently deletes the metadata of every attachment in a workspace.
+///
+/// Returns their identifiers so their files can be removed with
+/// [`remove_files`] after the transaction commits.
+///
+/// # Errors
+///
+/// Returns an error if storage fails.
+pub async fn purge_workspace(
+    transaction: &Transaction<'_>,
+    workspace_id: &str,
+) -> turso::Result<Vec<String>> {
+    let mut ids = Vec::new();
+    {
+        let mut rows = transaction
+            .query(
+                "SELECT id FROM attachments WHERE workspace_id = ?1",
+                [workspace_id],
+            )
+            .await?;
+        while let Some(row) = rows.next().await? {
+            ids.push(row.get::<String>(0)?);
+        }
+    }
+    transaction
+        .execute(
+            "DELETE FROM attachments WHERE workspace_id = ?1",
+            [workspace_id],
+        )
+        .await?;
+    Ok(ids)
+}
+
+/// Removes the stored files of permanently deleted attachments.
+///
+/// Files that cannot be removed have no metadata and are removed by
+/// [`recover`] at the next startup.
+pub fn remove_files(store: &AttachmentStore, attachment_ids: &[String]) {
+    for attachment_id in attachment_ids {
+        let _ = std::fs::remove_file(store.file_path(attachment_id));
+    }
 }
 
 /// Removes interrupted copies and stored files that have no metadata.

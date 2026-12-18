@@ -5,6 +5,7 @@ mod document_commands;
 mod export_commands;
 mod history_commands;
 mod link_commands;
+mod trash_commands;
 mod workspace_commands;
 
 use notium_core::{attachments::AttachmentStore, documents::saving::SaveQueue};
@@ -17,6 +18,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use export_commands::*;
     use history_commands::*;
     use link_commands::*;
+    use trash_commands::*;
     use workspace_commands::*;
 
     tauri_specta::Builder::new().commands(tauri_specta::collect_commands![
@@ -54,6 +56,11 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         import_markdown,
         export_document,
         export_workspace,
+        permanently_delete_document,
+        permanently_delete_folder,
+        permanently_delete_workspace,
+        permanently_delete_attachment,
+        compact_database,
     ])
 }
 
