@@ -257,7 +257,7 @@ fn exports_canvases_as_json_canvas_files() -> Result<(), Box<dyn Error>> {
             Err(ExportError::CanvasNotFound)
         ));
 
-        // Importing the workspace export restores the references it can resolve.
+        // Importing the workspace export restores the references to active items.
         let imported = import_canvas(
             &database,
             id,
@@ -271,9 +271,6 @@ fn exports_canvases_as_json_canvas_files() -> Result<(), Box<dyn Error>> {
         );
         assert_eq!(imported.summary.folder_id, None);
         let mut expected = board_content;
-        expected.nodes[3].content = NodeContent::Text {
-            text: "attachments/diagram.png".into(),
-        };
         expected.nodes[4].content = NodeContent::Text {
             text: "Ideas.canvas".into(),
         };

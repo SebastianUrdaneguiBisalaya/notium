@@ -54,6 +54,7 @@ export const commands = {
 	deleteAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_attachment", { workspaceId, attachmentId }, options),
 	restoreAttachment: (workspaceId: string, attachmentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_attachment", { workspaceId, attachmentId }, options),
 	importMarkdown: (workspaceId: string, folderId: string | null, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<Document_Serialize>("import_markdown", { workspaceId, folderId, sourcePath }, options),
+	importFolder: (workspaceId: string, folderId: string | null, sourceDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("import_folder", { workspaceId, folderId, sourceDirectory }, options),
 	exportDocument: (workspaceId: string, documentId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_document", { workspaceId, documentId, parentDirectory }, options),
 	exportCanvas: (workspaceId: string, canvasId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_canvas", { workspaceId, canvasId, parentDirectory }, options),
 	exportWorkspace: (workspaceId: string, parentDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_workspace", { workspaceId, parentDirectory }, options),
@@ -760,6 +761,38 @@ export type GraphNode_Serialize = {
 	title: string,
 	/**  The containing folder, if any. */
 	folderId: string | null,
+};
+
+/**  A failure from a folder import. Nothing is imported when one occurs. */
+export type ImportError =
+/**  The source folder or one of its files cannot be read. */
+{ code: "sourceUnavailable"; detail: string } |
+/**  A `.md` file, by its path in the source folder, is not UTF-8 or has a blank name. */
+{ code: "invalidNote"; detail: string } |
+/**  A `.canvas` file is not a valid JSON Canvas file. */
+{ code: "invalidCanvas"; detail: {
+	/**  The path of the file in the source folder. */
+	path: string,
+	/**  What is wrong with the file. */
+	reason: string,
+} } |
+/**  The workspace or target folder is unavailable. */
+{ code: "locationUnavailable" } |
+/**  Files could not be copied into the attachment store. */
+{ code: "storage"; detail: string } |
+/**  Turso could not complete the operation. */
+{ code: "database"; detail: string };
+
+/**  The result of a completed folder import. */
+export type ImportSummary = {
+	/**  Number of created folders. */
+	folders: number,
+	/**  Number of imported notes. */
+	notes: number,
+	/**  Number of imported canvases. */
+	canvases: number,
+	/**  Number of imported attachments. */
+	attachments: number,
 };
 
 /**  The interface language. */

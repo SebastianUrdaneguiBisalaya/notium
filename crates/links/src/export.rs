@@ -29,7 +29,7 @@ const PATH_ESCAPE: &AsciiSet = &CONTROLS
     .add(b'{')
     .add(b'|')
     .add(b'}');
-const SUFFIX_ESCAPE: &AsciiSet = &CONTROLS
+pub(super) const SUFFIX_ESCAPE: &AsciiSet = &CONTROLS
     .add(b' ')
     .add(b'"')
     .add(b'(')
@@ -204,7 +204,7 @@ fn encode_segments(segments: &[String]) -> String {
         .join("/")
 }
 
-fn wiki_replacement(
+pub(super) fn wiki_replacement(
     markdown: &str,
     link: &Link,
     label: Option<&str>,

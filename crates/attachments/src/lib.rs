@@ -21,6 +21,7 @@ use notium_db::{Database, connect, exists};
 use notium_workspaces::{LibraryView, location_is_active, workspace_exists};
 
 pub use store::AttachmentStore;
+use store::StagedFile;
 
 /// The Markdown destination prefix that references an attachment by identifier.
 pub const REFERENCE_PREFIX: &str = "notium:attachment/";
@@ -145,6 +146,67 @@ pub async fn attach(
     workspace_id: &str,
     source_path: &Path,
 ) -> Result<Attachment> {
+    let pending = stage(store, source_path).await?;
+    attach_pending(database, store, workspace_id, pending).await
+}
+
+#[cfg(test)]
+async fn attach_reader(
+    database: &Database,
+    store: &AttachmentStore,
+    workspace_id: &str,
+    file_name: &str,
+    source: impl Read + Send + 'static,
+) -> Result<Attachment> {
+    let pending = stage_reader(store, file_name, source).await?;
+    attach_pending(database, store, workspace_id, pending).await
+}
+
+async fn attach_pending(
+    database: &Database,
+    store: &AttachmentStore,
+    workspace_id: &str,
+    pending: PendingAttachment,
+) -> Result<Attachment> {
+    let mut connection = connect(database).await?;
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await?;
+    let attachment = record(&transaction, workspace_id, &pending).await?;
+    let id = pending.id.clone();
+    store_files(store, vec![pending])?;
+    if let Err(error) = transaction.commit().await {
+        // Without metadata the moved file is invisible; remove it now rather than at recovery.
+        remove_files(store, &[id]);
+        return Err(error.into());
+    }
+    Ok(attachment)
+}
+
+/// Attachment bytes copied into the store and waiting for their metadata.
+///
+/// The staged copy is removed when the value is dropped without being stored.
+pub struct PendingAttachment {
+    id: String,
+    file_name: String,
+    size: i64,
+    staged: StagedFile,
+}
+
+impl PendingAttachment {
+    /// The identifier the attachment will have once recorded.
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+}
+
+/// Copies a local file into the attachment store's staging area, for
+/// [`record`] and [`store_files`] to make visible within a larger transaction.
+///
+/// # Errors
+///
+/// Returns an error if the source is not a readable file or storage fails.
+pub async fn stage(store: &AttachmentStore, source_path: &Path) -> Result<PendingAttachment> {
     let unavailable = |error: std::io::Error| AttachmentError::SourceUnavailable(error.to_string());
     let file_name = source_path
         .file_name()
@@ -156,16 +218,14 @@ pub async fn attach(
             "Path is not a file".to_owned(),
         ));
     }
-    attach_reader(database, store, workspace_id, &file_name, source).await
+    stage_reader(store, &file_name, source).await
 }
 
-async fn attach_reader(
-    database: &Database,
+async fn stage_reader(
     store: &AttachmentStore,
-    workspace_id: &str,
     file_name: &str,
     mut source: impl Read + Send + 'static,
-) -> Result<Attachment> {
+) -> Result<PendingAttachment> {
     let staging = store.clone();
     let staged = tokio::task::spawn_blocking(move || staging.stage(&mut source))
         .await
@@ -173,33 +233,60 @@ async fn attach_reader(
         .map_err(|error| AttachmentError::Storage(error.to_string()))?;
     let size = i64::try_from(staged.size)
         .map_err(|_| AttachmentError::Storage("File is too large".to_owned()))?;
+    Ok(PendingAttachment {
+        id: Uuid::new_v4().to_string(),
+        file_name: file_name.to_owned(),
+        size,
+        staged,
+    })
+}
 
-    let id = Uuid::new_v4().to_string();
-    let mut connection = connect(database).await?;
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .await?;
-    if !location_is_active(&transaction, workspace_id, None).await? {
+/// Records the metadata of a staged attachment within the caller's transaction.
+///
+/// # Errors
+///
+/// Returns an error if the workspace is unavailable or storage fails.
+pub async fn record(
+    transaction: &Transaction<'_>,
+    workspace_id: &str,
+    pending: &PendingAttachment,
+) -> Result<Attachment> {
+    if !location_is_active(transaction, workspace_id, None).await? {
         return Err(AttachmentError::WorkspaceNotFound);
     }
     transaction
         .execute(
             "INSERT INTO attachments (id, workspace_id, file_name, size_bytes)
              VALUES (?1, ?2, ?3, ?4)",
-            params![id.as_str(), workspace_id, file_name, size],
+            params![
+                pending.id.as_str(),
+                workspace_id,
+                pending.file_name.as_str(),
+                pending.size
+            ],
         )
         .await?;
-    let attachment = read(&transaction, workspace_id, &id).await?;
-    let path = store.file_path(&id);
-    staged
-        .commit(&path)
-        .map_err(|error| AttachmentError::Storage(error.to_string()))?;
-    if let Err(error) = transaction.commit().await {
-        // Without metadata the moved file is invisible; remove it now rather than at recovery.
-        let _ = std::fs::remove_file(&path);
-        return Err(error.into());
+    read(transaction, workspace_id, &pending.id).await
+}
+
+/// Moves recorded attachments into the store, just before the transaction
+/// that records them commits.
+///
+/// If that commit fails, remove the files with [`remove_files`]; [`recover`]
+/// removes any that remain at the next startup.
+///
+/// # Errors
+///
+/// Returns an error if a file cannot be moved.
+pub fn store_files(store: &AttachmentStore, pending: Vec<PendingAttachment>) -> Result<()> {
+    for pending in pending {
+        let path = store.file_path(&pending.id);
+        pending
+            .staged
+            .commit(&path)
+            .map_err(|error| AttachmentError::Storage(error.to_string()))?;
     }
-    Ok(attachment)
+    Ok(())
 }
 
 /// Lists attachments in the active workspace or its explicit trash.
@@ -281,29 +368,6 @@ pub async fn open(
         attachment,
         path: path.to_string_lossy().into_owned(),
     })
-}
-
-/// Returns the only attachment in a workspace with a file name, in any state.
-///
-/// # Errors
-///
-/// Returns an error if storage fails.
-pub async fn find_by_file_name(
-    connection: &Connection,
-    workspace_id: &str,
-    file_name: &str,
-) -> turso::Result<Option<String>> {
-    let mut rows = connection
-        .query(
-            "SELECT id FROM attachments WHERE workspace_id = ?1 AND file_name = ?2 LIMIT 2",
-            params![workspace_id, file_name],
-        )
-        .await?;
-    let Some(row) = rows.next().await? else {
-        return Ok(None);
-    };
-    let id = row.get::<String>(0)?;
-    Ok(rows.next().await?.is_none().then_some(id))
 }
 
 /// Moves an attachment to the trash and keeps its bytes.

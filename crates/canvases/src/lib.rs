@@ -155,20 +155,38 @@ pub async fn create(
     title: &str,
     content: &CanvasContent,
 ) -> Result<Canvas> {
+    let id = Uuid::new_v4().to_string();
+    create_with_id(transaction, &id, workspace_id, folder_id, title, content).await
+}
+
+/// Creates a canvas with an ID chosen in advance, such as when canvases that
+/// are created together refer to each other.
+///
+/// # Errors
+///
+/// Returns an error if the title or content is invalid, the content shows the
+/// canvas itself, the location is unavailable, or storage fails.
+pub async fn create_with_id(
+    transaction: &Transaction<'_>,
+    id: &str,
+    workspace_id: &str,
+    folder_id: Option<&str>,
+    title: &str,
+    content: &CanvasContent,
+) -> Result<Canvas> {
     let title = validate_title(title)?;
-    let content = validate_content(content, None)?;
+    let content = validate_content(content, Some(id))?;
     require_active_location(transaction, workspace_id, folder_id).await?;
 
-    let id = Uuid::new_v4().to_string();
     transaction
         .execute(
             "INSERT INTO canvases (id, workspace_id, folder_id, current_revision)
              VALUES (?1, ?2, ?3, 1)",
-            params![id.as_str(), workspace_id, folder_id],
+            params![id, workspace_id, folder_id],
         )
         .await?;
-    insert_revision(transaction, &id, 1, title, &content).await?;
-    read_active(transaction, workspace_id, &id).await
+    insert_revision(transaction, id, 1, title, &content).await?;
+    read_active(transaction, workspace_id, id).await
 }
 
 /// Lists canvas metadata in the active workspace or its explicit trash.

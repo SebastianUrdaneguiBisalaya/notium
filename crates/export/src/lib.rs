@@ -9,9 +9,11 @@
 //! that show notes, attachments, or canvases become file nodes with paths
 //! relative to the export directory. The export is written to a staging
 //! directory and moved into place only once it is complete, without replacing
-//! existing files.
+//! existing files. [`PathIndex`] finds items by the paths an export gives
+//! them, so imported files can refer to them again.
 
 mod layout;
+mod paths;
 mod write;
 
 use std::{
@@ -35,6 +37,7 @@ use notium_workspaces::location_is_active;
 
 pub use layout::ATTACHMENTS_DIR;
 use layout::{Layout, portable_name, relative_path, split_extension};
+pub use paths::{PathIndex, workspace_paths};
 use write::{Plan, write_plan};
 
 /// The result of a completed export.

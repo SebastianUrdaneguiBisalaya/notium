@@ -4,6 +4,7 @@ use notium_core::{
     Database,
     attachments::{self, Attachment, AttachmentError, AttachmentFile, AttachmentStore},
     documents::{Document, DocumentError, import},
+    import::{self as folder_import, ImportError, ImportSummary},
     workspaces::LibraryView,
 };
 use tauri::State;
@@ -63,4 +64,22 @@ pub async fn import_markdown(
     source_path: PathBuf,
 ) -> Result<Document, DocumentError> {
     import::import_markdown(&database, &workspace_id, folder_id.as_deref(), &source_path).await
+}
+
+#[tauri::command]
+pub async fn import_folder(
+    database: State<'_, Database>,
+    store: State<'_, AttachmentStore>,
+    workspace_id: String,
+    folder_id: Option<String>,
+    source_directory: PathBuf,
+) -> Result<ImportSummary, ImportError> {
+    folder_import::import_folder(
+        &database,
+        &store,
+        &workspace_id,
+        folder_id.as_deref(),
+        &source_directory,
+    )
+    .await
 }

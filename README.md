@@ -29,6 +29,7 @@ editor.
   - [Attachments](#attachments)
   - [Markdown import](#markdown-import)
   - [Export](#export)
+  - [Folder import](#folder-import)
   - [Trash, permanent deletion, and compaction](#trash-permanent-deletion-and-compaction)
 - [IPC API](#ipc-api)
 - [Local data](#local-data)
@@ -66,7 +67,7 @@ editor.
 | Canvases | Boards of text cards, notes, attachments, other canvases, links, and groups connected by edges, saved as full revisions like notes. |
 | Search | Finds notes and canvases by title and content in one ranked search that ignores case and accents. |
 | Attachments | Copies files into app storage, references them by ID from Markdown, and keeps them available to the revisions that use them. |
-| Import | Imports a `.md` file as an editable note and a `.canvas` file as a canvas, each with an initial revision. |
+| Import | Imports a `.md` file as a note, a `.canvas` file as a canvas, or a whole folder, such as an Obsidian vault or a Notium export, with its notes, canvases, and attachments. |
 | Export | Exports a note, a canvas, or a whole workspace as `.md` and `.canvas` files with relative links and copied attachments. |
 | Trash | Recoverable deletion for workspaces, folders, notes, canvases, and attachments, plus permanent deletion and database compaction. |
 
@@ -111,7 +112,7 @@ frontend and backend cannot drift apart.
 | `notium-search` | Normalizes and indexes the current text of notes and canvases, and ranks search results. |
 | `notium-links` | Parses and resolves internal links, maintains the link index, preserves links on renames and moves, and rewrites links for export. |
 | `notium-attachments` | Stores attachment files safely, records their metadata, controls access, and recovers from interrupted copies. |
-| `notium-export` | Builds portable Markdown and JSON Canvas exports of a note, a canvas, or a workspace. |
+| `notium-export` | Builds portable Markdown and JSON Canvas exports of a note, a canvas, or a workspace, and finds items by the paths exports give them. |
 | `notium-preferences` | Stores the interface preferences: theme mode, language, IANA time zone, and color palette. |
 | `notium-core` | The application API. Coordinates operations that span several domains in a single transaction. |
 | `notium-desktop` | Tauri app wiring, commands, permissions, and the TypeScript binding exporter. |
@@ -407,10 +408,14 @@ revision shows, including group backgrounds.
   path of the attachment. Text, link, and group nodes and every edge keep their content.
 - A node whose target is not exported becomes a text node that says it is unavailable, and a
   group background that is not exported is left out.
-- An import is titled after the file name. A `file` node whose path names an active note from the
-  workspace root becomes a note node with its subpath; any other `file` node becomes a text node
-  that shows the path. A group background such as `attachments/diagram.png` keeps the workspace
-  attachment with that file name, if only one has it.
+- An import is titled after the file name. A `file` node or group background keeps the note,
+  canvas, or attachment that its path names as a workspace export writes it, such as
+  `Projects/Plan.md`, `Ideas.canvas`, or `attachments/diagram.png`. Paths match exactly, by the
+  portable names an export gives (so `Q1- Plans/Goals- 2027.md` finds the note `Goals: 2027` in the
+  folder `Q1: Plans`) with case ignored, or else by a file name that only one item has, which is how
+  the files of a canvas export are found. A note node keeps its subpath.
+- A `file` node whose path finds nothing becomes a text node that shows the path, and such a group
+  background is left out. Notes with the same title in the same folder cannot be told apart.
 - A file that is not valid JSON Canvas, or whose content fails canvas validation, is rejected and
   nothing is created.
 
@@ -513,6 +518,24 @@ Research/
 - The export is written to a staging directory and moved into place only when it is complete, so
   a failed export leaves nothing behind and existing files are never replaced.
 
+### Folder import
+
+A folder, such as an Obsidian vault or a Notium export, can be imported into a workspace folder or
+the workspace root in one step.
+
+- Subfolders become folders, including empty ones. `.md` files become notes and `.canvas` files
+  become canvases, titled after their file names, each with an initial revision. Every other file
+  becomes an attachment.
+- Names that start with `.`, such as `.obsidian`, and symbolic links are skipped.
+- Links and images in notes that name an imported file, such as `![](../assets/diagram.png)`,
+  `![Report](files/my%20report.pdf#page=2)`, or `![[diagram.png]]`, become attachment references
+  that keep their suffix. Paths are tried from the note's folder, then from the imported folder,
+  then by a file name that only one imported file has. Other links are kept as written.
+- Canvas file nodes and group backgrounds find imported notes, canvases, and attachments by their
+  path from the imported folder, in the same way as a `.canvas` import.
+- The import happens in one transaction: a file that cannot be read, a `.md` file that is not
+  UTF-8, or an invalid `.canvas` file stops it, and nothing is imported.
+
 ### Trash, permanent deletion, and compaction
 
 ```mermaid
@@ -555,7 +578,7 @@ All commands are available as typed functions in `@notium/ipc` (for example
 | Search | `search_workspace` |
 | Canvases | `create_canvas`, `import_canvas`, `list_canvases`, `get_canvas`, `list_referencing_canvases`, `save_canvas`, `move_canvas`, `delete_canvas`, `restore_canvas`, `set_canvas_viewport`, `submit_canvas_save`, `flush_canvas_save`, `list_canvas_revisions`, `get_canvas_revision`, `restore_canvas_revision` |
 | Attachments | `attach_file`, `list_attachments`, `open_attachment`, `delete_attachment`, `restore_attachment` |
-| Import and export | `import_markdown`, `export_document`, `export_canvas`, `export_workspace` |
+| Import and export | `import_markdown`, `import_folder`, `export_document`, `export_canvas`, `export_workspace` |
 | Trash and maintenance | `permanently_delete_document`, `permanently_delete_canvas`, `permanently_delete_folder`, `permanently_delete_workspace`, `permanently_delete_attachment`, `compact_database` |
 | Preferences | `get_preferences`, `update_preferences` |
 

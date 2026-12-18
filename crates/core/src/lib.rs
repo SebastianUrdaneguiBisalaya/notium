@@ -3,6 +3,7 @@
 pub mod attachments;
 pub mod canvases;
 pub mod documents;
+pub mod import;
 pub mod maintenance;
 /// Portable exports of notes, canvases, and workspaces.
 pub mod export {

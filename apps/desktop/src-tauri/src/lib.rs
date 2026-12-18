@@ -78,6 +78,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         delete_attachment,
         restore_attachment,
         import_markdown,
+        import_folder,
         export_document,
         export_canvas,
         export_workspace,

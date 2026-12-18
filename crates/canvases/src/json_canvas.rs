@@ -191,28 +191,16 @@ impl JsonCanvas {
         serde_json::to_string_pretty(self)
     }
 
-    /// Lists the paths of group backgrounds.
-    pub fn background_paths(&self) -> impl Iterator<Item = &str> {
-        self.nodes.iter().filter_map(|node| match &node.kind {
-            JsonNodeKind::Group {
-                background: Some(path),
-                ..
-            } => Some(path.as_str()),
-            _ => None,
-        })
-    }
-
     /// Maps the file to canvas content, which still needs validation.
     ///
-    /// `note` returns the note at a file path, if any, and `attachment` the
-    /// attachment for a group background path. File nodes that point to a
-    /// note become note nodes and keep a valid subpath; other file nodes become
-    /// text nodes that show the path. Backgrounds without an attachment are
-    /// left out.
+    /// `target` returns the note, attachment, or canvas at a file path, if
+    /// any. File nodes become nodes that show their target, and a note node
+    /// keeps a valid subpath; file nodes without a target become text nodes
+    /// that show the path and subpath. A group background keeps its target
+    /// when it is an attachment and is left out otherwise.
     pub fn into_content(
         self,
-        mut note: impl FnMut(&str) -> Option<String>,
-        mut attachment: impl FnMut(&str) -> Option<String>,
+        mut target: impl FnMut(&str) -> Option<CanvasTarget>,
     ) -> CanvasContent {
         let nodes = self
             .nodes
@@ -220,12 +208,16 @@ impl JsonCanvas {
             .map(|node| {
                 let content = match node.kind {
                     JsonNodeKind::Text { text } => NodeContent::Text { text },
-                    JsonNodeKind::File { file, subpath } => match note(&file) {
-                        Some(note_id) => NodeContent::Note {
+                    JsonNodeKind::File { file, subpath } => match target(&file) {
+                        Some(CanvasTarget::Note(note_id)) => NodeContent::Note {
                             note_id,
                             subpath: subpath
                                 .filter(|subpath| subpath.len() > 1 && subpath.starts_with('#')),
                         },
+                        Some(CanvasTarget::Attachment(attachment_id)) => {
+                            NodeContent::Attachment { attachment_id }
+                        }
+                        Some(CanvasTarget::Canvas(canvas_id)) => NodeContent::Canvas { canvas_id },
                         None => NodeContent::Text {
                             text: file + subpath.as_deref().unwrap_or_default(),
                         },
@@ -236,7 +228,14 @@ impl JsonCanvas {
                         background,
                         background_style,
                     } => {
-                        let background = background.as_deref().and_then(&mut attachment);
+                        let background =
+                            background
+                                .as_deref()
+                                .and_then(&mut target)
+                                .and_then(|target| match target {
+                                    CanvasTarget::Attachment(id) => Some(id),
+                                    CanvasTarget::Note(_) | CanvasTarget::Canvas(_) => None,
+                                });
                         NodeContent::Group {
                             label,
                             background_style: background_style.filter(|_| background.is_some()),
@@ -425,14 +424,12 @@ mod tests {
             .to_json()
             .expect("serializable canvas");
         let file = JsonCanvas::parse(&json).expect("valid file");
-        assert_eq!(
-            file.background_paths().collect::<Vec<_>>(),
-            ["attachments/diagram.png"]
-        );
-        let imported = file.into_content(
-            |path| (path == "Projects/Plan.md").then(|| "n".to_owned()),
-            |path| (path == "attachments/diagram.png").then(|| "image".to_owned()),
-        );
+        let imported = file.into_content(|path| match path {
+            "Projects/Plan.md" => Some(CanvasTarget::Note("n".to_owned())),
+            "attachments/diagram.png" => Some(CanvasTarget::Attachment("image".to_owned())),
+            "Board.canvas" => Some(CanvasTarget::Canvas("other".to_owned())),
+            _ => None,
+        });
         let mut expected = content();
         expected.nodes[1].content = NodeContent::Group {
             label: None,
@@ -442,29 +439,22 @@ mod tests {
         expected.nodes[4].content = NodeContent::Text {
             text: UNAVAILABLE_NOTE.to_owned(),
         };
-        expected.nodes[5].content = NodeContent::Text {
-            text: "attachments/diagram.png".to_owned(),
-        };
-        expected.nodes[6].content = NodeContent::Text {
-            text: "Board.canvas".to_owned(),
-        };
         assert_eq!(imported, expected);
     }
 
     #[test]
     fn imports_minimal_files_and_rejects_invalid_ones() {
         let empty = JsonCanvas::parse("{}").expect("empty canvas");
-        assert_eq!(
-            empty.into_content(|_| None, |_| None),
-            CanvasContent::default()
-        );
+        assert_eq!(empty.into_content(|_| None), CanvasContent::default());
         let file = JsonCanvas::parse(
             r##"{"nodes":[{"id":"a","type":"file","file":"Notes/Plan.md","subpath":"#",
                 "x":0,"y":0,"width":10,"height":10,"extra":true}]}"##,
         )
         .expect("file node");
         assert_eq!(
-            file.into_content(|_| Some("n".to_owned()), |_| None).nodes[0].content,
+            file.into_content(|_| Some(CanvasTarget::Note("n".to_owned())))
+                .nodes[0]
+                .content,
             NodeContent::Note {
                 note_id: "n".to_owned(),
                 subpath: None
