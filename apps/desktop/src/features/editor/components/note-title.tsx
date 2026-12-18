@@ -15,11 +15,11 @@ export function NoteTitle({ summary }: { summary: DocumentSummary_Serialize }) {
       input.value = summary.title;
       return;
     }
-    rename.mutate({
-      workspaceId: summary.workspaceId,
-      documentId: summary.id,
-      title,
-    });
+    rename.mutate(
+      { workspaceId: summary.workspaceId, documentId: summary.id, title },
+      // The saved title can differ from the typed one, for example with a counter.
+      { onSuccess: (saved) => void (input.value = saved.summary.title) },
+    );
   }
 
   return (

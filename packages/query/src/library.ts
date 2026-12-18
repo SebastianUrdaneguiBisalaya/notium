@@ -96,6 +96,28 @@ function cacheSummary(client: QueryClient, summary: DocumentSummary_Serialize): 
   );
 }
 
+/**
+ * Renaming rewrites the links in other notes. Reloads the loaded notes whose text
+ * changed, so an editor cannot save the old links back.
+ */
+async function reloadRewritten(
+  transport: LibraryTransport,
+  client: QueryClient,
+): Promise<void> {
+  const loaded = client.getQueriesData<Document_Serialize>({ queryKey: ["document"] });
+  await Promise.all(
+    loaded.map(async ([queryKey, cached]) => {
+      if (!cached) return;
+      const { workspaceId, id } = cached.summary;
+      const fresh = await transport.getDocument(workspaceId, id).catch(() => null);
+      // A note that cannot be read, such as a deleted one, is dropped too.
+      if (fresh?.markdown !== cached.markdown) {
+        await client.resetQueries({ queryKey, exact: true });
+      }
+    }),
+  );
+}
+
 export const saveDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
   mutationOptions({
     mutationKey: ["documents", "save"],
@@ -169,7 +191,10 @@ export const renameDocumentOptions = (transport: LibraryTransport, client: Query
         documentId,
         await availableTitle(transport, client, workspaceId, title, documentId),
       ),
-    onSuccess: ({ summary }) => cacheSummary(client, summary),
+    onSuccess: async ({ summary }) => {
+      cacheSummary(client, summary);
+      await reloadRewritten(transport, client);
+    },
   });
 
 export const deleteDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
