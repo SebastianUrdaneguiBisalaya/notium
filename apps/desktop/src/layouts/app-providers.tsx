@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@notium/query";
 import { Toaster } from "@notium/ui/components/toast";
 import { InterfaceProvider } from "../features/preferences/components/interface-provider";
 import { queryClient } from "../lib/client";
+import { TooltipProvider } from "@notium/ui/components/tooltip"
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -19,7 +20,11 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <InterfaceProvider>
-        <Notifications>{children}</Notifications>
+        <Notifications>
+          <TooltipProvider>
+            {children}
+          </TooltipProvider>
+        </Notifications>
       </InterfaceProvider>
     </QueryClientProvider>
   );
