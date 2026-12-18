@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "@tauri-apps/api": "catalog:",
-    "@tauri-apps/plugin-dialog": "catalog:"
+    "@tauri-apps/plugin-dialog": "catalog:",
+    "@tauri-apps/plugin-opener": "catalog:"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
