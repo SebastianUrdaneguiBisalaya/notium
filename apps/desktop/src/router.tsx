@@ -12,6 +12,7 @@ import { queryClient } from "./lib/client";
 import { CanvasPage } from "./pages/canvas";
 import { DocumentPage } from "./pages/document";
 import { ErrorPage } from "./pages/error";
+import { GraphPage } from "./pages/graph";
 import { HomePage } from "./pages/home";
 import { NotFoundPage } from "./pages/not-found";
 import { OnboardingPage } from "./pages/onboarding";
@@ -42,6 +43,11 @@ const canvasRoute = createRoute({
   path: "/canvases/$canvasId",
   component: CanvasPage,
 });
+const graphRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/graph",
+  component: GraphPage,
+});
 const trashRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/trash",
@@ -63,7 +69,7 @@ const onboardingRoute = createRoute({
   },
 });
 const routeTree = rootRoute.addChildren([
-  appRoute.addChildren([homeRoute, documentRoute, canvasRoute, trashRoute]),
+  appRoute.addChildren([homeRoute, documentRoute, canvasRoute, graphRoute, trashRoute]),
   onboardingRoute,
 ]);
 type AppRouter = Router<typeof routeTree>;

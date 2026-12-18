@@ -13,6 +13,7 @@ import type {
   CanvasSummary_Serialize,
   CardConversion_Serialize,
   CanvasRevisionSummary,
+  WorkspaceGraph_Serialize,
   CanvasRevision_Serialize,
   Canvas_Serialize,
   Viewport,
@@ -40,6 +41,7 @@ export interface LibraryTransport {
     content: CanvasContent_Deserialize,
     title: string,
   ): Promise<CardConversion_Serialize>;
+  getWorkspaceGraph(workspaceId: string): Promise<WorkspaceGraph_Serialize>;
   listCanvasRevisions(
     workspaceId: string,
     canvasId: string,
@@ -845,4 +847,12 @@ export const restoreCanvasRevisionOptions = (
       await client.resetQueries({ queryKey: canvasKey(canvasId) });
       await reloadRewritten(transport, client);
     },
+  });
+
+export const graphQueryOptions = (transport: LibraryTransport, workspaceId: string) =>
+  queryOptions({
+    queryKey: ["graph", workspaceId],
+    queryFn: () => transport.getWorkspaceGraph(workspaceId),
+    // Any edit can change it, so it is read again on every visit.
+    gcTime: 0,
   });

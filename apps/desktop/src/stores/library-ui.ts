@@ -4,6 +4,8 @@ interface LibraryUiState {
   sidebarOpen: boolean;
   searchOpen: boolean;
   searchQuery: string;
+  graphWorkspaceId: string | null;
+  setGraphWorkspaceId(workspaceId: string): void;
   settingsOpen: boolean;
   shortcutsOpen: boolean;
   backlinksOpen: boolean;
@@ -19,6 +21,8 @@ export const useLibraryUi = create<LibraryUiState>((set) => ({
   sidebarOpen: true,
   searchOpen: false,
   searchQuery: "",
+  graphWorkspaceId: null,
+  setGraphWorkspaceId: (graphWorkspaceId) => set({ graphWorkspaceId }),
   settingsOpen: false,
   shortcutsOpen: false,
   backlinksOpen: false,
