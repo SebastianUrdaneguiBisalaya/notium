@@ -17,6 +17,9 @@ export {
   createDocumentOptions,
   renameDocumentOptions,
   deleteDocumentOptions,
+  saveDocumentOptions,
+  documentKey,
+  documentQueryOptions,
 } from "./library";
 export type { LibraryTransport } from "./library";
 export {

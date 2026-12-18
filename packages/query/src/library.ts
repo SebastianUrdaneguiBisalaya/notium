@@ -19,6 +19,12 @@ export interface LibraryTransport {
     title: string,
   ): Promise<Document_Serialize>;
   deleteDocument(workspaceId: string, documentId: string): Promise<null>;
+  getDocument(workspaceId: string, documentId: string): Promise<Document_Serialize>;
+  saveDocument(
+    workspaceId: string,
+    documentId: string,
+    markdown: string,
+  ): Promise<Document_Serialize>;
 }
 
 export const workspacesKey = ["workspaces", "active"] as const;
@@ -63,6 +69,68 @@ export const renameWorkspaceOptions = (
         ),
       );
     },
+  });
+
+export const documentKey = (documentId: string) => ["document", documentId] as const;
+
+export const documentQueryOptions = (
+  transport: LibraryTransport,
+  workspaceId: string,
+  documentId: string,
+) =>
+  queryOptions({
+    queryKey: documentKey(documentId),
+    queryFn: () => transport.getDocument(workspaceId, documentId),
+  });
+
+/** Records new metadata without replacing text that may have newer edits. */
+function cacheSummary(client: QueryClient, summary: DocumentSummary_Serialize): void {
+  client.setQueryData<DocumentSummary_Serialize[]>(
+    documentsKey(summary.workspaceId),
+    (current) =>
+      current?.map((document) => (document.id === summary.id ? summary : document)),
+  );
+  client.setQueryData<Document_Serialize>(
+    documentKey(summary.id),
+    (current) => current && { ...current, summary },
+  );
+}
+
+/**
+ * Renaming rewrites the links in other notes. Reloads the loaded notes whose text
+ * changed, so an editor cannot save the old links back.
+ */
+async function reloadRewritten(
+  transport: LibraryTransport,
+  client: QueryClient,
+): Promise<void> {
+  const loaded = client.getQueriesData<Document_Serialize>({ queryKey: ["document"] });
+  await Promise.all(
+    loaded.map(async ([queryKey, cached]) => {
+      if (!cached) return;
+      const { workspaceId, id } = cached.summary;
+      const fresh = await transport.getDocument(workspaceId, id).catch(() => null);
+      // A note that cannot be read, such as a deleted one, is dropped too.
+      if (fresh?.markdown !== cached.markdown) {
+        await client.resetQueries({ queryKey, exact: true });
+      }
+    }),
+  );
+}
+
+export const saveDocumentOptions = (transport: LibraryTransport, client: QueryClient) =>
+  mutationOptions({
+    mutationKey: ["documents", "save"],
+    mutationFn: ({
+      workspaceId,
+      documentId,
+      markdown,
+    }: {
+      workspaceId: string;
+      documentId: string;
+      markdown: string;
+    }) => transport.saveDocument(workspaceId, documentId, markdown),
+    onSuccess: ({ summary }) => cacheSummary(client, summary),
   });
 
 /** Appends a counter to a title already used by another document. */
@@ -123,12 +191,9 @@ export const renameDocumentOptions = (transport: LibraryTransport, client: Query
         documentId,
         await availableTitle(transport, client, workspaceId, title, documentId),
       ),
-    onSuccess: ({ summary }) => {
-      client.setQueryData<DocumentSummary_Serialize[]>(
-        documentsKey(summary.workspaceId),
-        (current) =>
-          current?.map((document) => (document.id === summary.id ? summary : document)),
-      );
+    onSuccess: async ({ summary }) => {
+      cacheSummary(client, summary);
+      await reloadRewritten(transport, client);
     },
   });
 

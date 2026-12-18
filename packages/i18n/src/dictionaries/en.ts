@@ -30,6 +30,8 @@ export const en = {
   "tabs.newTab": "New tab",
   "tabs.open": "Open a new tab",
   "tabs.close": "Close {title}",
+  "editor.placeholder": "Start writing…",
+  "editor.content": "Note content",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.toggleSidebar": "Show or hide sidebar",
   "shortcuts.openSearch": "Open search",
