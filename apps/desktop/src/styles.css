@@ -1,19 +1,5 @@
 @import "@notium/ui/globals.css";
 
-.onboarding-layout {
-  --onboarding-min-inset: 2.25rem;
-  padding-block: max(
-    var(--onboarding-min-inset),
-    calc((100dvh - var(--first-step-height, 100dvh)) / 2)
-  );
-}
-
-@media (width >= 40rem) {
-  .onboarding-layout {
-    --onboarding-min-inset: 3rem;
-  }
-}
-
 /* Keep the default dark sidebar in the same neutral scale as the rest of the app. */
 .dark {
   --sidebar-primary: var(--primary);
