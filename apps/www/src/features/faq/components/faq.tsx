@@ -22,7 +22,7 @@ export function Faq() {
         {t("www.faq.heading")}
       </h2>
       <div data-reveal>
-        <Accordion defaultValue={["account"]} className="border-y">
+        <Accordion keepMounted defaultValue={["account"]} className="border-y">
           {questions.map((id) => (
             <AccordionItem key={id} value={id}>
               <AccordionTrigger className="py-5 text-[17px] font-semibold">

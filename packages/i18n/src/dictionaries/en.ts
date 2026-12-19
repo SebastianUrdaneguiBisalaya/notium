@@ -1,7 +1,7 @@
 export const en = {
-  "www.meta.title": "Notium — notes that keep every version",
+  "www.meta.title": "Notium — local-first Markdown notes with version history",
   "www.meta.description":
-    "Local-first Markdown notes with version history, links, canvases and portable exports.",
+    "Markdown notes app for macOS and Windows with full version history, internal links, canvases and portable exports. Local-first, with no account needed.",
   "www.nav.features": "Features",
   "www.nav.files": "Your files",
   "www.nav.faq": "FAQ",

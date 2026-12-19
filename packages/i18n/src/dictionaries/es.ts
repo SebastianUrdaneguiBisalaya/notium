@@ -1,9 +1,9 @@
 import type { Dictionary } from "./en";
 
 export const es = {
-  "www.meta.title": "Notium — notas que conservan cada versión",
+  "www.meta.title": "Notium — notas Markdown locales con historial de versiones",
   "www.meta.description":
-    "Notas Markdown locales con historial, enlaces, lienzos y exportaciones portables.",
+    "App de notas Markdown para macOS y Windows con historial de versiones, enlaces internos, lienzos y exportaciones portables. Local y sin cuenta.",
   "www.nav.features": "Funciones",
   "www.nav.files": "Tus archivos",
   "www.nav.faq": "Preguntas",
