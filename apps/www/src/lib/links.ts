@@ -13,3 +13,4 @@ export const authorWebsite = "https://sebastianurdanegui.com";
 export function externalLinkProps(href: string) {
   return href.startsWith("https://") ? { target: "_blank", rel: "noreferrer" } : {};
 }
+export const siteUrl = "https://notium.sebastianurdanegui.com";
