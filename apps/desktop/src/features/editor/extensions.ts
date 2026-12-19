@@ -41,7 +41,8 @@ export function editorExtensions(
     CodeBlockLowlight.configure({ lowlight }),
     TaskList,
     TaskItem.configure({ nested: true }),
-    TableKit,
+    // Columns are resized by dragging their borders.
+    TableKit.configure({ table: { resizable: true } }),
     attachmentImage(workspaceId),
     FileHandler.configure({
       onPaste: (editor, files) => host.attachContent(editor, files),
