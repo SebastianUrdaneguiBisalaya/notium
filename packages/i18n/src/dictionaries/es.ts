@@ -1,6 +1,148 @@
 import type { Dictionary } from "./en";
 
 export const es = {
+  "www.meta.title": "Notium — notas que conservan cada versión",
+  "www.meta.description":
+    "Notas Markdown locales con historial, enlaces, lienzos y exportaciones portables.",
+  "www.nav.features": "Funciones",
+  "www.nav.files": "Tus archivos",
+  "www.nav.faq": "Preguntas",
+  "www.nav.download": "Descargar",
+  "www.nav.github": "Ver Notium en GitHub",
+  "www.hero.line1": "Escríbelo.",
+  "www.hero.line2": "Conserva cada versión.",
+  "www.hero.description":
+    "Notium es una app de notas Markdown que funciona en tu equipo. Enlaza tus ideas, organízalas en un lienzo y vuelve a cualquier borrador anterior. Sin cuenta ni servidor.",
+  "www.hero.download": "Descargar Notium",
+  "www.hero.github": "Ver en GitHub",
+  "www.app.label": "Vista previa de Notium",
+  "www.app.workspace": "Ingeniería",
+  "www.app.folder": "Plataforma",
+  "www.app.note": "ADR 004 — Base de datos local",
+  "www.app.debug": "Depuración — cola de sincronización",
+  "www.app.api": "Notas de API — proyectos",
+  "www.app.release": "Lista de lanzamiento",
+  "www.app.snippets": "Comandos de Shell y Git",
+  "www.app.standup": "Reunión diaria",
+  "www.app.architecture": "Arquitectura del servicio",
+  "www.app.noteMarkdown":
+    "Guardamos las notas en una **base de datos Turso local** para que sigan disponibles sin conexión y cada guardado cree una revisión duradera. El plan está en [[Lista de lanzamiento]] y el formato en la [documentación de exportación](https://github.com/SebastianUrdaneguiBisalaya/notium).\n\n## Contexto\n\nLa clave del registro es `workspace_id`. El ==editor debe abrir de inmediato==, ~~tras sincronizar con un servidor~~ <u>con o sin red</u>.\n\n### Opciones evaluadas\n\n- Archivos planos en disco\n- Una base de datos remota\n- Una base de datos local con exportación a Markdown\n\n1. Escribir la migración\n2. Guardar la primera revisión\n3. Exportar y comparar\n\n- [x] Verificar la migración en macOS\n- [ ] Probar el instalador de Windows\n\n> Los datos locales deben seguir siendo útiles aunque el servicio desaparezca.\n\n```rust\npub fn save(db: &Database, note: &Note) -> Result<Revision> {\n    let next = note.revision + 1; // el historial solo crece\n    db.insert_revision(note.id, next, &note.markdown)\n}\n```\n\n---\n\n| Decisión | Estado | Responsable |\n| --- | --- | --- |\n| Base de datos local | Aceptada | Plataforma |\n| Sincronización | Pospuesta | Sync |\n\nEl almacenamiento crece como $S = n \\cdot r$ para notas y revisiones; filas ligeras como H<sub>2</sub>O importan con 10<sup>5</sup> guardados.\n\n$$\nS = \\sum_{i=1}^{n} N_i \\times R_i\n$$\n\n![Hojas de papel](/bg.png)",
+  "www.app.debugMarkdown":
+    "La cola seguía reintentando tras cerrar el espacio.\n\n```text\nERROR sync: connection closed (os error 54)\nWARN  sync: retry 214 in 0ms\n```\n\n**Causa:** el bucle de reintentos nunca comprobaba la cancelación.\n\n**Solución:** detenerlo al cerrar el espacio. Ver [[Notas de API — proyectos]].",
+  "www.app.apiMarkdown":
+    'El endpoint de proyectos devuelve los espacios de un usuario.\n\n```bash\ncurl https://api.example.dev/projects\n# 200 {"projects":[{"id":"p_1","name":"notium"}]}\n```\n\n| Código | Significado |\n| --- | --- |\n| 200 | Proyectos devueltos |\n| 401 | Falta el token |\n| 404 | Proyecto no encontrado |',
+  "www.app.releaseMarkdown":
+    "- [x] Subir la versión\n- [x] Ejecutar las migraciones en una copia\n- [ ] Firmar la build de macOS\n- [ ] Probar el instalador de Windows\n- [ ] Publicar las notas de la versión",
+  "www.app.snippetsMarkdown":
+    "```bash\ngit log --oneline main..HEAD\ngit rebase --onto main old-base feature\nlsof -i :3000\n```",
+  "www.app.standupMarkdown":
+    "## Ayer\n\nCorregí los reintentos de [[Depuración — cola de sincronización]].\n\n## Hoy\n\n- Revisar el formato de exportación\n- Redactar [[ADR 004 — Base de datos local]]",
+  "www.mock.history.context": "## Cola de sincronización",
+  "www.mock.history.removed": "Reintentar cada petición fallida sin fin.",
+  "www.mock.history.added1": "Reintentar hasta cinco veces.",
+  "www.mock.history.added2": "Detenerse al cerrar el espacio.",
+  "www.mock.links.body":
+    "La decisión está en [[ADR 004 — Base de datos local]] y sale con la [[Lista de lanzamiento]].",
+  "www.mock.search.result1": "Café API — registro de peticiones",
+  "www.mock.search.result2": "Depuración — caché",
+  "www.mock.search.result3": "Arquitectura de caché",
+  "www.mock.canvas.card": "Máximo **cinco** reintentos.",
+  "www.mock.canvas.group": "Escritorio",
+  "www.mock.trash.note": "Propuesta de sync antigua",
+  "www.mock.trash.canvas": "Borrador de arquitectura",
+  "www.app.personal": "Personal",
+  "www.app.personalReading": "Lecturas",
+  "www.app.personalJournal": "Diario",
+  "www.app.side": "Proyectos propios",
+  "www.app.sideCli": "Herramientas CLI",
+  "www.app.sideWebsite": "Sitio web",
+  "www.format.lead": "Tus notas viven en una base de datos en tu computadora.",
+  "www.format.detail":
+    "Trabaja sin conexión, conserva todo el historial y llévate todo en Markdown cuando quieras.",
+  "www.principle.local.title": "Primero lo local",
+  "www.principle.local.body":
+    "Todo se guarda en tu equipo. No necesitas registrarte ni depender de un servicio remoto.",
+  "www.principle.history.title": "El historial nunca se reescribe",
+  "www.principle.history.body":
+    "Cada guardado añade una revisión. Restaurar una versión anterior crea otra, así que el trabajo posterior sigue ahí.",
+  "www.principle.portable.title": "Portable por diseño",
+  "www.principle.portable.body":
+    "Exporta archivos .md y JSON Canvas con enlaces relativos y adjuntos incluidos.",
+  "www.features.heading": "Un cuaderno que recuerda cómo llegaste hasta aquí",
+  "www.feature.history.title": "Historial de versiones",
+  "www.feature.history.body":
+    "Elige una revisión, mira los cambios línea por línea y restáurala sin perder las siguientes.",
+  "www.feature.links.title": "Enlaces que resisten cambios de nombre",
+  "www.feature.links.body":
+    "Usa wikienlaces o enlaces Markdown. Al renombrar o mover una nota, Notium los actualiza.",
+  "www.feature.search.title": "Búsqueda flexible",
+  "www.feature.search.body":
+    "Busca en notas y lienzos sin distinguir mayúsculas ni acentos: cafe encuentra Café.",
+  "www.feature.canvas.title": "Lienzos junto a tus notas",
+  "www.feature.canvas.body":
+    "Organiza tarjetas, notas, archivos y enlaces; agrúpalos y conéctalos. Se guardan como JSON Canvas con historial.",
+  "www.more.heading": "Todo lo demás que esperas",
+  "www.more.editor.title": "Un editor Markdown completo",
+  "www.more.editor.body":
+    "Escribe / para insertar títulos, tareas, tablas, bloques de código y fórmulas.",
+  "www.more.graph.title": "Vista de grafo",
+  "www.more.graph.body":
+    "Descubre las conexiones de todo un espacio o solo las notas cercanas a la que lees.",
+  "www.more.import.title": "Trae tu bóveda de Obsidian",
+  "www.more.import.body":
+    "Importa una carpeta completa: notas, lienzos, subcarpetas y adjuntos.",
+  "www.more.trash.title": "Nada se pierde por accidente",
+  "www.more.trash.body":
+    "Al borrar, los elementos van a la papelera. Eliminarlos definitivamente requiere otro paso.",
+  "www.more.attachments.title": "Adjuntos que permanecen",
+  "www.more.attachments.body":
+    "Los archivos se copian a Notium y siguen disponibles en todas las versiones que los usan.",
+  "www.more.palette.title": "Hazlo tuyo",
+  "www.more.palette.body":
+    "Claro u oscuro, elige una paleta y usa la app en inglés o español.",
+  "www.shortcuts.heading": "Todo desde el teclado",
+  "www.shortcuts.body":
+    "Abre, crea y navega sin soltar el teclado. En Windows, usa Ctrl en lugar de ⌘.",
+  "www.shortcuts.search": "Buscar",
+  "www.shortcuts.note": "Nueva nota",
+  "www.shortcuts.folder": "Nueva carpeta",
+  "www.shortcuts.canvas": "Nuevo lienzo",
+  "www.shortcuts.graph": "Abrir el grafo",
+  "www.shortcuts.sidebar": "Mostrar u ocultar la barra lateral",
+  "www.faq.heading": "Preguntas y respuestas",
+  "www.faq.account.q": "¿Necesito una cuenta?",
+  "www.faq.account.a": "No. Notium funciona sin cuenta ni servidor.",
+  "www.faq.storage.q": "¿Dónde se guardan mis notas?",
+  "www.faq.storage.a":
+    "En una base de datos Turso local dentro de la carpeta de datos de aplicaciones de tu sistema, con los adjuntos en una carpeta contigua.",
+  "www.faq.sync.q": "¿Se sincronizan entre dispositivos?",
+  "www.faq.sync.a":
+    "Todavía no. Tus notas permanecen en el equipo donde las escribes. Puedes exportar un espacio a archivos cuando quieras.",
+  "www.faq.leave.q": "¿Puedo llevarme mis notas después?",
+  "www.faq.leave.a":
+    "Sí. Exporta una nota, un lienzo o un espacio completo como archivos .md y .canvas que puedes abrir en otros editores.",
+  "www.faq.cost.q": "¿Cuánto cuesta?",
+  "www.faq.cost.a":
+    "Nada para uso no comercial. El código está disponible bajo la licencia PolyForm Noncommercial 1.0.0.",
+  "www.download.heading": "Empieza un cuaderno que perdure",
+  "www.download.body":
+    "Descarga Notium y escribe tu primera nota. Sin registro de por medio.",
+  "www.download.appleSilicon": "macOS, Apple Silicon",
+  "www.download.appleIntel": "macOS, Intel",
+  "www.download.windows": "Windows, x64",
+  "www.footer.description":
+    "Notas Markdown locales con historial completo, enlaces internos y exportaciones portables.",
+  "www.footer.product": "Producto",
+  "www.footer.resources": "Recursos",
+  "www.footer.legal": "Legal",
+  "www.footer.releases": "Versiones",
+  "www.footer.docs": "Documentación",
+  "www.footer.report": "Reportar un problema",
+  "www.footer.contributing": "Contribuir",
+  "www.footer.license": "Licencia",
+  "www.footer.security": "Seguridad",
+  "www.footer.conduct": "Código de conducta",
+  "www.footer.copyright": "© 2026 Sebastian Urdanegui Bisalaya",
   "navigation.home": "Inicio",
   "navigation.getStarted": "Comenzar",
   "navigation.label": "Navegación principal",

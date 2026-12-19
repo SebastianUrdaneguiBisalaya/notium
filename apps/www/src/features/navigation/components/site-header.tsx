@@ -1,0 +1,51 @@
+import { GitHubLight } from "@ridemountainpig/svgl-react";
+import { useTranslation } from "@notium/i18n/react";
+import { Button } from "@notium/ui/components/button";
+import { Brand } from "../../../components/brand";
+import { LinkButton } from "../../../components/link-button";
+import { repository } from "../../../lib/links";
+
+const links = [
+  { href: "#features", label: "www.nav.features" },
+  { href: "#format", label: "www.nav.files" },
+  { href: "#faq", label: "www.nav.faq" },
+] as const;
+
+export function SiteHeader() {
+  const t = useTranslation();
+  return (
+    <header className="fixed inset-x-0 top-0 z-40 border-b bg-background/95 backdrop-blur">
+      <nav
+        aria-label={t("navigation.label")}
+        className="mx-auto flex h-16 w-full max-w-[74rem] items-center gap-3 px-5 sm:px-8 md:gap-8"
+      >
+        <Brand />
+        <div className="hidden gap-7 md:flex">
+          {links.map(({ href, label }) => (
+            <a
+              key={href}
+              href={href}
+              className="text-[15px] font-medium text-foreground/70 transition-colors hover:text-foreground"
+            >
+              {t(label)}
+            </a>
+          ))}
+        </div>
+        <span className="flex-1" />
+        <div className="flex items-center gap-1">
+          <Button
+            nativeButton={false}
+            variant="ghost"
+            size="icon-lg"
+            render={<a href={repository} aria-label={t("www.nav.github")} />}
+          >
+            <GitHubLight className="size-5" aria-hidden />
+          </Button>
+          <LinkButton href="#download" className="h-10 px-4">
+            {t("www.nav.download")}
+          </LinkButton>
+        </div>
+      </nav>
+    </header>
+  );
+}

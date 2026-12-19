@@ -72,10 +72,36 @@
       "name": "@notium/www",
       "version": "0.1.0",
       "dependencies": {
+        "@notium/i18n": "workspace:*",
         "@notium/ui": "workspace:*",
+        "@ridemountainpig/svgl-react": "catalog:",
+        "@tiptap/core": "catalog:",
+        "@tiptap/extension-code-block-lowlight": "catalog:",
+        "@tiptap/extension-highlight": "catalog:",
+        "@tiptap/extension-image": "catalog:",
+        "@tiptap/extension-list": "catalog:",
+        "@tiptap/extension-mathematics": "catalog:",
+        "@tiptap/extension-subscript": "catalog:",
+        "@tiptap/extension-superscript": "catalog:",
+        "@tiptap/extension-table": "catalog:",
+        "@tiptap/extension-typography": "catalog:",
+        "@tiptap/markdown": "catalog:",
+        "@tiptap/pm": "catalog:",
+        "@tiptap/react": "catalog:",
+        "@tiptap/starter-kit": "catalog:",
+        "@xyflow/react": "catalog:",
+        "cn": "catalog:",
+        "graphology": "catalog:",
+        "graphology-layout-forceatlas2": "catalog:",
+        "graphology-types": "catalog:",
+        "gsap": "catalog:",
+        "katex": "catalog:",
+        "lowlight": "catalog:",
+        "lucide-react": "catalog:",
         "next": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
+        "sigma": "catalog:",
       },
       "devDependencies": {
         "@tailwindcss/turbopack": "catalog:",
@@ -164,6 +190,7 @@
     "@fontsource-variable/manrope": "5.3.2",
     "@headless-tree/core": "1.8.1",
     "@headless-tree/react": "1.8.1",
+    "@ridemountainpig/svgl-react": "1.0.20",
     "@shadcn/react": "0.3.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@tailwindcss/vite": "4.3.3",
@@ -173,6 +200,7 @@
     "@tauri-apps/cli": "2.13.1",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-opener": "2.7.3",
+    "@tiptap/core": "3.35.2",
     "@tiptap/extension-bubble-menu": "3.35.2",
     "@tiptap/extension-code-block-lowlight": "3.35.2",
     "@tiptap/extension-file-handler": "3.35.2",
@@ -204,6 +232,7 @@
     "graphology": "0.26.0",
     "graphology-layout-forceatlas2": "0.10.1",
     "graphology-types": "0.24.8",
+    "gsap": "3.15.1",
     "katex": "0.16.25",
     "lowlight": "3.3.0",
     "lucide-react": "1.94.0",
@@ -547,6 +576,8 @@
     "@radix-ui/react-use-layout-effect": ["@radix-ui/react-use-layout-effect@1.1.6", "", { "peerDependencies": { "@types/react": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-mnR6QNdzRgmbQdGUqsX87EfKC+4xYwrOJcRNAJB8P4GrNOPBovLC+0RNqYCsKY9wVy2UklIL+dnqR9g3WBEMDQ=="],
 
     "@radix-ui/utils": ["@radix-ui/utils@0.0.6", "", { "peerDependencies": { "@types/react": "*", "@types/react-dom": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc", "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react", "@types/react-dom", "react", "react-dom"] }, "sha512-gfiIWTTtCgsc9NdT89uJy7FVFpWQrmDUkhM1sPrT4t3EXuNTUzUH7g2HoLm3VH8IMOFoBCQ6E5bM8UMtIl+vzQ=="],
+
+    "@ridemountainpig/svgl-react": ["@ridemountainpig/svgl-react@1.0.20", "", { "peerDependencies": { "react": "^16.8 || ^17.0 || ^18.0 || ^19.0", "react-dom": "^16.8 || ^17.0 || ^18.0 || ^19.0" } }, "sha512-dTWwHgdBbXuqD4Qy+QYz+t1vQzmaZqH70B+C7G0k0x+g5lyj57besIcC/WzhMgrIP2l27jMBUIbXbYnD0w/UJQ=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.5.1", "", { "os": "android", "cpu": "arm" }, "sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ=="],
 
@@ -995,6 +1026,8 @@
     "graphology-types": ["graphology-types@0.24.8", "", {}, "sha512-hDRKYXa8TsoZHjgEaysSRyPdT6uB78Ci8WnjgbStlQysz7xR52PInxNsmnB7IBOM1BhikxkNyCVEFgmPKnpx3Q=="],
 
     "graphology-utils": ["graphology-utils@2.5.2", "", { "peerDependencies": { "graphology-types": ">=0.23.0" } }, "sha512-ckHg8MXrXJkOARk56ZaSCM1g1Wihe2d6iTmz1enGOz4W/l831MBCKSayeFQfowgF8wd+PQ4rlch/56Vs/VZLDQ=="],
+
+    "gsap": ["gsap@3.15.1", "", {}, "sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg=="],
 
     "highlight.js": ["highlight.js@11.11.2", "", {}, "sha512-oaXMACAU0kzOMXBjWpNcX+vlwSBCIAiZ9BHa7gA15NOTtT2L/l8OSZDuqS2XppOhZBPJ7hm4o8ep2kyuip2uEQ=="],
 

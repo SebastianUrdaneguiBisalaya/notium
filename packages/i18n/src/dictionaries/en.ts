@@ -1,4 +1,145 @@
 export const en = {
+  "www.meta.title": "Notium — notes that keep every version",
+  "www.meta.description":
+    "Local-first Markdown notes with version history, links, canvases and portable exports.",
+  "www.nav.features": "Features",
+  "www.nav.files": "Your files",
+  "www.nav.faq": "FAQ",
+  "www.nav.download": "Download",
+  "www.nav.github": "View Notium on GitHub",
+  "www.hero.line1": "Write it down.",
+  "www.hero.line2": "Keep every version.",
+  "www.hero.description":
+    "Notium is a local-first Markdown notes app. Link your ideas, map them on a canvas and go back to any earlier draft. No account, no server.",
+  "www.hero.download": "Download Notium",
+  "www.hero.github": "View on GitHub",
+  "www.app.label": "Notium app preview",
+  "www.app.workspace": "Engineering",
+  "www.app.folder": "Platform",
+  "www.app.note": "ADR 004 — Local database",
+  "www.app.debug": "Debugging log — sync queue",
+  "www.app.api": "API notes — projects",
+  "www.app.release": "Release checklist",
+  "www.app.snippets": "Shell and Git snippets",
+  "www.app.standup": "Daily standup",
+  "www.app.architecture": "Service architecture",
+  "www.app.noteMarkdown":
+    "We keep notes in a **local Turso database** so they stay available offline and every save creates a durable revision. The rollout plan is in [[Release checklist]] and the format is described in the [export docs](https://github.com/SebastianUrdaneguiBisalaya/notium).\n\n## Context\n\nThe record key is `workspace_id`. The ==editor must open immediately==, ~~after syncing with a server~~ <u>with or without a network</u>.\n\n### Options considered\n\n- Plain files on disk\n- A remote database\n- A local database with Markdown export\n\n1. Write the migration\n2. Save the first revision\n3. Export and compare\n\n- [x] Verify the migration on macOS\n- [ ] Test the Windows installer\n\n> Local data should remain useful when the service is gone.\n\n```rust\npub fn save(db: &Database, note: &Note) -> Result<Revision> {\n    let next = note.revision + 1; // history is append-only\n    db.insert_revision(note.id, next, &note.markdown)\n}\n```\n\n---\n\n| Decision | Status | Owner |\n| --- | --- | --- |\n| Local database | Accepted | Platform |\n| Device sync | Deferred | Sync |\n\nStorage grows as $S = n \\cdot r$ for notes and revisions, so H<sub>2</sub>O-light rows matter at 10<sup>5</sup> saves.\n\n$$\nS = \\sum_{i=1}^{n} N_i \\times R_i\n$$\n\n![Paper sheets](/bg.png)",
+  "www.app.debugMarkdown":
+    "The queue kept retrying after the workspace closed.\n\n```text\nERROR sync: connection closed (os error 54)\nWARN  sync: retry 214 in 0ms\n```\n\n**Cause:** the retry loop never checked for cancellation.\n\n**Fix:** stop the loop when the workspace closes. See [[API notes — projects]].",
+  "www.app.apiMarkdown":
+    'The projects endpoint returns the workspaces of a user.\n\n```bash\ncurl https://api.example.dev/projects\n# 200 {"projects":[{"id":"p_1","name":"notium"}]}\n```\n\n| Code | Meaning |\n| --- | --- |\n| 200 | Projects returned |\n| 401 | Missing token |\n| 404 | Project not found |',
+  "www.app.releaseMarkdown":
+    "- [x] Bump the version\n- [x] Run the migrations on a copy\n- [ ] Sign the macOS build\n- [ ] Smoke test the Windows installer\n- [ ] Publish the release notes",
+  "www.app.snippetsMarkdown":
+    "```bash\ngit log --oneline main..HEAD\ngit rebase --onto main old-base feature\nlsof -i :3000\n```",
+  "www.app.standupMarkdown":
+    "## Yesterday\n\nFixed the retry loop from [[Debugging log — sync queue]].\n\n## Today\n\n- Review the export format\n- Draft [[ADR 004 — Local database]]",
+  "www.mock.history.context": "## Sync queue",
+  "www.mock.history.removed": "Retry every failed request forever.",
+  "www.mock.history.added1": "Retry up to five times.",
+  "www.mock.history.added2": "Stop when the workspace closes.",
+  "www.mock.links.body":
+    "The decision is in [[ADR 004 — Local database]] and ships with the [[Release checklist]].",
+  "www.mock.search.result1": "Café API — request log",
+  "www.mock.search.result2": "Debugging log — cache",
+  "www.mock.search.result3": "Cache architecture",
+  "www.mock.canvas.card": "Retries are capped at **five**.",
+  "www.mock.canvas.group": "Desktop",
+  "www.mock.trash.note": "Old sync proposal",
+  "www.mock.trash.canvas": "Draft architecture",
+  "www.app.personal": "Personal",
+  "www.app.personalReading": "Reading",
+  "www.app.personalJournal": "Journal",
+  "www.app.side": "Side projects",
+  "www.app.sideCli": "CLI tools",
+  "www.app.sideWebsite": "Website",
+  "www.format.lead": "Your notes live in a database on your computer.",
+  "www.format.detail":
+    "Work offline, keep the full history, and take everything with you as plain Markdown whenever you like.",
+  "www.principle.local.title": "Local first",
+  "www.principle.local.body":
+    "Everything is stored on your device. Nothing to sign up for, nothing that stops working when a service does.",
+  "www.principle.history.title": "History is never rewritten",
+  "www.principle.history.body":
+    "Each save adds a new revision. Restoring an old one adds another, so newer work is still there.",
+  "www.principle.portable.title": "Portable by design",
+  "www.principle.portable.body":
+    "Export to .md and JSON Canvas files with relative links and attachments copied alongside.",
+  "www.features.heading": "A notebook that remembers how you got there",
+  "www.feature.history.title": "Version history",
+  "www.feature.history.body":
+    "Pick any revision, see line by line what changed since, and restore it without losing what came after.",
+  "www.feature.links.title": "Links that survive renames",
+  "www.feature.links.body":
+    "Use wikilinks or Markdown links. Rename or move a note and Notium rewrites them for you.",
+  "www.feature.search.title": "Search that forgives",
+  "www.feature.search.body":
+    "One search across notes and canvases. It ignores case and accents, so cafe finds Café.",
+  "www.feature.canvas.title": "Canvas, next to your notes",
+  "www.feature.canvas.body":
+    "Lay out cards, notes, files and links on an open board, group them and connect them. Saved as JSON Canvas with full history.",
+  "www.more.heading": "Everything else you would expect",
+  "www.more.editor.title": "A full Markdown editor",
+  "www.more.editor.body":
+    "Type / for headings, task lists, tables, code blocks and formulas.",
+  "www.more.graph.title": "Graph view",
+  "www.more.graph.body":
+    "See how a whole workspace connects, or only the notes around the one you are reading.",
+  "www.more.import.title": "Bring your Obsidian vault",
+  "www.more.import.body":
+    "Import a whole folder in one step: notes, canvases, subfolders and attachments.",
+  "www.more.trash.title": "Nothing lost by accident",
+  "www.more.trash.body":
+    "Deleting moves things to the trash. Removing them for good is a separate step.",
+  "www.more.attachments.title": "Attachments that stay",
+  "www.more.attachments.body":
+    "Files are copied into Notium and remain available to every old version that uses them.",
+  "www.more.palette.title": "Make it yours",
+  "www.more.palette.body": "Light or dark, a palette you like, English or Spanish.",
+  "www.shortcuts.heading": "Hands on the keyboard",
+  "www.shortcuts.body":
+    "Open, create and move around without reaching for the mouse. On Windows, use Ctrl in place of ⌘.",
+  "www.shortcuts.search": "Search",
+  "www.shortcuts.note": "New note",
+  "www.shortcuts.folder": "New folder",
+  "www.shortcuts.canvas": "New canvas",
+  "www.shortcuts.graph": "Open the graph",
+  "www.shortcuts.sidebar": "Show or hide sidebar",
+  "www.faq.heading": "Questions, answered",
+  "www.faq.account.q": "Do I need an account?",
+  "www.faq.account.a": "No. Notium needs no account and no server to work.",
+  "www.faq.storage.q": "Where are my notes stored?",
+  "www.faq.storage.a":
+    "In a local Turso database in your operating system's application data folder, with attachments in a folder next to it.",
+  "www.faq.sync.q": "Does it sync between devices?",
+  "www.faq.sync.a":
+    "Not today. Your notes stay on the computer where you write them. You can export a workspace to plain files at any time.",
+  "www.faq.leave.q": "Can I leave later?",
+  "www.faq.leave.a":
+    "Yes. Export a note, a canvas or a whole workspace as .md and .canvas files that open in other editors.",
+  "www.faq.cost.q": "What does it cost?",
+  "www.faq.cost.a":
+    "Nothing for noncommercial use. The source is public under the PolyForm Noncommercial License 1.0.0.",
+  "www.download.heading": "Start a notebook that lasts",
+  "www.download.body":
+    "Download Notium and write your first note. No sign-up in the way.",
+  "www.download.appleSilicon": "macOS, Apple Silicon",
+  "www.download.appleIntel": "macOS, Intel",
+  "www.download.windows": "Windows, x64",
+  "www.footer.description":
+    "Local-first Markdown notes with full revision history, internal links and portable exports.",
+  "www.footer.product": "Product",
+  "www.footer.resources": "Resources",
+  "www.footer.legal": "Legal",
+  "www.footer.releases": "Releases",
+  "www.footer.docs": "Documentation",
+  "www.footer.report": "Report an issue",
+  "www.footer.contributing": "Contributing",
+  "www.footer.license": "License",
+  "www.footer.security": "Security",
+  "www.footer.conduct": "Code of conduct",
+  "www.footer.copyright": "© 2026 Sebastian Urdanegui Bisalaya",
   "navigation.home": "Home",
   "navigation.getStarted": "Get started",
   "navigation.label": "Main navigation",
