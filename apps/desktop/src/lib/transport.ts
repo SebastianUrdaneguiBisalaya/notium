@@ -6,7 +6,13 @@ import type {
   ExportSummary,
   ImportSummary,
 } from "@notium/ipc";
-import { pickDirectory, pickFile, pickFiles } from "@notium/ipc/platform";
+import {
+  appVersion,
+  installUpdate,
+  pickDirectory,
+  pickFile,
+  pickFiles,
+} from "@notium/ipc/platform";
 import type {
   ExportRequest,
   ImportRequest,
@@ -14,6 +20,7 @@ import type {
   TrashEntry,
   OnboardingTransport,
   PreferencesTransport,
+  UpdateTransport,
 } from "@notium/query";
 
 /** Connects shared query operations to the desktop SDK without leaking Tauri into them. */
@@ -24,6 +31,12 @@ export const preferencesTransport: PreferencesTransport = {
 
 export const onboardingTransport: OnboardingTransport = {
   completeOnboarding: (input) => commands.completeOnboarding(input),
+};
+
+export const updateTransport: UpdateTransport = {
+  currentVersion: appVersion,
+  checkForUpdate: () => commands.checkForUpdate(),
+  installUpdate,
 };
 
 const sessionId = crypto.randomUUID();

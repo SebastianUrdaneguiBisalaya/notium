@@ -9,6 +9,7 @@ import { NoWorkspace } from "../features/library/components/no-workspace";
 import { SidebarToggle } from "../features/library/components/sidebar-toggle";
 import { TabBar } from "../features/tabs/components/tab-bar";
 import { useTabs } from "../features/tabs/store";
+import { UpdateDialog } from "../features/updates/update-dialog";
 import { appHotkeys } from "../lib/hotkeys";
 import { libraryTransport } from "../lib/transport";
 import { useLibraryUi } from "../stores/library-ui";
@@ -55,6 +56,7 @@ export function AppLayout() {
         </header>
         {workspaces.data?.length === 0 ? <NoWorkspace /> : <Outlet />}
       </SidebarInset>
+      <UpdateDialog />
     </SidebarProvider>
   );
 }

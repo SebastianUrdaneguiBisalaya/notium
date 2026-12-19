@@ -10,7 +10,6 @@
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "http://*" }, { "url": "https://*" }, { "url": "mailto:*" }]
     },
-    "updater:default",
     "manage-workspaces",
     "manage-documents",
     "manage-document-history",
@@ -21,6 +20,7 @@
     "export-markdown",
     "permanently-delete",
     "compact-database",
-    "manage-preferences"
+    "manage-preferences",
+    "install-updates"
   ]
 }
