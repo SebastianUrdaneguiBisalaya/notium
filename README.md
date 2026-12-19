@@ -9,8 +9,9 @@ Markdown links, Notium keeps those links working when notes are renamed or moved
 canvas, or workspace can be exported as plain `.md` and JSON Canvas files that work in any other
 editor.
 
-> **Status:** the Rust backend, Tauri commands, and TypeScript SDK described below are
-> implemented and tested. The desktop user interface is in early development.
+> **Status:** available for macOS (Apple Silicon and Intel) and Windows (x64). Download it from
+> the [latest release](https://github.com/SebastianUrdaneguiBisalaya/notium/releases/latest) or
+> visit [notium.sebastianurdanegui.com](https://notium.sebastianurdanegui.com).
 
 ## Table of contents
 
