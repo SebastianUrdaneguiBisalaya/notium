@@ -17,6 +17,7 @@ import { formattingExtensions } from "./formatting";
 import { obsidianSyntax } from "./obsidian";
 import { slashMenu, wikilinkMenu } from "./slash/menus";
 import type { SlashStore } from "./slash/store";
+import { sizedTable, tableWidthsComment } from "./table-widths";
 import type { NoteHost } from "./use-note-host";
 
 const lowlight = createLowlight(common);
@@ -41,8 +42,10 @@ export function editorExtensions(
     CodeBlockLowlight.configure({ lowlight }),
     TaskList,
     TaskItem.configure({ nested: true }),
+    TableKit.configure({ table: false }),
     // Columns are resized by dragging their borders.
-    TableKit.configure({ table: { resizable: true } }),
+    sizedTable.configure({ resizable: true }),
+    tableWidthsComment,
     attachmentImage(workspaceId),
     FileHandler.configure({
       onPaste: (editor, files) => host.attachContent(editor, files),
