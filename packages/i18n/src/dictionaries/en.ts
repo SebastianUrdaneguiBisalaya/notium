@@ -290,6 +290,7 @@ export const en = {
   "about.repository": "Source code",
   "about.issues": "Report an issue",
   "about.releases": "Releases",
+  "about.website": "Website",
   "about.version": "Version",
   "about.license": "License",
   "about.updates": "Updates",

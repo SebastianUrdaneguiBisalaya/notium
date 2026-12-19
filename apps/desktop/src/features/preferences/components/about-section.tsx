@@ -1,4 +1,4 @@
-import { CircleDotIcon, CodeIcon, TagIcon } from "lucide-react";
+import { CircleDotIcon, CodeIcon, GlobeIcon, TagIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { openLink } from "@notium/ipc/platform";
@@ -16,6 +16,11 @@ const links = [
   { label: "about.repository", icon: CodeIcon, url: repository },
   { label: "about.issues", icon: CircleDotIcon, url: `${repository}/issues` },
   { label: "about.releases", icon: TagIcon, url: `${repository}/releases` },
+  {
+    label: "about.website",
+    icon: GlobeIcon,
+    url: "https://notium.sebastianurdanegui.com",
+  },
 ] as const;
 
 function Row({
@@ -78,7 +83,7 @@ export function AboutSection() {
         <p className="text-sm text-muted-foreground">
           {t("about.createdBy")}{" "}
           <Button variant="link" className="h-auto p-0" onClick={() => open(authorSite)}>
-            Sebastian Urdanegui
+            Sebastian Marat Urdanegui Bisalaya
           </Button>
         </p>
         <div className="flex gap-1">

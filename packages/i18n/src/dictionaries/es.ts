@@ -295,6 +295,7 @@ export const es = {
   "about.repository": "Código fuente",
   "about.issues": "Reportar un problema",
   "about.releases": "Versiones",
+  "about.website": "Sitio web",
   "about.version": "Versión",
   "about.license": "Licencia",
   "about.updates": "Actualizaciones",
