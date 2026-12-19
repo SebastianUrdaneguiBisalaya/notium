@@ -1,0 +1,171 @@
+/* Copied from apps/desktop/src/styles.css so the mockups match the app. */
+/* Code colors. The app marks its dark appearance with a class. */
+.note-content {
+  --code-keyword: #8250df;
+  --code-string: #116329;
+  --code-value: #0550ae;
+}
+
+/* Note content. Preflight removes the default styles of these elements. */
+.note-content {
+  flex: 1;
+  /* Reading size, independent of the interface's. */
+  /* The page root is 16px and the app's is 15px; this keeps their proportion. */
+  font-size: 17px;
+  outline: none;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-top: 0.75em;
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  h1 {
+    font-size: 1.875em;
+  }
+  h2 {
+    font-size: 1.5em;
+  }
+  h3 {
+    font-size: 1.25em;
+  }
+  ul,
+  ol {
+    padding-left: 1.5em;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  ul[data-type="taskList"] {
+    list-style: none;
+    padding-left: 0;
+
+    li {
+      display: flex;
+      gap: 0.5em;
+    }
+    li > div {
+      flex: 1;
+    }
+  }
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+  }
+  blockquote {
+    border-left: 3px solid var(--primary);
+    padding-left: 1em;
+    color: var(--muted-foreground);
+  }
+  code {
+    border-radius: 0.25rem;
+    background: var(--muted);
+    padding: 0.1em 0.3em;
+    font-size: 0.9em;
+  }
+  pre {
+    overflow-x: auto;
+    border-radius: 0.5rem;
+    background: var(--muted);
+    padding: 0.75em 1em;
+
+    code {
+      background: none;
+      padding: 0;
+    }
+  }
+  hr {
+    border-color: var(--border);
+  }
+  mark {
+    background: color-mix(in oklab, var(--primary) 35%, transparent);
+    color: inherit;
+  }
+  img {
+    max-width: 100%;
+  }
+  .tableWrapper {
+    overflow-x: auto;
+  }
+  &.resize-cursor {
+    cursor: col-resize;
+  }
+  table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+
+    .column-resize-handle {
+      position: absolute;
+      top: 0;
+      right: -1px;
+      bottom: -1px;
+      width: 2px;
+      background: var(--ring);
+      pointer-events: none;
+    }
+
+    th,
+    td {
+      position: relative;
+      border: 1px solid var(--border);
+      padding: 0.35em 0.6em;
+      text-align: left;
+      vertical-align: top;
+    }
+  }
+  .hljs-comment,
+  .hljs-quote {
+    color: var(--muted-foreground);
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-type {
+    color: var(--code-keyword);
+  }
+  .hljs-string,
+  .hljs-attr,
+  .hljs-addition {
+    color: var(--code-string);
+  }
+  .hljs-number,
+  .hljs-literal,
+  .hljs-title,
+  .hljs-built_in {
+    color: var(--code-value);
+  }
+  p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--muted-foreground);
+  }
+}
+
+.note-content .wikilink {
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.note-content .tag {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
+  padding: 0.1em 0.5em;
+}
+
+.note-content .tag {
+  cursor: pointer;
+}

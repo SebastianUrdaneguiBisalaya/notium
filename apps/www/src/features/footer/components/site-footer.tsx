@@ -1,0 +1,83 @@
+import { useTranslation } from "@notium/i18n/react";
+import { Brand } from "../../../components/brand";
+import { releases, repository } from "../../../lib/links";
+
+const columns = [
+  {
+    title: "www.footer.product",
+    links: [
+      { label: "www.nav.features", href: "#features" },
+      { label: "www.nav.files", href: "#format" },
+      { label: "www.nav.download", href: "#download" },
+      { label: "www.footer.releases", href: releases },
+    ],
+  },
+  {
+    title: "www.footer.resources",
+    links: [
+      { label: "www.footer.docs", href: `${repository}#readme` },
+      { label: "www.nav.faq", href: "#faq" },
+      { label: "www.footer.report", href: `${repository}/issues` },
+      {
+        label: "www.footer.contributing",
+        href: `${repository}/blob/main/CONTRIBUTING.md`,
+      },
+    ],
+  },
+  {
+    title: "www.footer.legal",
+    links: [
+      { label: "www.footer.license", href: `${repository}/blob/main/LICENSE` },
+      { label: "www.footer.security", href: `${repository}/blob/main/SECURITY.md` },
+      { label: "www.footer.conduct", href: `${repository}/blob/main/CODE_OF_CONDUCT.md` },
+    ],
+  },
+] as const;
+
+export function SiteFooter() {
+  const t = useTranslation();
+  return (
+    <footer className="overflow-hidden border-t bg-muted">
+      <div className="mx-auto grid w-full max-w-[74rem] grid-cols-2 gap-9 px-5 pt-18 pb-14 sm:px-8 lg:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
+        <div className="col-span-2 lg:col-span-1">
+          <Brand />
+          <p className="mt-3 max-w-[22em] text-[15px] text-muted-foreground">
+            {t("www.footer.description")}
+          </p>
+        </div>
+        {columns.map((column) => (
+          <div key={column.title} className="flex flex-col items-start text-[15px]">
+            <strong className="mb-2 text-sm">{t(column.title)}</strong>
+            {column.links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="py-1.5 text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {t(link.label)}
+              </a>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="border-t">
+        <div className="mx-auto flex w-full max-w-[74rem] flex-wrap justify-between gap-3 px-5 py-5 text-sm text-muted-foreground sm:px-8">
+          <span>{t("www.footer.copyright")}</span>
+          <a
+            href="https://github.com/SebastianUrdaneguiBisalaya"
+            className="transition-colors hover:text-foreground"
+          >
+            GitHub
+          </a>
+        </div>
+      </div>
+      <div aria-hidden className="mx-auto w-full max-w-[74rem] px-5 sm:px-8">
+        <div className="@container">
+          <p className="-ml-[0.069em] text-[32.85cqw] leading-[0.76] font-bold tracking-[-0.06em] whitespace-nowrap text-foreground/7 select-none">
+            notium
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}

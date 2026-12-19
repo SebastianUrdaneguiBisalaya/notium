@@ -1,1 +1,3 @@
 @import "@notium/ui/globals.css";
+
+@source "../**/*.{ts,tsx}";
