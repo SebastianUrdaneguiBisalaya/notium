@@ -187,16 +187,23 @@ pub(super) enum Resolution<'a> {
 pub(super) struct Resolver<'a> {
     snapshot: &'a Snapshot,
     titles: HashMap<String, Resolution<'a>>,
+    /// The same titles in lowercase, for links typed in another case.
+    folded: HashMap<String, Resolution<'a>>,
     paths: HashMap<Vec<String>, Resolution<'a>>,
 }
 
 impl<'a> Resolver<'a> {
     pub fn new(snapshot: &'a Snapshot) -> Self {
         let mut titles = HashMap::new();
+        let mut folded = HashMap::new();
         let mut paths = HashMap::new();
         for (id, item) in snapshot.items.iter().filter(|(_, item)| item.active) {
             titles
                 .entry(item.name())
+                .and_modify(|entry| *entry = Resolution::Ambiguous)
+                .or_insert(Resolution::Found(id));
+            folded
+                .entry(item.name().to_lowercase())
                 .and_modify(|entry| *entry = Resolution::Ambiguous)
                 .or_insert(Resolution::Found(id));
             paths
@@ -207,6 +214,7 @@ impl<'a> Resolver<'a> {
         Self {
             snapshot,
             titles,
+            folded,
             paths,
         }
     }
@@ -249,6 +257,7 @@ impl<'a> Resolver<'a> {
             return Some(
                 self.titles
                     .get(title.as_ref())
+                    .or_else(|| self.folded.get(&title.to_lowercase()))
                     .copied()
                     .unwrap_or(Resolution::Missing),
             );
@@ -357,4 +366,35 @@ fn encoded_path(parts: &[String], escape: &'static AsciiSet) -> String {
 pub(super) fn split_destination(destination: &str) -> (&str, &str) {
     let destination = destination.trim();
     destination.split_at(destination.find(['#', '?']).unwrap_or(destination.len()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn note(title: &str) -> Item {
+        Item {
+            kind: LinkItemKind::Note,
+            title: title.to_owned(),
+            revision: 1,
+            active: true,
+            directory: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn matches_titles_in_any_case_preferring_the_exact_one() {
+        let snapshot = Snapshot {
+            items: HashMap::from([
+                ("a".to_owned(), note("Ópera")),
+                ("b".to_owned(), note("Plan")),
+                ("c".to_owned(), note("plan")),
+            ]),
+        };
+        let resolver = Resolver::new(&snapshot);
+        let resolve = |title| resolver.resolve("a", title, true);
+        assert!(resolve("óPERA") == Some(Resolution::Found("a")));
+        assert!(resolve("plan") == Some(Resolution::Found("c")));
+        assert!(resolve("PLAN") == Some(Resolution::Ambiguous));
+    }
 }

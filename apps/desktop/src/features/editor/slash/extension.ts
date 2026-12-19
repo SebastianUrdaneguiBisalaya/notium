@@ -50,7 +50,8 @@ export function suggestionMenu(store: SlashStore, options: SuggestionMenuOptions
           allowSpaces: options.allowSpaces,
           allow: ({ state, range }) => {
             const { parent } = state.doc.resolve(range.from);
-            return !parent.type.spec.code;
+            const marks = state.doc.nodeAt(range.from)?.marks ?? [];
+            return !parent.type.spec.code && !marks.some((mark) => mark.type.spec.code);
           },
           render: () => ({
             onStart: show,

@@ -21,8 +21,12 @@ function decorate(doc: ProseMirrorNode): DecorationSet {
   doc.descendants((node, position) => {
     if (node.type.spec.code) return false;
     if (!node.isTextblock) return true;
-    // Each inline leaf takes one character, keeping offsets equal to positions.
-    const text = node.textBetween(0, node.content.size, undefined, "\ufffc");
+    // Blanking inline code and leaves keeps offsets equal to positions.
+    let text = "";
+    node.forEach((child) => {
+      const code = child.marks.some((mark) => mark.type.spec.code);
+      text += child.isText && !code ? child.text : "\ufffc".repeat(child.nodeSize);
+    });
     const add = (match: RegExpMatchArray, attributes: Record<string, string>) => {
       const from = position + 1 + (match.index ?? 0);
       decorations.push(Decoration.inline(from, from + match[0].length, attributes));
