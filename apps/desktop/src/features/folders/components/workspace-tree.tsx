@@ -150,15 +150,19 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
     if (folders.data || documents.data || canvases.data) tree.rebuildTree();
   }, [tree, folders.data, documents.data, canvases.data]);
 
-  function closeDeleted(folderId: string): void {
+  function contentsOf(folderId: string): string[] {
     const ids = subtree(folders.data ?? [], folderId);
+    return sorted
+      .filter((document) => ids.has(document.folderId))
+      .map((document) => document.id);
+  }
+
+  function closeDeleted(deleted: string[]): void {
     const open = new Set(useTabs.getState().tabs.map((tab) => tab?.documentId));
-    const gone = sorted.filter(
-      (document) => ids.has(document.folderId) && open.has(document.id),
-    );
+    const gone = deleted.filter((id) => open.has(id));
     // The one on screen goes last, so its neighbor is a tab that stays.
-    gone.sort((a) => (window.location.hash.endsWith(a.id) ? 1 : -1));
-    for (const document of gone) closeTab(document.id);
+    gone.sort((a) => (window.location.hash.endsWith(a) ? 1 : -1));
+    for (const id of gone) closeTab(id);
   }
 
   const items = tree.getItems();
@@ -201,7 +205,8 @@ export function WorkspaceTree({ workspaceId, header }: WorkspaceTreeProps) {
                 }
                 onCreateCanvas={() => canvas.createCanvas(workspaceId, entry.folder.id)}
                 onImport={transfer.importFrom}
-                onDeleted={() => closeDeleted(entry.folder.id)}
+                itemIds={contentsOf(entry.folder.id)}
+                onDeleted={closeDeleted}
               />
             );
           }
