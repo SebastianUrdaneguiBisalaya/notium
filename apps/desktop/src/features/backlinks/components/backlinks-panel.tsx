@@ -8,8 +8,16 @@ import {
   referencingCanvasesQueryOptions,
   useQuery,
 } from "@notium/query";
-import { Button } from "@notium/ui/components/button";
+import { Badge } from "@notium/ui/components/badge";
 import { Empty, EmptyDescription } from "@notium/ui/components/empty";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "@notium/ui/components/item";
+import { Separator } from "@notium/ui/components/separator";
 import { libraryTransport } from "../../../lib/transport";
 import { LocalGraph } from "../../graph/components/local-graph";
 import type { LibraryItem } from "../../library/components/document-menu-item";
@@ -48,35 +56,49 @@ export function BacklinksPanel({ kind, workspaceId, documentId }: DocumentRef) {
   return (
     <aside
       aria-label={t("backlinks.title")}
-      className="flex w-64 shrink-0 flex-col gap-1 border-l px-2 pt-12 pb-4"
+      className="flex w-72 shrink-0 flex-col gap-3 border-l px-3 pt-12 pb-4"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-1">
-        <h2 className="px-2 text-sm font-semibold">{t("graph.links")}</h2>
+      <div className="flex h-72 max-h-1/2 shrink-0 flex-col gap-2">
+        <h2 className="px-1 text-xs font-medium text-muted-foreground uppercase">
+          {t("graph.links")}
+        </h2>
         <LocalGraph workspaceId={workspaceId} itemId={documentId} />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-1">
-        <h2 className="px-2 pt-2 text-sm font-semibold">{t("backlinks.title")}</h2>
+      <Separator />
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        <h2 className="flex items-center justify-between px-1 text-xs font-medium text-muted-foreground uppercase">
+          {t("backlinks.title")}
+          {loaded && <Badge variant="secondary">{items.length}</Badge>}
+        </h2>
         <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
           {items.map((item) => {
             const tab = { kind: item.kind, documentId: item.id, workspaceId };
             const Icon = tab.kind === "canvas" ? FrameIcon : FileTextIcon;
             return (
-              <Button
+              <Item
                 key={item.id}
-                nativeButton={false}
-                variant="ghost"
-                className="justify-start"
+                size="xs"
+                variant="outline"
                 title={item.title}
                 onClick={() => openDocument(tab)}
                 render={<Link {...tabRoute(tab)} />}
               >
-                <Icon />
-                <span className="truncate">{item.title}</span>
-              </Button>
+                <ItemMedia variant="icon">
+                  <Icon />
+                </ItemMedia>
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="w-full">
+                    <span className="truncate">{item.title}</span>
+                  </ItemTitle>
+                  <ItemDescription>
+                    {t(tab.kind === "canvas" ? "backlinks.canvas" : "backlinks.note")}
+                  </ItemDescription>
+                </ItemContent>
+              </Item>
             );
           })}
           {loaded && items.length === 0 && (
-            <Empty className="rounded-lg border border-solid p-3">
+            <Empty className="rounded-lg border border-dashed p-4">
               <EmptyDescription className="text-xs">
                 {t("backlinks.empty")}
               </EmptyDescription>

@@ -12,6 +12,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@notium/query";
+import { Badge } from "@notium/ui/components/badge";
 import { Button } from "@notium/ui/components/button";
 import {
   Sheet,
@@ -30,6 +31,8 @@ const changeStyle = {
   removed: "bg-destructive/15 line-through",
   added: "bg-green-500/15",
 } as const;
+
+const changeMark = { unchanged: "", removed: "−", added: "+" } as const;
 
 interface ComparisonProps extends DocumentRef {
   revision: number;
@@ -74,8 +77,27 @@ function Comparison({
     }
   }
 
+  const changes = comparison.data?.changes ?? [];
+  const added = changes.filter((change) => change.kind === "added").length;
+  const removed = changes.filter((change) => change.kind === "removed").length;
+
   return (
-    <div className="flex min-h-0 flex-1 basis-0 flex-col gap-2 border-t p-4">
+    <div className="flex min-h-0 flex-1 basis-0 flex-col gap-3 border-t p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">
+          {t("history.since")} {revision}
+        </h3>
+        {!isCanvas && comparison.data && (
+          <div className="flex gap-1 tabular-nums">
+            <Badge variant="secondary" className={changeStyle.added}>
+              +{added}
+            </Badge>
+            <Badge variant="secondary" className="bg-destructive/15">
+              −{removed}
+            </Badge>
+          </div>
+        )}
+      </div>
       {isCanvas ? (
         <CanvasComparison
           workspaceId={workspaceId}
@@ -83,15 +105,20 @@ function Comparison({
           revision={revision}
         />
       ) : (
-        <pre className="min-h-0 flex-1 overflow-auto rounded-lg border p-2 text-xs whitespace-pre-wrap">
-          {comparison.data?.changes.map((change, index) => (
+        <div className="min-h-0 flex-1 overflow-auto rounded-lg border py-2 font-mono text-xs leading-5">
+          {changes.map((change, index) => (
             // The lines of one comparison never reorder.
             // oxlint-disable-next-line react/no-array-index-key
-            <div key={index} className={cn("min-h-4", changeStyle[change.kind])}>
-              {change.text}
+            <div key={index} className={cn("flex px-2", changeStyle[change.kind])}>
+              <span aria-hidden className="w-4 shrink-0 select-none">
+                {changeMark[change.kind]}
+              </span>
+              <span className="min-h-5 min-w-0 break-words whitespace-pre-wrap">
+                {change.text}
+              </span>
             </div>
           ))}
-        </pre>
+        </div>
       )}
       <Button type="button" disabled={pending} onClick={restore}>
         {t("history.restore")}
@@ -118,13 +145,14 @@ export function HistorySheet({
   const sorted = [...(revisions.data ?? [])];
   sorted.sort((a, b) => b.revision - a.revision);
   const current = sorted[0]?.revision;
-  const format = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "medium",
-    timeZone: preferences.data?.timeZone ?? undefined,
-  });
-  const label = (revision: RevisionSummary) =>
-    `${revision.revision} · ${format.format(new Date(revision.savedAt))}`;
+  const timeZone = preferences.data?.timeZone ?? undefined;
+  const dayFormat = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone });
+  const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: "medium", timeZone });
+  const days = new Map<string, RevisionSummary[]>();
+  for (const revision of sorted) {
+    const day = dayFormat.format(new Date(revision.savedAt));
+    days.set(day, [...(days.get(day) ?? []), revision]);
+  }
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -134,23 +162,40 @@ export function HistorySheet({
           <SheetDescription>{t("history.description")}</SheetDescription>
         </SheetHeader>
         {/* The list and the comparison split the height evenly once both show. */}
-        <ul className="min-h-0 flex-1 basis-0 overflow-auto px-4 pb-2">
-          {sorted.map((revision) => (
-            <li key={revision.revision}>
-              <Button
-                type="button"
-                size="sm"
-                variant={revision.revision === selected ? "secondary" : "ghost"}
-                className="w-full justify-start"
-                disabled={revision.revision === current}
-                onClick={() => setSelected(revision.revision)}
-              >
-                {label(revision)}
-                {revision.revision === current && ` (${t("history.current")})`}
-              </Button>
-            </li>
+        <div className="min-h-0 flex-1 basis-0 overflow-auto px-4 pb-2">
+          {[...days].map(([day, entries]) => (
+            <section key={day} aria-label={day}>
+              <h3 className="sticky top-0 bg-popover py-2 text-xs font-medium text-muted-foreground">
+                {day}
+              </h3>
+              <ul className="space-y-0.5">
+                {entries.map((revision) => (
+                  <li key={revision.revision}>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={revision.revision === selected ? "secondary" : "ghost"}
+                      className="w-full justify-between"
+                      disabled={revision.revision === current}
+                      onClick={() => setSelected(revision.revision)}
+                    >
+                      <span className="tabular-nums">
+                        {timeFormat.format(new Date(revision.savedAt))}
+                      </span>
+                      {revision.revision === current ? (
+                        <Badge variant="outline">{t("history.current")}</Badge>
+                      ) : (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {t("history.version")} {revision.revision}
+                        </span>
+                      )}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
         {selected !== null && current !== undefined && (
           <Comparison
             kind={kind}
