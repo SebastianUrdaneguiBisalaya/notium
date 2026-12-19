@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "install-updates"
+description = "Allows checking for a newer version and installing it."
+commands.allow = ["check_for_update", "install_update"]

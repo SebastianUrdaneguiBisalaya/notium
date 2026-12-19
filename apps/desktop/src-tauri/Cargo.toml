@@ -10,6 +10,7 @@ tauri-build.workspace = true
 
 [dependencies]
 notium-core.workspace = true
+serde.workspace = true
 specta.workspace = true
 specta-typescript.workspace = true
 tauri.workspace = true

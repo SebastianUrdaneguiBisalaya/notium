@@ -11,6 +11,9 @@ interface LibraryUiState {
   setGraphFiles(shown: boolean): void;
   setGraphWorkspaceId(workspaceId: string): void;
   settingsOpen: boolean;
+  /** The user closed the announcement of a new version. */
+  updateDismissed: boolean;
+  setUpdateDismissed(dismissed: boolean): void;
   shortcutsOpen: boolean;
   backlinksOpen: boolean;
   setSidebarOpen(open: boolean): void;
@@ -32,6 +35,8 @@ export const useLibraryUi = create<LibraryUiState>((set) => ({
   setGraphFiles: (graphFiles) => set({ graphFiles }),
   setGraphWorkspaceId: (graphWorkspaceId) => set({ graphWorkspaceId }),
   settingsOpen: false,
+  updateDismissed: false,
+  setUpdateDismissed: (updateDismissed) => set({ updateDismissed }),
   shortcutsOpen: false,
   backlinksOpen: false,
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),

@@ -7,6 +7,13 @@ export {
   completeOnboardingOptions,
 } from "./preferences";
 export type { OnboardingTransport, PreferencesTransport } from "./preferences";
+export {
+  updateKey,
+  versionQueryOptions,
+  updateQueryOptions,
+  installUpdateOptions,
+} from "./updates";
+export type { UpdateTransport } from "./updates";
 export type { ImportRequest, ExportRequest, TrashEntry, TrashKind } from "./library";
 export {
   workspacesKey,

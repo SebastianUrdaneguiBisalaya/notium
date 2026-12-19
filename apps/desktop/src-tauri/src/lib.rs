@@ -10,6 +10,7 @@ mod link_commands;
 mod preference_commands;
 mod search_commands;
 mod trash_commands;
+mod update_commands;
 mod workspace_commands;
 
 use notium_core::{
@@ -29,6 +30,7 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
     use preference_commands::*;
     use search_commands::*;
     use trash_commands::*;
+    use update_commands::*;
     use workspace_commands::*;
 
     tauri_specta::Builder::new().commands(tauri_specta::collect_commands![
@@ -97,6 +99,8 @@ pub fn ipc() -> tauri_specta::Builder<tauri::Wry> {
         get_preferences,
         update_preferences,
         complete_onboarding,
+        check_for_update,
+        install_update,
     ])
 }
 
@@ -122,6 +126,7 @@ pub fn run() -> tauri::Result<()> {
             let store = AttachmentStore::new(&app_data_dir)?;
             tauri::async_runtime::block_on(notium_core::attachments::recover(&database, &store))?;
             app.manage(store);
+            app.manage(update_commands::PendingUpdate::default());
             app.manage(SaveQueue::new(database.clone()));
             app.manage(CanvasSaveQueue::new(database.clone()));
             app.manage(database);

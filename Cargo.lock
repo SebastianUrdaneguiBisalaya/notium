@@ -2840,6 +2840,7 @@ name = "notium-desktop"
 version = "0.1.0"
 dependencies = [
  "notium-core",
+ "serde",
  "specta",
  "specta-typescript",
  "tauri",

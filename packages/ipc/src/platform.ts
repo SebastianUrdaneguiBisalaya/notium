@@ -1,7 +1,20 @@
 /** Tauri features that have no generated command. */
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
+import { Channel, convertFileSrc } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { commands } from "./bindings";
+import type { DownloadProgress } from "./bindings";
+
+/** The version running now. */
+export const appVersion = (): Promise<string> => getVersion();
+
+/** Installs the version found by the last check, then restarts the app. */
+export function installUpdate(onProgress: (progress: DownloadProgress) => void) {
+  const channel = new Channel<DownloadProgress>();
+  channel.onmessage = onProgress;
+  return commands.installUpdate(channel);
+}
 
 /** Asks for one file and returns its path, or `null` if the dialog is dismissed. */
 export const pickFile = (): Promise<string | null> =>

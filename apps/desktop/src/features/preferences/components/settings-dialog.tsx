@@ -42,16 +42,24 @@ import { getPalette, palettes } from "../palettes";
 import { preferencesQuery } from "../queries";
 import { currentSystemTimeZone, useSystemAppearance } from "../system";
 import type { Appearance } from "../system";
+import { AboutSection } from "./about-section";
 import { CompactDatabase } from "./compact-database";
 import { InterfacePreview } from "./interface-preview";
 
-type Section = "appearance" | "language" | "dateTime" | "storage";
-const sections: readonly Section[] = ["appearance", "language", "dateTime", "storage"];
+type Section = "appearance" | "language" | "dateTime" | "storage" | "about";
+const sections: readonly Section[] = [
+  "appearance",
+  "language",
+  "dateTime",
+  "storage",
+  "about",
+];
 const sectionSettings = {
   appearance: ["settings.theme", "settings.palette"],
   language: ["settings.interfaceLanguage"],
   dateTime: ["settings.timeZone", "settings.customTimeZone"],
   storage: ["settings.compact"],
+  about: ["about.version", "about.updates"],
 } as const satisfies Record<Section, readonly MessageKey[]>;
 const themeModes: readonly ThemeMode[] = ["system", "light", "dark"];
 const languages: readonly Language[] = ["system", "en", "es"];
@@ -364,6 +372,7 @@ function SettingsContent({ saved }: { saved: Preferences }) {
             />
           )}
           {section === "storage" && <CompactDatabase />}
+          {section === "about" && <AboutSection />}
           {section === "dateTime" && (
             <>
               <TimeZoneCombobox
