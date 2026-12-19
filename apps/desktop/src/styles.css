@@ -59,9 +59,16 @@
   --code-value: #6cb6ff;
 }
 
+/* A smaller root size makes the whole interface more compact. */
+html {
+  font-size: 15px;
+}
+
 /* Note content. Preflight removes the default styles of these elements. */
 .note-content {
   flex: 1;
+  /* Reading size, independent of the interface's. */
+  font-size: 16px;
   outline: none;
   line-height: 1.7;
   overflow-wrap: anywhere;
