@@ -84,7 +84,9 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
         }
       >
         {data.unavailable && <Unavailable />}
-        {content.type === "note" && <NoteCard noteId={content.noteId} />}
+        {content.type === "note" && (
+          <NoteCard noteId={content.noteId} selected={selected} />
+        )}
         {content.type === "canvas" && <CanvasCard canvasId={content.canvasId} />}
         {content.type === "attachment" && !data.unavailable && (
           <AttachmentCard attachmentId={content.attachmentId} />
@@ -99,6 +101,7 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
           <CardText
             text={content.text}
             editing={editing}
+            selected={selected}
             placeholder={t("canvas.emptyCard")}
             onChange={(text) =>
               flow.updateNodeData(id, { content: { type: content.type, text } })
@@ -116,6 +119,7 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
           <CardText
             text={content.text}
             editing={editing}
+            selected={selected}
             centered
             // Keeps the text within the outline of round and pointed figures.
             className={textBox[content.shape]}

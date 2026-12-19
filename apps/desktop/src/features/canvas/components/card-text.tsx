@@ -4,10 +4,12 @@ import type { KeyboardEvent } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { Textarea } from "@notium/ui/components/textarea";
 import { FormattedText } from "./formatted-text";
+import { useScrollWhenSelected } from "./use-scroll-when-selected";
 
 interface CardTextProps {
   text: string;
   editing: boolean;
+  selected: boolean;
   /** Centers the text, as inside a figure; `className` then sets the box's insets. */
   centered?: boolean;
   /** Shown while there is nothing written. */
@@ -25,6 +27,7 @@ function leaveOnEscape(event: KeyboardEvent<HTMLTextAreaElement>): void {
 export function CardText({
   text,
   editing,
+  selected,
   centered,
   placeholder,
   className,
@@ -32,6 +35,7 @@ export function CardText({
   onDone,
 }: CardTextProps) {
   const t = useTranslation();
+  const scrollable = useScrollWhenSelected(selected);
   const focus = useCallback((field: HTMLTextAreaElement | null) => {
     if (!field) return;
     field.focus();
@@ -63,8 +67,9 @@ export function CardText({
 
   return (
     <div
+      ref={scrollable}
       className={cn(
-        "nowheel overflow-auto break-words whitespace-pre-wrap",
+        "nowheel overflow-clip break-words whitespace-pre-wrap",
         // A margin around the text centers it without cutting off its start when it scrolls.
         centered ? "absolute flex flex-col text-center" : "relative size-full p-3",
         className,

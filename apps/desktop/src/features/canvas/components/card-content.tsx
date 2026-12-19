@@ -12,6 +12,7 @@ import {
 } from "@notium/query";
 import { libraryTransport } from "../../../lib/transport";
 import { CanvasWorkspace } from "../context";
+import { useScrollWhenSelected } from "./use-scroll-when-selected";
 
 const image = /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i;
 
@@ -34,7 +35,8 @@ export function Unavailable() {
   );
 }
 
-export function NoteCard({ noteId }: { noteId: string }) {
+export function NoteCard({ noteId, selected }: { noteId: string; selected: boolean }) {
+  const scrollable = useScrollWhenSelected(selected);
   const workspaceId = useContext(CanvasWorkspace);
   const notes = useQuery(documentsQueryOptions(libraryTransport, workspaceId));
   const summary = notes.data?.find((note) => note.id === noteId);
@@ -46,7 +48,10 @@ export function NoteCard({ noteId }: { noteId: string }) {
   return (
     <div className="flex size-full flex-col">
       <Header icon={<FileTextIcon />} title={summary?.title ?? "…"} />
-      <div className="nowheel min-h-0 flex-1 overflow-auto border-t px-3 py-2 break-words whitespace-pre-wrap text-muted-foreground">
+      <div
+        ref={scrollable}
+        className="nowheel min-h-0 flex-1 overflow-clip border-t px-3 py-2 break-words whitespace-pre-wrap text-muted-foreground"
+      >
         {note.data?.markdown}
       </div>
     </div>
