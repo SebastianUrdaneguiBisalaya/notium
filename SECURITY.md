@@ -4,7 +4,7 @@ Thank you for helping keep Notium and its users safe.
 
 ## Supported versions
 
-Notium is in early development (`0.x`). Security fixes are made on the `main` branch and shipped
+Notium is at version `0.x`. Security fixes are made on the `main` branch and shipped
 in the next release. Only the latest release receives security updates.
 
 | Version | Supported |
