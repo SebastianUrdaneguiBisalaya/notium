@@ -3,6 +3,7 @@ import forceAtlas2 from "graphology-layout-forceatlas2";
 import ForceAtlas2Layout from "graphology-layout-forceatlas2/worker";
 import { useEffect, useRef } from "react";
 import { Sigma } from "sigma";
+import type { Camera } from "sigma";
 import type { Palette } from "../graph";
 
 interface GraphViewProps {
@@ -11,10 +12,21 @@ interface GraphViewProps {
   /** Notes and canvases whose title contains this stay highlighted. */
   search: string;
   onOpen(id: string, kind: string): void;
+  /** Room left around the dots, in pixels, so edge titles are not cut off. */
+  padding?: number;
+  /** Receives the camera, for zoom controls outside the graph. */
+  onCamera?(camera: Camera | null): void;
 }
 
 /** Draws the graph with WebGL while a worker arranges it. */
-export function GraphView({ graph, palette, search, onOpen }: GraphViewProps) {
+export function GraphView({
+  graph,
+  palette,
+  search,
+  onOpen,
+  onCamera,
+  padding,
+}: GraphViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const sigma = useRef<Sigma | null>(null);
   const hovered = useRef<string | null>(null);
@@ -46,6 +58,7 @@ export function GraphView({ graph, palette, search, onOpen }: GraphViewProps) {
         allowInvalidContainer: true,
         // Dot sizes are pixels; in graph units, two linked dots fill the whole view.
         itemSizesReference: "screen",
+        ...(padding === undefined ? {} : { stagePadding: padding }),
       },
       nodeReducer: (key, data, attributes) => {
         const shown = relevant(key, attributes.label);
@@ -69,6 +82,25 @@ export function GraphView({ graph, palette, search, onOpen }: GraphViewProps) {
       },
     });
     sigma.current = view;
+    const ownCamera = view.getCamera();
+    onCamera?.(ownCamera);
+
+    // WebKit reports a trackpad pinch as gesture events, which Sigma does not read.
+    const element = container.current;
+    let pinchStart = ownCamera.ratio;
+    function startPinch(event: Event): void {
+      event.preventDefault();
+      pinchStart = ownCamera.ratio;
+    }
+    function pinch(event: Event): void {
+      event.preventDefault();
+      if (!("scale" in event) || typeof event.scale !== "number") return;
+      ownCamera.setState({
+        ratio: ownCamera.getBoundedRatio(pinchStart / event.scale),
+      });
+    }
+    element.addEventListener("gesturestart", startPinch);
+    element.addEventListener("gesturechange", pinch);
 
     view.on("enterNode", ({ node }) => {
       hovered.current = node;
@@ -93,13 +125,16 @@ export function GraphView({ graph, palette, search, onOpen }: GraphViewProps) {
     );
 
     return () => {
+      element.removeEventListener("gesturestart", startPinch);
+      element.removeEventListener("gesturechange", pinch);
+      onCamera?.(null);
       window.clearTimeout(stop);
       layout.kill();
       view.kill();
       sigma.current = null;
       hovered.current = null;
     };
-  }, [graph, palette]);
+  }, [graph, palette, onCamera, padding]);
 
   return <div ref={container} className="absolute inset-0" />;
 }
