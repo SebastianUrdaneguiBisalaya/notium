@@ -145,12 +145,30 @@
   img {
     max-width: 100%;
   }
+  .tableWrapper {
+    overflow-x: auto;
+  }
+  &.resize-cursor {
+    cursor: col-resize;
+  }
   table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
+
+    .column-resize-handle {
+      position: absolute;
+      top: 0;
+      right: -1px;
+      bottom: -1px;
+      width: 2px;
+      background: var(--ring);
+      pointer-events: none;
+    }
 
     th,
     td {
+      position: relative;
       border: 1px solid var(--border);
       padding: 0.35em 0.6em;
       text-align: left;
