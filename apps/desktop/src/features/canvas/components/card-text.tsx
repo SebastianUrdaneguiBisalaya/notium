@@ -8,7 +8,7 @@ import { FormattedText } from "./formatted-text";
 interface CardTextProps {
   text: string;
   editing: boolean;
-  /** Centers the text, as inside a figure. */
+  /** Centers the text, as inside a figure; `className` then sets the box's insets. */
   centered?: boolean;
   /** Shown while there is nothing written. */
   placeholder?: string;
@@ -50,7 +50,7 @@ export function CardText({
       />
     );
     return centered ? (
-      <div className={cn("relative flex size-full items-center", className)}>{area}</div>
+      <div className={cn("absolute flex flex-col justify-center", className)}>{area}</div>
     ) : (
       area
     );
@@ -59,17 +59,20 @@ export function CardText({
   return (
     <div
       className={cn(
-        "nowheel relative size-full overflow-auto break-words whitespace-pre-wrap",
-        centered ? "flex items-center justify-center text-center" : "p-3",
+        "nowheel overflow-auto break-words whitespace-pre-wrap",
+        // A margin around the text centers it without cutting off its start when it scrolls.
+        centered ? "absolute flex flex-col text-center" : "relative size-full p-3",
         className,
       )}
     >
       {text ? (
-        <span>
+        <span className={cn(centered && "my-auto")}>
           <FormattedText text={text} />
         </span>
       ) : (
-        <span className="text-muted-foreground">{placeholder}</span>
+        <span className={cn("text-muted-foreground", centered && "my-auto")}>
+          {placeholder}
+        </span>
       )}
     </div>
   );

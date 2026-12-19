@@ -18,6 +18,13 @@ import { ArrowFigure, ShapeFigure } from "./figures";
 
 const sides = [Position.Top, Position.Right, Position.Bottom, Position.Left];
 
+/** The largest box that stays within the outline of each figure. */
+const textBox = {
+  rectangle: "inset-2",
+  ellipse: "inset-[15%]",
+  diamond: "inset-1/4",
+} as const;
+
 export function CardNodeView({ id, data, selected, width, height }: NodeProps<CardNode>) {
   const t = useTranslation();
   const flow = useReactFlow<CardNode>();
@@ -111,7 +118,7 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
             editing={editing}
             centered
             // Keeps the text within the outline of round and pointed figures.
-            className={content.shape === "rectangle" ? "p-2" : "px-[18%] py-[15%]"}
+            className={textBox[content.shape]}
             onChange={(text) =>
               flow.updateNodeData(id, {
                 content: { type: "shape", shape: content.shape, text },
