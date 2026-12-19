@@ -139,7 +139,7 @@ export const en = {
   "www.footer.license": "License",
   "www.footer.security": "Security",
   "www.footer.conduct": "Code of conduct",
-  "www.footer.copyright": "© 2026 Sebastian Urdanegui Bisalaya",
+  "www.footer.createdBy": "Created by",
   "navigation.home": "Home",
   "navigation.getStarted": "Get started",
   "navigation.label": "Main navigation",

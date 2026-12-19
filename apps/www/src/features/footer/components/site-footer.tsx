@@ -1,6 +1,11 @@
 import { useTranslation } from "@notium/i18n/react";
 import { Brand } from "../../../components/brand";
-import { releases, repository } from "../../../lib/links";
+import {
+  authorWebsite,
+  externalLinkProps,
+  releases,
+  repository,
+} from "../../../lib/links";
 
 const columns = [
   {
@@ -52,6 +57,7 @@ export function SiteFooter() {
               <a
                 key={link.href}
                 href={link.href}
+                {...externalLinkProps(link.href)}
                 className="py-1.5 text-muted-foreground transition-colors hover:text-foreground"
               >
                 {t(link.label)}
@@ -62,9 +68,19 @@ export function SiteFooter() {
       </div>
       <div className="border-t">
         <div className="mx-auto flex w-full max-w-[74rem] flex-wrap justify-between gap-3 px-5 py-5 text-sm text-muted-foreground sm:px-8">
-          <span>{t("www.footer.copyright")}</span>
+          <span>
+            {t("www.footer.createdBy")}{" "}
+            <a
+              href={authorWebsite}
+              {...externalLinkProps(authorWebsite)}
+              className="underline underline-offset-4 transition-colors hover:text-foreground"
+            >
+              Sebastian Urdanegui Bisalaya
+            </a>
+          </span>
           <a
-            href="https://github.com/SebastianUrdaneguiBisalaya"
+            href={repository}
+            {...externalLinkProps(repository)}
             className="transition-colors hover:text-foreground"
           >
             GitHub

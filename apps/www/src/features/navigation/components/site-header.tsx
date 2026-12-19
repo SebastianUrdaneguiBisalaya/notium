@@ -3,7 +3,7 @@ import { useTranslation } from "@notium/i18n/react";
 import { Button } from "@notium/ui/components/button";
 import { Brand } from "../../../components/brand";
 import { LinkButton } from "../../../components/link-button";
-import { repository } from "../../../lib/links";
+import { externalLinkProps, repository } from "../../../lib/links";
 
 const links = [
   { href: "#features", label: "www.nav.features" },
@@ -37,7 +37,13 @@ export function SiteHeader() {
             nativeButton={false}
             variant="ghost"
             size="icon-lg"
-            render={<a href={repository} aria-label={t("www.nav.github")} />}
+            render={
+              <a
+                href={repository}
+                aria-label={t("www.nav.github")}
+                {...externalLinkProps(repository)}
+              />
+            }
           >
             <GitHubLight className="size-5" aria-hidden />
           </Button>
