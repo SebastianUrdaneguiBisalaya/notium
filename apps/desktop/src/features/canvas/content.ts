@@ -12,6 +12,8 @@ export type CardNode = Node<
   {
     content: NodeContent_Serialize;
     color: string | null;
+    /** How much the content is enlarged, in percent. */
+    scale?: number | null;
     /** Set for an attachment that was already missing when the canvas opened. */
     unavailable?: boolean;
   },
@@ -33,6 +35,13 @@ export const canvasColors = [
   ["5", "#06b6d4"],
   ["6", "#a855f7"],
 ] as const;
+
+/** Whether something can be written in a node. */
+export function hasText(
+  content: NodeContent_Serialize,
+): content is Extract<NodeContent_Serialize, { text: string }> {
+  return "text" in content;
+}
 
 /** A preset number or a hex color, as CSS. */
 export function cssColor(color: string | null): string | undefined {
@@ -84,6 +93,7 @@ export function toFlow(
     data: {
       content: node.content,
       color: node.color,
+      scale: node.scale,
       unavailable: node.content.type === "attachment" && unavailable.includes(node.id),
     },
   }));
@@ -115,6 +125,7 @@ export function fromFlow(
       width: Math.max(1, Math.round(node.width ?? 240)),
       height: Math.max(1, Math.round(node.height ?? 120)),
       color: node.data.color,
+      scale: node.data.scale ?? null,
       content: node.data.content,
     })),
     edges: edges.map((edge) => ({

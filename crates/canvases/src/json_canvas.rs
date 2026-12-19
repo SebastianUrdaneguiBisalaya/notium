@@ -42,6 +42,13 @@ struct JsonNode {
     height: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     color: Option<CanvasColor>,
+    /// The content scale of Notium. Other apps ignore it.
+    #[serde(
+        default,
+        rename = "notiumScale",
+        skip_serializing_if = "Option::is_none"
+    )]
+    scale: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -128,8 +135,8 @@ impl JsonCanvas {
                     NodeContent::FreeText { text } => {
                         text_node(text.clone(), Some(Element::FreeText))
                     }
-                    NodeContent::Shape { shape } => {
-                        text_node(String::new(), Some(Element::Shape { shape: *shape }))
+                    NodeContent::Shape { shape, text } => {
+                        text_node(text.clone(), Some(Element::Shape { shape: *shape }))
                     }
                     NodeContent::Arrow {
                         reverse_x,
@@ -180,6 +187,7 @@ impl JsonCanvas {
                     width: node.width,
                     height: node.height,
                     color: node.color.clone(),
+                    scale: node.scale,
                 }
             })
             .collect();
@@ -243,7 +251,7 @@ impl JsonCanvas {
                     JsonNodeKind::Text { text, notium } => match notium {
                         None => NodeContent::Text { text },
                         Some(Element::FreeText) => NodeContent::FreeText { text },
-                        Some(Element::Shape { shape }) => NodeContent::Shape { shape },
+                        Some(Element::Shape { shape }) => NodeContent::Shape { shape, text },
                         Some(Element::Arrow {
                             reverse_x,
                             reverse_y,
@@ -294,6 +302,7 @@ impl JsonCanvas {
                     width: node.width,
                     height: node.height,
                     color: node.color,
+                    scale: node.scale,
                     content,
                 }
             })
@@ -334,6 +343,7 @@ mod tests {
 
     fn node(id: &str, content: NodeContent) -> CanvasNode {
         CanvasNode {
+            scale: None,
             id: id.to_owned(),
             x: -10,
             y: 20,
@@ -529,6 +539,7 @@ mod tests {
             },
             NodeContent::Shape {
                 shape: ShapeKind::Diamond,
+                text: "**Yes**".to_owned(),
             },
             NodeContent::Arrow {
                 reverse_x: true,
@@ -546,6 +557,7 @@ mod tests {
                     width: 20,
                     height: 20,
                     color: None,
+                    scale: Some(250),
                     content,
                 })
                 .collect(),

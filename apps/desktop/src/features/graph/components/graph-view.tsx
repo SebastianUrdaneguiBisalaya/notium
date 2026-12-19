@@ -41,7 +41,12 @@ export function GraphView({ graph, palette, search, onOpen }: GraphViewProps) {
     }
 
     const view = new Sigma(graph, container.current, {
-      settings: { labelRenderedSizeThreshold: 6, allowInvalidContainer: true },
+      settings: {
+        labelRenderedSizeThreshold: 6,
+        allowInvalidContainer: true,
+        // Dot sizes are pixels; in graph units, two linked dots fill the whole view.
+        itemSizesReference: "screen",
+      },
       nodeReducer: (key, data, attributes) => {
         const shown = relevant(key, attributes.label);
         const focused = shown && (hovered.current !== null || query.current !== "");

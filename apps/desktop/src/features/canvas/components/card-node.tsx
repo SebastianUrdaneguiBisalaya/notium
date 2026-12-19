@@ -1,10 +1,9 @@
 import { Handle, NodeResizer, Position, useReactFlow } from "@xyflow/react";
 import type { NodeProps } from "@xyflow/react";
 import { cn } from "cn";
-import { useCallback } from "react";
+import { useRef } from "react";
 import { useTranslation } from "@notium/i18n/react";
-import { Textarea } from "@notium/ui/components/textarea";
-import { cssColor } from "../content";
+import { cssColor, hasText } from "../content";
 import type { CardNode } from "../content";
 import { useCanvasEditing } from "../editing";
 import {
@@ -14,9 +13,17 @@ import {
   NoteCard,
   Unavailable,
 } from "./card-content";
+import { CardText } from "./card-text";
 import { ArrowFigure, ShapeFigure } from "./figures";
 
 const sides = [Position.Top, Position.Right, Position.Bottom, Position.Left];
+
+/** The largest box that stays within the outline of each figure. */
+const textBox = {
+  rectangle: "inset-2",
+  ellipse: "inset-[15%]",
+  diamond: "inset-1/4",
+} as const;
 
 export function CardNodeView({ id, data, selected, width, height }: NodeProps<CardNode>) {
   const t = useTranslation();
@@ -25,11 +32,13 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
   const edit = useCanvasEditing((state) => state.edit);
   const color = cssColor(data.color);
   const { content } = data;
-  const focus = useCallback((field: HTMLTextAreaElement | null) => field?.focus(), []);
+  const resizing = useRef<{ width: number; height: number; scale: number } | null>(null);
 
   const group = content.type === "group";
   const arrow = content.type === "arrow";
   const freeText = content.type === "freeText";
+  // Resizing a box only rewraps its text; free text grows with its size.
+  const scale = freeText ? (data.scale ?? 100) / 100 : 1;
   // Cards have a box around them; drawn elements only show themselves.
   const drawn = arrow || freeText || content.type === "shape";
 
@@ -50,18 +59,8 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
                 `color-mix(in oklab, ${color} 10%, ${group ? "transparent" : "var(--card)"})`,
             }
       }
-      onDoubleClick={() => (content.type === "text" || freeText) && edit(id)}
+      onDoubleClick={() => hasText(content) && edit(id)}
     >
-      <NodeResizer
-        isVisible={selected}
-        minWidth={drawn ? 20 : 120}
-        minHeight={drawn ? 20 : 60}
-      />
-      {!arrow &&
-        !freeText &&
-        sides.map((side) => (
-          <Handle key={side} id={side} type="source" position={side} />
-        ))}
       {content.type === "shape" && <ShapeFigure shape={content.shape} color={color} />}
       {content.type === "arrow" && (
         <ArrowFigure
@@ -71,47 +70,87 @@ export function CardNodeView({ id, data, selected, width, height }: NodeProps<Ca
           reverseY={content.reverseY}
         />
       )}
-      {data.unavailable && <Unavailable />}
-      {content.type === "note" && <NoteCard noteId={content.noteId} />}
-      {content.type === "canvas" && <CanvasCard canvasId={content.canvasId} />}
-      {content.type === "attachment" && !data.unavailable && (
-        <AttachmentCard attachmentId={content.attachmentId} />
-      )}
-      {content.type === "link" && <LinkCard url={content.url} />}
-      {group && content.label && (
-        <span className="absolute bottom-full left-0 mb-1 max-w-full truncate font-medium">
-          {content.label}
-        </span>
-      )}
-      {(content.type === "text" || content.type === "freeText") &&
-        (editing ? (
-          <Textarea
-            ref={focus}
-            aria-label={t("canvas.cardText")}
-            className="nodrag nowheel size-full resize-none rounded-xl border-0 bg-transparent dark:bg-transparent"
-            defaultValue={content.text}
-            onBlur={(event) => {
+      <div
+        className="size-full rounded-[inherit]"
+        style={
+          scale === 1
+            ? undefined
+            : {
+                width: `${100 / scale}%`,
+                height: `${100 / scale}%`,
+                transform: `scale(${scale})`,
+                transformOrigin: "0 0",
+              }
+        }
+      >
+        {data.unavailable && <Unavailable />}
+        {content.type === "note" && <NoteCard noteId={content.noteId} />}
+        {content.type === "canvas" && <CanvasCard canvasId={content.canvasId} />}
+        {content.type === "attachment" && !data.unavailable && (
+          <AttachmentCard attachmentId={content.attachmentId} />
+        )}
+        {content.type === "link" && <LinkCard url={content.url} />}
+        {group && content.label && (
+          <span className="absolute bottom-full left-0 mb-1 max-w-full truncate font-medium">
+            {content.label}
+          </span>
+        )}
+        {(content.type === "text" || content.type === "freeText") && (
+          <CardText
+            text={content.text}
+            editing={editing}
+            placeholder={t("canvas.emptyCard")}
+            onChange={(text) =>
+              flow.updateNodeData(id, { content: { type: content.type, text } })
+            }
+            onDone={(text) => {
               edit(null);
               // Text with nothing written would be invisible on the canvas.
-              if (freeText && !event.currentTarget.value.trim()) {
+              if (freeText && !text.trim()) {
                 void flow.deleteElements({ nodes: [{ id }] });
               }
             }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") event.currentTarget.blur();
-            }}
-            onChange={(event) =>
+          />
+        )}
+        {content.type === "shape" && (
+          <CardText
+            text={content.text}
+            editing={editing}
+            centered
+            // Keeps the text within the outline of round and pointed figures.
+            className={textBox[content.shape]}
+            onChange={(text) =>
               flow.updateNodeData(id, {
-                content: { type: content.type, text: event.target.value },
+                content: { type: "shape", shape: content.shape, text },
               })
             }
+            onDone={() => edit(null)}
           />
-        ) : (
-          <div className="nowheel size-full overflow-auto p-3 break-words whitespace-pre-wrap">
-            {content.text || (
-              <span className="text-muted-foreground">{t("canvas.emptyCard")}</span>
-            )}
-          </div>
+        )}
+      </div>
+      <NodeResizer
+        isVisible={selected}
+        minWidth={drawn ? 20 : 120}
+        minHeight={drawn ? 20 : 60}
+        keepAspectRatio={freeText}
+        onResizeStart={(_, size) => {
+          resizing.current = { ...size, scale: data.scale ?? 100 };
+        }}
+        onResize={(_, size) => {
+          const start = resizing.current;
+          if (!start || !freeText) return;
+          // Grows with the smaller side, as the proportions are kept.
+          const grown =
+            start.scale * Math.min(size.width / start.width, size.height / start.height);
+          flow.updateNodeData(id, {
+            scale: Math.min(10_000, Math.max(10, Math.round(grown))),
+          });
+        }}
+      />
+      {!arrow &&
+        !freeText &&
+        sides.map((side) => (
+          <Handle key={side} id={side} type="source" position={side} />
         ))}
     </div>
   );

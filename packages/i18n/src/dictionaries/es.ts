@@ -116,6 +116,8 @@ export const es = {
   "canvas.diamond": "Rombo",
   "canvas.arrow": "Flecha",
   "canvas.file": "Agregar archivo",
+  "canvas.bold": "Negrita",
+  "canvas.italic": "Cursiva",
   "canvas.addCard": "Agregar tarjeta de texto",
   "canvas.editCard": "Editar texto",
   "canvas.cardText": "Texto de la tarjeta",

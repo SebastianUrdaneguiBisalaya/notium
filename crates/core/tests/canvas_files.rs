@@ -31,6 +31,7 @@ fn run(
 
 fn node(id: &str, content: NodeContent) -> CanvasNode {
     CanvasNode {
+        scale: None,
         id: id.into(),
         x: 10,
         y: -20,
@@ -119,6 +120,7 @@ fn exports_canvases_as_json_canvas_files() -> Result<(), Box<dyn Error>> {
                     },
                 ),
                 CanvasNode {
+                    scale: None,
                     color: Some(CanvasColor("4".into())),
                     ..node(
                         "card",

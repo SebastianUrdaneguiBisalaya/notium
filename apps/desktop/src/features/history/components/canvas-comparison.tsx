@@ -68,7 +68,7 @@ export function CanvasComparison({
   function describe({ content }: CanvasNode_Serialize): string {
     if (content.type === "text") return content.text || t("canvas.textCard");
     if (content.type === "freeText") return content.text || t("canvas.text");
-    if (content.type === "shape") return t(`canvas.${content.shape}`);
+    if (content.type === "shape") return content.text || t(`canvas.${content.shape}`);
     if (content.type === "arrow") return t("canvas.arrow");
     if (content.type === "link") return content.url;
     if (content.type === "group") return content.label ?? t("canvas.groupCard");
