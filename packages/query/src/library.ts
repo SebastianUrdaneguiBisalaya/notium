@@ -268,8 +268,12 @@ export const referencingCanvasesQueryOptions = (
   });
 
 /** Any change to a note can add, remove, or resolve links elsewhere. */
-function refreshLinks(client: QueryClient): void {
-  void client.invalidateQueries({ queryKey: linksKey });
+function refreshLinks(client: QueryClient, deletedIds: string[] = []): void {
+  // A deleted item can still be on screen, and reading its links would fail.
+  void client.invalidateQueries({
+    queryKey: linksKey,
+    predicate: (query) => !deletedIds.some((id) => query.queryKey.includes(id)),
+  });
   void client.invalidateQueries({ queryKey: ["graph"] });
 }
 
@@ -301,8 +305,9 @@ async function reloadRewritten(
       if (!cached) return;
       const { workspaceId, id } = cached.summary;
       const fresh = await transport.getDocument(workspaceId, id).catch(() => null);
-      // A note that cannot be read, such as a deleted one, is dropped too.
-      if (fresh?.markdown !== cached.markdown) {
+      // Reading a deleted item again would fail, so it is only forgotten.
+      if (!fresh) client.removeQueries({ queryKey, exact: true });
+      else if (fresh.markdown !== cached.markdown) {
         await client.resetQueries({ queryKey, exact: true });
       }
     }),
@@ -313,7 +318,8 @@ async function reloadRewritten(
       if (!cached) return;
       const { workspaceId, id } = cached.summary;
       const fresh = await transport.getCanvas(workspaceId, id).catch(() => null);
-      if (JSON.stringify(fresh?.content) !== JSON.stringify(cached.content)) {
+      if (!fresh) client.removeQueries({ queryKey, exact: true });
+      else if (JSON.stringify(fresh.content) !== JSON.stringify(cached.content)) {
         await client.resetQueries({ queryKey, exact: true });
       }
     }),
@@ -427,7 +433,7 @@ export const deleteDocumentOptions = (transport: LibraryTransport, client: Query
       documentId: string;
     }) => transport.deleteDocument(workspaceId, documentId),
     onSuccess: (_, { workspaceId, documentId }) => {
-      refreshLinks(client);
+      refreshLinks(client, [documentId]);
       void client.invalidateQueries({ queryKey: trashKey(workspaceId) });
       client.setQueryData<DocumentSummary_Serialize[]>(
         documentsKey(workspaceId),
@@ -488,8 +494,11 @@ export const trashedWorkspacesQueryOptions = (transport: LibraryTransport) =>
   });
 
 /** Restoring and deleting can bring back or remove almost anything listed. */
-async function refreshLibrary(client: QueryClient): Promise<void> {
-  refreshLinks(client);
+async function refreshLibrary(
+  client: QueryClient,
+  deletedIds: string[] = [],
+): Promise<void> {
+  refreshLinks(client, deletedIds);
   await Promise.all(
     ["workspaces", "documents", "canvases", "folders", "attachments"].map((key) =>
       client.invalidateQueries({ queryKey: [key] }),
@@ -545,8 +554,14 @@ export const deleteWorkspaceOptions = (
 ) =>
   mutationOptions({
     mutationKey: ["workspaces", "delete"],
-    mutationFn: (workspaceId: string) => transport.deleteWorkspace(workspaceId),
-    onSuccess: () => refreshLibrary(client),
+    mutationFn: ({
+      workspaceId,
+    }: {
+      workspaceId: string;
+      /** Its notes and canvases that are open in a tab. */
+      itemIds: string[];
+    }) => transport.deleteWorkspace(workspaceId),
+    onSuccess: (_, { itemIds }) => refreshLibrary(client, itemIds),
   });
 
 export const compactDatabaseOptions = (transport: LibraryTransport) =>
@@ -638,8 +653,9 @@ async function refreshTree(
   transport: LibraryTransport,
   client: QueryClient,
   workspaceId: string,
+  deletedIds: string[] = [],
 ): Promise<void> {
-  refreshLinks(client);
+  refreshLinks(client, deletedIds);
   await Promise.all([
     client.invalidateQueries({ queryKey: foldersKey(workspaceId) }),
     client.invalidateQueries({ queryKey: documentsKey(workspaceId) }),
@@ -704,9 +720,17 @@ export const moveItemOptions = (transport: LibraryTransport, client: QueryClient
 export const deleteFolderOptions = (transport: LibraryTransport, client: QueryClient) =>
   mutationOptions({
     mutationKey: ["folders", "delete"],
-    mutationFn: ({ workspaceId, folderId }: { workspaceId: string; folderId: string }) =>
-      transport.deleteFolder(workspaceId, folderId),
-    onSuccess: (_, { workspaceId }) => refreshTree(transport, client, workspaceId),
+    mutationFn: ({
+      workspaceId,
+      folderId,
+    }: {
+      workspaceId: string;
+      folderId: string;
+      /** The notes and canvases inside the folder, which go with it. */
+      itemIds: string[];
+    }) => transport.deleteFolder(workspaceId, folderId),
+    onSuccess: (_, { workspaceId, itemIds }) =>
+      refreshTree(transport, client, workspaceId, itemIds),
   });
 
 const canvasesKey = (workspaceId: string) => ["canvases", workspaceId] as const;
@@ -807,7 +831,7 @@ export const deleteCanvasOptions = (transport: LibraryTransport, client: QueryCl
     mutationFn: ({ workspaceId, canvasId }: { workspaceId: string; canvasId: string }) =>
       transport.deleteCanvas(workspaceId, canvasId),
     onSuccess: (_, { workspaceId, canvasId }) => {
-      refreshLinks(client);
+      refreshLinks(client, [canvasId]);
       client.setQueryData<CanvasSummary_Serialize[]>(
         canvasesKey(workspaceId),
         (current) => current?.filter((canvas) => canvas.id !== canvasId),

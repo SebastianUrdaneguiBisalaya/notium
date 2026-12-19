@@ -36,7 +36,8 @@ export function DeleteWorkspaceDialog({
       .tabs.filter((tab) => tab?.workspaceId === workspace.id);
     // The one on screen goes last, so its neighbor is a tab that stays.
     open.sort((a) => (a && window.location.hash.endsWith(a.documentId) ? 1 : -1));
-    remove.mutateAsync(workspace.id).then(
+    const itemIds = open.flatMap((tab) => (tab ? [tab.documentId] : []));
+    remove.mutateAsync({ workspaceId: workspace.id, itemIds }).then(
       () => {
         for (const tab of open) if (tab) closeTab(tab.documentId);
         onClose();

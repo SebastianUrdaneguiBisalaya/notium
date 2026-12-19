@@ -44,8 +44,10 @@ interface FolderMenuItemProps {
   onCreateDocument(): void;
   onCreateCanvas(): void;
   onImport(request: ImportRequest): void;
+  /** The notes and canvases inside the folder, at any depth. */
+  itemIds: string[];
   /** Called after the folder and everything inside it went to the trash. */
-  onDeleted(): void;
+  onDeleted(itemIds: string[]): void;
 }
 
 export function FolderMenuItem({
@@ -55,6 +57,7 @@ export function FolderMenuItem({
   onCreateDocument,
   onCreateCanvas,
   onImport,
+  itemIds,
   onDeleted,
 }: FolderMenuItemProps) {
   const t = useTranslation();
@@ -154,10 +157,19 @@ export function FolderMenuItem({
                 variant="destructive"
                 disabled={remove.isPending}
                 onClick={() =>
-                  remove.mutate(
-                    { workspaceId: folder.workspaceId, folderId: folder.id },
-                    { onSuccess: onDeleted },
-                  )
+                  // This row leaves the tree before the deletion settles, and a
+                  // callback given to `mutate` is dropped with it.
+                  void remove
+                    .mutateAsync({
+                      workspaceId: folder.workspaceId,
+                      folderId: folder.id,
+                      itemIds,
+                    })
+                    // The mutation cache already reports the failure.
+                    .then(
+                      () => onDeleted(itemIds),
+                      () => undefined,
+                    )
                 }
               >
                 {t("library.delete")}
