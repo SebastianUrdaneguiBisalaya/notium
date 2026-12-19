@@ -32,7 +32,12 @@ export function CardText({
   onDone,
 }: CardTextProps) {
   const t = useTranslation();
-  const focus = useCallback((field: HTMLTextAreaElement | null) => field?.focus(), []);
+  const focus = useCallback((field: HTMLTextAreaElement | null) => {
+    if (!field) return;
+    field.focus();
+    // Writing carries on after what is already there.
+    field.setSelectionRange(field.value.length, field.value.length);
+  }, []);
 
   if (editing) {
     const area = (
