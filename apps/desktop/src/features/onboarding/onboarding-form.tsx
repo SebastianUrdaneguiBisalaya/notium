@@ -202,7 +202,13 @@ function SetupSteps({ saved, language, setLanguage }: SetupStepsProps) {
         className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-5 py-9 sm:px-10 sm:py-12"
       >
         <header className="mb-8 flex flex-col items-center gap-4 text-center">
-          <img src={logo} alt="" width={56} height={56} className="size-14 rounded-2xl" />
+          <img
+            src={logo}
+            alt=""
+            width={56}
+            height={56}
+            className="size-14 rounded-2xl invert dark:invert-0"
+          />
           <h1 className="text-2xl font-semibold tracking-tight">
             {t("onboarding.welcome")}
           </h1>

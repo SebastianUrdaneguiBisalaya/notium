@@ -248,7 +248,7 @@ export function LibrarySidebar() {
               aria-label="Notium"
               className="flex min-w-0 flex-1 items-center gap-2"
             >
-              <img src={logo} alt="" className="size-8 rounded-lg" />
+              <img src={logo} alt="" className="size-8 rounded-lg invert dark:invert-0" />
               <span className="truncate text-lg font-semibold lowercase">notium</span>
             </Link>
             <SidebarToggle className="hidden md:inline-flex" />
