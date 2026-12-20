@@ -90,7 +90,7 @@ export function SiteFooter() {
         </div>
         <div
           aria-hidden
-          className="mx-auto w-full max-w-[calc(74rem-20px)] px-2.5 sm:px-[22px]"
+          className="pointer-events-none mx-auto w-full max-w-[calc(74rem-20px)] px-2.5 sm:px-[22px]"
         >
           <div className="@container">
             <p className="-ml-[0.069em] text-[32.85cqw] leading-[0.76] font-bold tracking-[-0.06em] whitespace-nowrap text-foreground/7 select-none">
