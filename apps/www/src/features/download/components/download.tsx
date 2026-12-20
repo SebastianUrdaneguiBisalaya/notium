@@ -6,10 +6,7 @@ import { downloads } from "../../../lib/links";
 export function Download() {
   const t = useTranslation();
   return (
-    <section
-      id="download"
-      className="border-t px-5 py-[clamp(72px,9vw,120px)] text-center"
-    >
+    <section id="download" className="px-5 pb-[clamp(80px,10vw,136px)] text-center">
       <div data-reveal>
         <h2 className="text-[clamp(36px,4.8vw,66px)] leading-[1.08] font-semibold tracking-tight text-balance">
           {t("www.download.heading")}
