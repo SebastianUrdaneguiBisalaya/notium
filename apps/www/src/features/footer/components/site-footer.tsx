@@ -42,7 +42,7 @@ const columns = [
 export function SiteFooter() {
   const t = useTranslation();
   return (
-    <footer className="p-2.5">
+    <footer className="mx-auto w-full max-w-[74rem] px-5 pb-2.5 sm:px-8">
       <div className="overflow-hidden rounded-[20px] bg-muted">
         <div className="mx-auto grid w-full max-w-[74rem] grid-cols-2 gap-9 px-5 pt-18 pb-14 sm:px-8 lg:grid-cols-[2fr_repeat(3,minmax(0,1fr))]">
           <div className="col-span-2 lg:col-span-1">
