@@ -3,7 +3,6 @@
 import type { Locale } from "@notium/i18n";
 import { I18nProvider } from "@notium/i18n/react";
 import { SmoothScroll } from "../../../components/smooth-scroll";
-import { AppPreview } from "../../app-preview/components/app-preview";
 import { Download } from "../../download/components/download";
 import { Faq } from "../../faq/components/faq";
 import { SiteFooter } from "../../footer/components/site-footer";
@@ -21,7 +20,6 @@ export function Landing({ locale }: { locale: Locale }) {
       <SmoothScroll>
         <main id="top" className="overflow-x-clip pt-16">
           <Hero />
-          <AppPreview />
           <Principles />
           <Features />
           <MoreFeatures />
