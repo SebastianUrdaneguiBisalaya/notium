@@ -7,7 +7,7 @@ import {
   Position,
   ReactFlow,
 } from "@xyflow/react";
-import type { Edge, Node, NodeProps } from "@xyflow/react";
+import type { Edge, Node, NodeProps, ReactFlowInstance } from "@xyflow/react";
 import { cn } from "cn";
 import {
   CircleIcon,
@@ -20,12 +20,13 @@ import {
   StickyNoteIcon,
   TypeIcon,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "@notium/i18n/react";
 import { Button } from "@notium/ui/components/button";
 import "@xyflow/react/dist/style.css";
 import "../canvas.css";
 
-type CardNode = Node<
+export type CardNode = Node<
   {
     kind: "note" | "text" | "link" | "group";
     title: string;
@@ -56,7 +57,8 @@ function CardNodeView({ data }: NodeProps<CardNode>) {
         data.color
           ? {
               borderColor: data.color,
-              backgroundColor: `color-mix(in oklab, ${data.color} 10%, var(--card))`,
+              // Groups stay see-through so the edges inside them show.
+              backgroundColor: `color-mix(in oklab, ${data.color} 10%, ${group ? "transparent" : "var(--card)"})`,
             }
           : undefined
       }
@@ -93,6 +95,11 @@ function CardNodeView({ data }: NodeProps<CardNode>) {
 
 const nodeTypes = { card: CardNodeView };
 
+/** Leaves room for the toolbar above the board and the zoom controls beside it. */
+const fit = {
+  padding: { top: "64px", right: "32px", bottom: "32px", left: "72px" },
+} as const;
+
 const tools = [
   { tool: "text", Icon: TypeIcon },
   { tool: "card", Icon: StickyNoteIcon },
@@ -103,16 +110,23 @@ const tools = [
   { tool: "file", Icon: PaperclipIcon },
 ] as const;
 
-const edge = (id: string, source: string, target: string): Edge => ({
-  id,
+export const edge = (
+  source: string,
+  target: string,
+  from = Position.Right,
+  to = Position.Left,
+  label?: string,
+): Edge => ({
+  id: `${source}-${target}`,
   source,
   target,
-  sourceHandle: "right",
-  targetHandle: "left",
+  sourceHandle: from,
+  targetHandle: to,
+  label,
   markerEnd: { type: MarkerType.ArrowClosed },
 });
 
-const card = (
+export const card = (
   id: string,
   x: number,
   y: number,
@@ -121,48 +135,37 @@ const card = (
   data: CardNode["data"],
 ): CardNode => ({ id, type: "card", position: { x, y }, width, height, data });
 
-export function Board() {
+export function Board({ nodes, edges }: { nodes: CardNode[]; edges: Edge[] }) {
   const t = useTranslation();
-  const nodes = [
-    card("group", -20, -30, 260, 270, {
-      kind: "group",
-      title: t("www.mock.canvas.group"),
-    }),
-    card("note", 0, 0, 220, 130, {
-      kind: "note",
-      title: t("www.app.note"),
-      body: t("www.app.folder"),
-    }),
-    card("text", 0, 160, 220, 60, {
-      kind: "text",
-      title: t("www.mock.canvas.card"),
-      color: "#eab308",
-    }),
-    card("api", 330, 10, 230, 100, {
-      kind: "note",
-      title: t("www.app.api"),
-      body: "GET /projects",
-      color: "#06b6d4",
-    }),
-    card("link", 330, 170, 230, 44, { kind: "link", title: "https://docs.rs/turso" }),
-  ];
+  const frame = useRef<HTMLDivElement>(null);
+  const [flow, setFlow] = useState<ReactFlowInstance<CardNode> | null>(null);
+
+  // Keeps the whole board in view once the canvas has a size, and when it changes.
+  useEffect(() => {
+    const element = frame.current;
+    if (!flow || !element) return;
+    const observer = new ResizeObserver(() => void flow.fitView(fit));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [flow]);
 
   return (
-    <>
+    <div ref={frame} className="relative size-full">
       <ReactFlow
         className="canvas-board"
         defaultNodes={nodes}
-        defaultEdges={[edge("a", "note", "api"), edge("b", "text", "link")]}
+        defaultEdges={edges}
         nodeTypes={nodeTypes}
         connectionMode={ConnectionMode.Loose}
         fitView
-        fitViewOptions={{ padding: 0.15 }}
+        fitViewOptions={fit}
         minZoom={0.1}
         zoomOnScroll={false}
         preventScrolling={false}
+        onInit={setFlow}
       >
         <Background size={1.5} />
-        <Controls showInteractive={false} />
+        <Controls showInteractive={false} fitViewOptions={fit} />
       </ReactFlow>
       <div
         role="toolbar"
@@ -181,6 +184,6 @@ export function Board() {
           </Button>
         ))}
       </div>
-    </>
+    </div>
   );
 }

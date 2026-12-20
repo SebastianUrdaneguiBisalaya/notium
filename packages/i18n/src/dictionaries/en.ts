@@ -3,6 +3,7 @@ export const en = {
   "www.meta.description":
     "Markdown notes app for macOS and Windows with full version history, internal links, canvases and portable exports. Local-first, with no account needed.",
   "www.nav.features": "Features",
+  "www.nav.canvas": "Canvas",
   "www.nav.files": "Your files",
   "www.nav.faq": "FAQ",
   "www.nav.download": "Download",
@@ -24,17 +25,17 @@ export const en = {
   "www.app.standup": "Daily standup",
   "www.app.architecture": "Service architecture",
   "www.app.noteMarkdown":
-    "We keep notes in a **local Turso database** so they stay available offline and every save creates a durable revision. The rollout plan is in [[Release checklist]] and the format is described in the [export docs](https://github.com/SebastianUrdaneguiBisalaya/notium).\n\n## Context\n\nThe record key is `workspace_id`. The ==editor must open immediately==, ~~after syncing with a server~~ <u>with or without a network</u>.\n\n### Options considered\n\n- Plain files on disk\n- A remote database\n- A local database with Markdown export\n\n1. Write the migration\n2. Save the first revision\n3. Export and compare\n\n- [x] Verify the migration on macOS\n- [ ] Test the Windows installer\n\n> Local data should remain useful when the service is gone.\n\n```rust\npub fn save(db: &Database, note: &Note) -> Result<Revision> {\n    let next = note.revision + 1; // history is append-only\n    db.insert_revision(note.id, next, &note.markdown)\n}\n```\n\n---\n\n| Decision | Status | Owner |\n| --- | --- | --- |\n| Local database | Accepted | Platform |\n| Device sync | Deferred | Sync |\n\nStorage grows as $S = n \\cdot r$ for notes and revisions, so H<sub>2</sub>O-light rows matter at 10<sup>5</sup> saves.\n\n$$\nS = \\sum_{i=1}^{n} N_i \\times R_i\n$$\n\n![Paper sheets](/bg.png)",
+    "We keep notes in a **local Turso database** so they stay available offline and every save creates a durable revision. The rollout plan is in [[Release checklist]] and the format is described in the [export docs](https://github.com/SebastianUrdaneguiBisalaya/notium).\n\n## Context\n\nThe record key is `workspace_id`. The ==editor must open immediately==, ~~after syncing with a server~~ <u>with or without a network</u>.\n\n### Options considered\n\n- Plain files on disk\n- A remote database\n- A local database with Markdown export\n\n1. Write the migration\n2. Save the first revision\n3. Export and compare\n\n- [x] Verify the migration on macOS\n- [ ] Test the Windows installer\n\n> Local data should remain useful when the service is gone.\n\n```rust\npub fn save(db: &Database, note: &Note) -> Result<Revision> {\n    let next = note.revision + 1; // history is append-only\n    db.insert_revision(note.id, next, &note.markdown)\n}\n```\n\n---\n\n| Decision | Status | Owner |\n| --- | --- | --- |\n| Local database | Accepted | Platform |\n| Device sync | Deferred | Sync |\n\nStorage grows as $S = n \\cdot r$ for notes and revisions, so H<sub>2</sub>O-light rows matter at 10<sup>5</sup> saves.\n\n$$\nS = \\sum_{i=1}^{n} N_i \\times R_i\n$$",
   "www.app.debugMarkdown":
-    "The queue kept retrying after the workspace closed.\n\n```text\nERROR sync: connection closed (os error 54)\nWARN  sync: retry 214 in 0ms\n```\n\n**Cause:** the retry loop never checked for cancellation.\n\n**Fix:** stop the loop when the workspace closes. See [[API notes — projects]].",
+    "The queue kept retrying after the workspace closed, and the laptop fan never stopped. Related: [[API notes — projects]] and [[Daily standup]].\n\n## Symptoms\n\n- CPU stayed at 90% with every window closed\n- The log grew by **4 MB per minute**\n- Reopening the workspace created a second queue\n\n```text\nERROR sync: connection closed (os error 54)\nWARN  sync: retry 214 in 0ms\nWARN  sync: retry 215 in 0ms\n```\n\n## Investigation\n\n1. Reproduced it by closing a workspace while offline\n2. Added a trace to every retry\n3. Found that the delay was reset to zero on each error\n\n**Cause:** the retry loop ==never checked for cancellation==.\n\n```rust\nloop {\n    tokio::select! {\n        _ = closed.cancelled() => break,\n        result = push(&queue) => result?,\n    }\n}\n```\n\n## Fix\n\n| Change | Before | After |\n| --- | --- | --- |\n| First retry | 0 ms | 500 ms |\n| Backoff | None | Exponential |\n| Maximum attempts | Unlimited | 5 |\n\n- [x] Stop the loop when the workspace closes\n- [x] Cap the retries\n- [ ] Show the sync state in the sidebar\n\n> A retry without a limit is an outage waiting for a trigger.",
   "www.app.apiMarkdown":
-    'The projects endpoint returns the workspaces of a user.\n\n```bash\ncurl https://api.example.dev/projects\n# 200 {"projects":[{"id":"p_1","name":"notium"}]}\n```\n\n| Code | Meaning |\n| --- | --- |\n| 200 | Projects returned |\n| 401 | Missing token |\n| 404 | Project not found |',
+    'The projects API returns the workspaces of a user. It backs the picker described in [[Release checklist]].\n\n## Authentication\n\nEvery request sends a bearer token. Tokens expire after **one hour** and are never written to the log.\n\n## List projects\n\n```bash\ncurl https://api.example.dev/projects \\\n  -H "Authorization: Bearer $TOKEN"\n```\n\n```json\n{\n  "projects": [\n    { "id": "p_1", "name": "notium", "notes": 128 }\n  ],\n  "next": null\n}\n```\n\n## Parameters\n\n| Name | Type | Default |\n| --- | --- | --- |\n| limit | number | 20 |\n| cursor | string | none |\n| archived | boolean | false |\n\n## Errors\n\n| Code | Meaning |\n| --- | --- |\n| 200 | Projects returned |\n| 401 | Missing or expired token |\n| 404 | Project not found |\n| 429 | Too many requests |\n\n## Rules\n\n- Results are sorted by ==last update==\n- A page never holds more than 100 items\n- Unknown parameters are ignored\n\n> Return the same shape for an empty list as for a full one.',
   "www.app.releaseMarkdown":
-    "- [x] Bump the version\n- [x] Run the migrations on a copy\n- [ ] Sign the macOS build\n- [ ] Smoke test the Windows installer\n- [ ] Publish the release notes",
+    "Steps to ship a version. The owner of the release checks each box, then links the notes in [[Daily standup]].\n\n## Before the build\n\n- [x] Bump the version\n- [x] Run the migrations on a copy of a real database\n- [x] Update the English and Spanish texts\n- [ ] Review the open bugs\n\n## Builds\n\n| Platform | Package | Status |\n| --- | --- | --- |\n| macOS, Apple Silicon | `.dmg` | Ready |\n| macOS, Intel | `.dmg` | Ready |\n| Windows | `.exe` | Testing |\n\n- [ ] Sign the macOS build\n- [ ] Smoke test the Windows installer\n- [ ] Publish the release notes\n\n## Smoke test\n\n1. Install over the previous version\n2. Open an existing workspace\n3. Edit a note and check its history\n4. Export to Markdown and import it back\n\n```bash\nshasum -a 256 Notium.dmg\n```\n\n## If something fails\n\n**Do not publish.** Keep the previous version available and write down what broke in [[Debugging log — sync queue]].\n\n> A release is done when a user can update without noticing.",
   "www.app.snippetsMarkdown":
-    "```bash\ngit log --oneline main..HEAD\ngit rebase --onto main old-base feature\nlsof -i :3000\n```",
+    'Commands I search for more than once. Used while writing [[Release checklist]].\n\n## Git\n\n```bash\ngit log --oneline main..HEAD\ngit rebase --onto main old-base feature\ngit switch -c fix/sync-retry\ngit restore --staged .\n```\n\n## Processes and ports\n\n```bash\nlsof -i :3000\nkill -15 <pid>\ndu -sh target node_modules\n```\n\n## Database\n\n```sql\nSELECT title, COUNT(*) AS revisions\nFROM documents\nJOIN revisions USING (document_id)\nGROUP BY title\nORDER BY revisions DESC;\n```\n\n## Search\n\n```bash\nrg "TODO" --type rust\nfind . -name "*.md" -newer README.md\n```\n\n| Shortcut | Action |\n| --- | --- |\n| `Ctrl R` | Search the shell history |\n| `Ctrl A` | Go to the start of the line |\n| `!!` | Repeat the last command |\n\n> Read a command twice before running it with `--force`.',
   "www.app.standupMarkdown":
-    "## Yesterday\n\nFixed the retry loop from [[Debugging log — sync queue]].\n\n## Today\n\n- Review the export format\n- Draft [[ADR 004 — Local database]]",
+    "Platform team, fifteen minutes. Notes stay short so anyone can catch up.\n\n## Yesterday\n\n- Fixed the retry loop from [[Debugging log — sync queue]]\n- Reviewed the pagination in [[API notes — projects]]\n- Paired on the Windows installer\n\n## Today\n\n- [ ] Review the export format\n- [ ] Draft [[ADR 004 — Local database]]\n- [ ] Test the migration on a large workspace\n\n## Blockers\n\n==The signing certificate expires this month.== Someone with access has to renew it before the next release.\n\n## Decisions\n\n| Topic | Decision | Owner |\n| --- | --- | --- |\n| Sync | Postponed to next cycle | Sync |\n| Export | Keep plain Markdown | Platform |\n| Retries | Cap at five | Platform |\n\n## Next\n\n1. Release candidate on Thursday\n2. Retro on Friday",
   "www.mock.history.context": "## Sync queue",
   "www.mock.history.removed": "Retry every failed request forever.",
   "www.mock.history.added1": "Retry up to five times.",
@@ -79,6 +80,32 @@ export const en = {
   "www.feature.canvas.title": "Canvas, next to your notes",
   "www.feature.canvas.body":
     "Lay out cards, notes, files and links on an open board, group them and connect them. Saved as JSON Canvas with full history.",
+  "www.study.canvas": "Software engineering finals",
+  "www.study.heading": "A whole semester on one canvas",
+  "www.study.body":
+    "Connect notes, ideas and links, and see how the topics of an exam fit together.",
+  "www.study.requirements": "Requirements",
+  "www.study.design": "Software design",
+  "www.study.data": "Databases",
+  "www.study.testing": "Testing and delivery",
+  "www.study.stories": "User stories",
+  "www.study.storiesBody": "As a student, I want to enroll in courses online.",
+  "www.study.quality": "Non-functional: **under 200 ms** and **99.9%** uptime",
+  "www.study.cases": "Use cases: enroll, pay, drop",
+  "www.study.layers": "Layered architecture",
+  "www.study.layersBody": "UI → Service → Repository",
+  "www.study.solid": "SOLID principles",
+  "www.study.solidBody": "Single responsibility\nDependency inversion",
+  "www.study.patterns": "**Patterns:** Repository, Observer, Strategy",
+  "www.study.cohesion": "Low coupling, **high cohesion**",
+  "www.study.exam": "**Final exam** on Friday",
+  "www.study.model": "ER model",
+  "www.study.modelBody": "Student 1—N Enrollment\nCourse 1—N Enrollment",
+  "www.study.query": "Enrolled students",
+  "www.study.pyramid": "**Unit** → integration → end to end",
+  "www.study.pipeline": "CI pipeline",
+  "www.study.persists": "persists",
+  "www.study.verifies": "verifies",
   "www.more.heading": "Everything else you would expect",
   "www.more.editor.title": "A full Markdown editor",
   "www.more.editor.body":

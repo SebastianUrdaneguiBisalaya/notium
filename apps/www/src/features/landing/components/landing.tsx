@@ -3,6 +3,7 @@
 import type { Locale } from "@notium/i18n";
 import { I18nProvider } from "@notium/i18n/react";
 import { SmoothScroll } from "../../../components/smooth-scroll";
+import { CanvasShowcase } from "../../canvas/components/canvas-showcase";
 import { Download } from "../../download/components/download";
 import { Faq } from "../../faq/components/faq";
 import { SiteFooter } from "../../footer/components/site-footer";
@@ -22,6 +23,7 @@ export function Landing({ locale }: { locale: Locale }) {
           <Hero />
           <Principles />
           <Features />
+          <CanvasShowcase />
           <MoreFeatures />
           <Shortcuts />
           <Faq />

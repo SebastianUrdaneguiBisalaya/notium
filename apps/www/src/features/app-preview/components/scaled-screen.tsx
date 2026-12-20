@@ -9,7 +9,7 @@ const narrow = { width: 480, height: 640 };
 export function ScaledScreen({
   children,
 }: {
-  children: (compact: boolean) => ReactNode;
+  children: (compact: boolean, scale: number) => ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -26,6 +26,7 @@ export function ScaledScreen({
 
   const compact = width > 0 && width < 640;
   const screen = compact ? narrow : desktop;
+  const scale = width / screen.width;
 
   return (
     <div
@@ -36,9 +37,9 @@ export function ScaledScreen({
       {width > 0 && (
         <div
           className="absolute top-0 left-0 origin-top-left"
-          style={{ ...screen, transform: `scale(${width / screen.width})` }}
+          style={{ ...screen, transform: `scale(${scale})` }}
         >
-          {children(compact)}
+          {children(compact, scale)}
         </div>
       )}
     </div>

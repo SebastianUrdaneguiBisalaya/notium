@@ -7,6 +7,7 @@ import { externalLinkProps, repository } from "../../../lib/links";
 
 const links = [
   { href: "#features", label: "www.nav.features" },
+  { href: "#canvas", label: "www.nav.canvas" },
   { href: "#format", label: "www.nav.files" },
   { href: "#faq", label: "www.nav.faq" },
 ] as const;
