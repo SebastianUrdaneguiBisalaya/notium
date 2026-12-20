@@ -89,7 +89,8 @@
     border-color: var(--border);
   }
   mark {
-    background: color-mix(in oklab, var(--primary) 35%, transparent);
+    /* Butter palette, so the highlight reads as yellow. */
+    background: color-mix(in oklab, #dbca82 55%, transparent);
     color: inherit;
   }
   img {
