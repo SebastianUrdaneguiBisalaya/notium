@@ -14,10 +14,10 @@ const links = [
 export function SiteHeader() {
   const t = useTranslation();
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b bg-background/95 backdrop-blur">
+    <header className="fixed inset-x-0 top-0 z-40 px-2.5 pt-2">
       <nav
         aria-label={t("navigation.label")}
-        className="mx-auto flex h-16 w-full max-w-[74rem] items-center gap-3 px-5 sm:px-8 md:gap-8"
+        className="mx-auto flex h-14 w-full max-w-[74rem] items-center gap-3 rounded-2xl border bg-background/80 px-5 shadow-lg shadow-foreground/5 backdrop-blur-md sm:px-8 md:gap-8"
       >
         <Brand />
         <div className="hidden gap-7 md:flex">
