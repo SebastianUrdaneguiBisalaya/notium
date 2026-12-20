@@ -40,6 +40,14 @@ export function AppWindow({ compact, canvas }: { compact: boolean; canvas?: AppC
   const open = onCanvas ? canvas : undefined;
   const title = t(open ? open.title : note.title);
   const showSidebar = sidebar && !compact;
+  // Extra open tabs that only dress the window; they cannot be clicked.
+  const otherTabs =
+    canvas || compact
+      ? []
+      : notes
+          .slice(1)
+          .filter(({ id }) => id !== note.id)
+          .slice(0, 2);
 
   return (
     <SidebarProvider
@@ -92,6 +100,18 @@ export function AppWindow({ compact, canvas }: { compact: boolean; canvas?: AppC
                   <XIcon />
                 </Button>
               </li>
+              {otherTabs.map((tab) => (
+                <li
+                  key={tab.id}
+                  aria-hidden
+                  className="flex h-9 max-w-56 min-w-0 flex-1 items-center gap-2 px-3 text-muted-foreground select-none"
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {t(tab.title)}
+                  </span>
+                  <XIcon className="size-3 shrink-0" />
+                </li>
+              ))}
             </ul>
             <Button
               type="button"
