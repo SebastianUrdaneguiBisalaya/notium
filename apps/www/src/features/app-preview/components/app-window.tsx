@@ -133,7 +133,7 @@ export function AppWindow({ compact, canvas }: { compact: boolean; canvas?: AppC
                 <Input
                   key={note.id}
                   aria-label={t("library.documentName")}
-                  className="h-auto border-0 bg-transparent px-0 text-3xl font-bold focus-visible:ring-0 md:text-3xl"
+                  className="h-auto border-0 bg-transparent px-0 text-3xl/normal font-bold focus-visible:ring-0 md:text-3xl/normal"
                   defaultValue={t(note.title)}
                 />
                 <NoteEditor key={`${note.id}-body`} markdown={t(note.body)} />
