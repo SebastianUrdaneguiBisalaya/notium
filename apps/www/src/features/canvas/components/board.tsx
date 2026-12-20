@@ -25,7 +25,7 @@ import { Button } from "@notium/ui/components/button";
 import "@xyflow/react/dist/style.css";
 import "../canvas.css";
 
-type CardNode = Node<
+export type CardNode = Node<
   {
     kind: "note" | "text" | "link" | "group";
     title: string;
@@ -103,16 +103,23 @@ const tools = [
   { tool: "file", Icon: PaperclipIcon },
 ] as const;
 
-const edge = (id: string, source: string, target: string): Edge => ({
-  id,
+export const edge = (
+  source: string,
+  target: string,
+  from = Position.Right,
+  to = Position.Left,
+  label?: string,
+): Edge => ({
+  id: `${source}-${target}`,
   source,
   target,
-  sourceHandle: "right",
-  targetHandle: "left",
+  sourceHandle: from,
+  targetHandle: to,
+  label,
   markerEnd: { type: MarkerType.ArrowClosed },
 });
 
-const card = (
+export const card = (
   id: string,
   x: number,
   y: number,
@@ -121,38 +128,15 @@ const card = (
   data: CardNode["data"],
 ): CardNode => ({ id, type: "card", position: { x, y }, width, height, data });
 
-export function Board() {
+export function Board({ nodes, edges }: { nodes: CardNode[]; edges: Edge[] }) {
   const t = useTranslation();
-  const nodes = [
-    card("group", -20, -30, 260, 270, {
-      kind: "group",
-      title: t("www.mock.canvas.group"),
-    }),
-    card("note", 0, 0, 220, 130, {
-      kind: "note",
-      title: t("www.app.note"),
-      body: t("www.app.folder"),
-    }),
-    card("text", 0, 160, 220, 60, {
-      kind: "text",
-      title: t("www.mock.canvas.card"),
-      color: "#eab308",
-    }),
-    card("api", 330, 10, 230, 100, {
-      kind: "note",
-      title: t("www.app.api"),
-      body: "GET /projects",
-      color: "#06b6d4",
-    }),
-    card("link", 330, 170, 230, 44, { kind: "link", title: "https://docs.rs/turso" }),
-  ];
 
   return (
     <>
       <ReactFlow
         className="canvas-board"
         defaultNodes={nodes}
-        defaultEdges={[edge("a", "note", "api"), edge("b", "text", "link")]}
+        defaultEdges={edges}
         nodeTypes={nodeTypes}
         connectionMode={ConnectionMode.Loose}
         fitView
