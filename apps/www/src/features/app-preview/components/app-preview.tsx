@@ -5,7 +5,7 @@ import { ScaledScreen } from "./scaled-screen";
 export function AppPreview() {
   const t = useTranslation();
   return (
-    <section aria-label={t("www.app.label")} className="pt-[clamp(48px,7vw,96px)]">
+    <section aria-label={t("www.app.label")} className="pt-10">
       <div
         data-reveal
         data-mockup
