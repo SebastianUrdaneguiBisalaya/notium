@@ -5,6 +5,7 @@ export const es = {
   "www.meta.description":
     "App de notas Markdown para macOS y Windows con historial de versiones, enlaces internos, lienzos y exportaciones portables. Local y sin cuenta.",
   "www.nav.features": "Funciones",
+  "www.nav.canvas": "Canvas",
   "www.nav.files": "Tus archivos",
   "www.nav.faq": "Preguntas",
   "www.nav.download": "Descargar",
@@ -81,6 +82,7 @@ export const es = {
   "www.feature.canvas.title": "Lienzos junto a tus notas",
   "www.feature.canvas.body":
     "Organiza tarjetas, notas, archivos y enlaces; agrúpalos y conéctalos. Se guardan como JSON Canvas con historial.",
+  "www.study.canvas": "Finales de ingeniería de software",
   "www.study.heading": "Todo un ciclo en un solo canvas",
   "www.study.body":
     "Conecta notas, ideas y enlaces, y ve cómo encajan los temas de un examen.",

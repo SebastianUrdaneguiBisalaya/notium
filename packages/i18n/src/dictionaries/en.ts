@@ -3,6 +3,7 @@ export const en = {
   "www.meta.description":
     "Markdown notes app for macOS and Windows with full version history, internal links, canvases and portable exports. Local-first, with no account needed.",
   "www.nav.features": "Features",
+  "www.nav.canvas": "Canvas",
   "www.nav.files": "Your files",
   "www.nav.faq": "FAQ",
   "www.nav.download": "Download",
@@ -79,6 +80,7 @@ export const en = {
   "www.feature.canvas.title": "Canvas, next to your notes",
   "www.feature.canvas.body":
     "Lay out cards, notes, files and links on an open board, group them and connect them. Saved as JSON Canvas with full history.",
+  "www.study.canvas": "Software engineering finals",
   "www.study.heading": "A whole semester on one canvas",
   "www.study.body":
     "Connect notes, ideas and links, and see how the topics of an exam fit together.",

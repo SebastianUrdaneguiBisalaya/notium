@@ -1,6 +1,8 @@
 import { cn } from "cn";
 import { HistoryIcon, PanelRightIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
+import type { ReactNode } from "react";
+import type { MessageKey } from "@notium/i18n";
 import { useTranslation } from "@notium/i18n/react";
 import { Button } from "@notium/ui/components/button";
 import { Input } from "@notium/ui/components/input";
@@ -23,11 +25,20 @@ const activeTabShape = cn(
   "after:absolute after:-right-3 after:bottom-0 after:size-3 after:bg-[radial-gradient(circle_at_top_right,transparent_0.72rem,var(--background)_0.75rem)]",
 );
 
-export function AppWindow({ compact }: { compact: boolean }) {
+export interface AppCanvas {
+  title: MessageKey;
+  content: ReactNode;
+}
+
+/** The app window. With a canvas, it opens on it until a note is picked. */
+export function AppWindow({ compact, canvas }: { compact: boolean; canvas?: AppCanvas }) {
   const t = useTranslation();
   const [note, setNote] = useState<Note>(notes[0]);
   const [sidebar, setSidebar] = useState(true);
-  const [backlinks, setBacklinks] = useState(true);
+  const [backlinks, setBacklinks] = useState(!canvas);
+  const [onCanvas, setOnCanvas] = useState(Boolean(canvas));
+  const open = onCanvas ? canvas : undefined;
+  const title = t(open ? open.title : note.title);
   const showSidebar = sidebar && !compact;
 
   return (
@@ -36,7 +47,17 @@ export function AppWindow({ compact }: { compact: boolean }) {
       onOpenChange={setSidebar}
       className="h-full min-h-0 text-left text-sm"
     >
-      {showSidebar && <LibrarySidebar note={note} onOpen={setNote} />}
+      {showSidebar && (
+        <LibrarySidebar
+          note={open ? null : note}
+          canvas={canvas && { title: canvas.title, active: onCanvas }}
+          onOpen={(next) => {
+            setNote(next);
+            setOnCanvas(false);
+          }}
+          onOpenCanvas={() => setOnCanvas(true)}
+        />
+      )}
       <SidebarInset className="min-h-0 min-w-0">
         <header className="flex h-11 shrink-0 items-end bg-sidebar">
           {!showSidebar && (
@@ -60,13 +81,13 @@ export function AppWindow({ compact }: { compact: boolean }) {
                   variant="ghost"
                   className="min-w-0 flex-1 justify-start hover:bg-transparent"
                 >
-                  <span className="truncate">{t(note.title)}</span>
+                  <span className="truncate">{title}</span>
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={t("tabs.close").replace("{title}", t(note.title))}
+                  aria-label={t("tabs.close").replace("{title}", title)}
                 >
                   <XIcon />
                 </Button>
@@ -84,17 +105,21 @@ export function AppWindow({ compact }: { compact: boolean }) {
           </nav>
         </header>
         <div className="relative flex min-h-0 flex-1">
-          <div className="min-w-0 flex-1 overflow-y-auto">
-            <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-10">
-              <Input
-                key={note.id}
-                aria-label={t("library.documentName")}
-                className="h-auto border-0 bg-transparent px-0 text-3xl font-bold focus-visible:ring-0 md:text-3xl"
-                defaultValue={t(note.title)}
-              />
-              <NoteEditor key={`${note.id}-body`} markdown={t(note.body)} />
-            </article>
-          </div>
+          {open ? (
+            <div className="relative min-w-0 flex-1">{open.content}</div>
+          ) : (
+            <div className="min-w-0 flex-1 overflow-y-auto">
+              <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-8 py-10">
+                <Input
+                  key={note.id}
+                  aria-label={t("library.documentName")}
+                  className="h-auto border-0 bg-transparent px-0 text-3xl font-bold focus-visible:ring-0 md:text-3xl"
+                  defaultValue={t(note.title)}
+                />
+                <NoteEditor key={`${note.id}-body`} markdown={t(note.body)} />
+              </article>
+            </div>
+          )}
           {backlinks && !compact && <BacklinksPanel />}
           <Button
             type="button"

@@ -27,12 +27,12 @@ export function StudyBoard() {
       title: t("www.study.design"),
       color: color.purple,
     }),
-    card("data", 0, 390, 520, 200, {
+    card("data", 0, 390, 260, 360, {
       kind: "group",
       title: t("www.study.data"),
       color: color.green,
     }),
-    card("testing", 610, 390, 520, 200, {
+    card("testing", 350, 390, 520, 360, {
       kind: "group",
       title: t("www.study.testing"),
       color: color.orange,
@@ -71,34 +71,34 @@ export function StudyBoard() {
       title: t("www.study.cohesion"),
       color: color.orange,
     }),
-    card("exam", 930, 50, 200, 70, {
+    card("exam", 630, 610, 220, 70, {
       kind: "text",
       title: t("www.study.exam"),
       color: color.red,
     }),
-    card("model", 20, 420, 220, 150, {
+    card("model", 20, 420, 220, 130, {
       kind: "note",
       title: t("www.study.model"),
       body: t("www.study.modelBody"),
       color: color.green,
     }),
-    card("query", 280, 420, 220, 150, {
+    card("query", 20, 580, 220, 150, {
       kind: "note",
       title: t("www.study.query"),
       body: "SELECT name\nFROM student\nJOIN enrollment\nUSING (student_id);",
     }),
-    card("pyramid", 630, 420, 220, 70, {
+    card("pyramid", 370, 430, 220, 80, {
       kind: "text",
       title: t("www.study.pyramid"),
       color: color.red,
     }),
-    card("pipeline", 890, 420, 220, 100, {
+    card("pipeline", 630, 430, 220, 100, {
       kind: "note",
       title: t("www.study.pipeline"),
       body: "lint → test → build → deploy",
       color: color.cyan,
     }),
-    card("link", 630, 520, 220, 44, {
+    card("link", 370, 580, 220, 44, {
       kind: "link",
       title: "https://refactoring.guru",
     }),
@@ -106,11 +106,11 @@ export function StudyBoard() {
   const edges = [
     edge("stories", "layers"),
     edge("layers", "solid"),
-    edge("solid", "exam"),
+    edge("pipeline", "exam", Bottom, Top),
     edge("layers", "patterns", Bottom, Top),
     edge("solid", "cohesion", Bottom, Top),
     edge("patterns", "model", Bottom, Top, t("www.study.persists")),
-    edge("model", "query", Right, Left),
+    edge("model", "query", Bottom, Top),
     edge("query", "pyramid", Right, Left, t("www.study.verifies")),
     edge("pyramid", "pipeline"),
   ];

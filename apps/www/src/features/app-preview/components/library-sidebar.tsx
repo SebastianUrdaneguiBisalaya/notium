@@ -13,6 +13,7 @@ import {
   WaypointsIcon,
 } from "lucide-react";
 import Image from "next/image";
+import type { MessageKey } from "@notium/i18n";
 import { useTranslation } from "@notium/i18n/react";
 import { Button } from "@notium/ui/components/button";
 import { Kbd } from "@notium/ui/components/kbd";
@@ -54,10 +55,14 @@ const footer = [
 
 export function LibrarySidebar({
   note,
+  canvas,
   onOpen,
+  onOpenCanvas,
 }: {
-  note: Note;
+  note: Note | null;
+  canvas?: { title: MessageKey; active: boolean } | undefined;
   onOpen(note: Note): void;
+  onOpenCanvas(): void;
 }) {
   const t = useTranslation();
   return (
@@ -112,7 +117,7 @@ export function LibrarySidebar({
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     style={{ paddingLeft: 24 }}
-                    isActive={item.id === note.id}
+                    isActive={item.id === note?.id}
                     onClick={() => onOpen(item)}
                   >
                     <FileTextIcon />
@@ -121,9 +126,13 @@ export function LibrarySidebar({
                 </SidebarMenuItem>
               ))}
               <SidebarMenuItem>
-                <SidebarMenuButton style={{ paddingLeft: 24 }}>
+                <SidebarMenuButton
+                  style={{ paddingLeft: 24 }}
+                  isActive={canvas?.active ?? false}
+                  onClick={onOpenCanvas}
+                >
                   <FrameIcon />
-                  <span>{t("www.app.architecture")}</span>
+                  <span>{t(canvas?.title ?? "www.app.architecture")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
